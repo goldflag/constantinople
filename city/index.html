@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Constantinople, AD 1000</title>
+    <meta name="description" content="Walk through a reconstruction of Constantinople around the year 1000." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2364222f' d='M2 28V17h4a10 10 0 0 1 9-9V6h-2V4h2V1h2v3h2v2h-2v2a10 10 0 0 1 9 9h4v11z'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/ui/ui.css" />
+  </head>
+  <body>
+    <canvas id="view" tabindex="0" aria-label="First-person view of Constantinople"></canvas>
+
+    <div id="hud">
+      <div id="goal" hidden>
+        <div aria-hidden="true"><i></i></div>
+        <p><b></b> <span></span></p>
+        <small></small>
+      </div>
+      <div id="note" role="status"><h3></h3><small></small><p></p></div>
+      <div id="foot">
+        <div>
+          <div id="where" aria-live="polite"><b></b><span></span></div>
+          <div id="read" hidden><kbd>N</kbd> read about this place</div>
+        </div>
+        <div id="hints" role="status"></div>
+      </div>
+    </div>
+    <div id="veil"></div>
+
+    <main id="menu">
+      <div>
+        <h1>Constantinople</h1>
+        <p class="year">The city around the year 1000, when Basil II was emperor. Walk its streets from the Golden Gate to Hagia Sophia, and go inside.</p>
+        <div class="actions">
+          <div id="load"><i></i><span id="status" role="status">Loading…</span></div>
+          <button class="do" id="enter" hidden>Enter the city</button>
+          <button class="do plain" id="resume" hidden>Continue where you were</button>
+          <button class="do plain" id="open-map" hidden>Open the map</button>
+          <button class="do plain" id="open-settings" hidden>Settings</button>
+          <button class="do plain" id="open-about" hidden>About this reconstruction</button>
+          <button class="do plain" id="copy-link" hidden>Copy a link to this place</button>
+        </div>
+        <ul id="keys">
+          <li><kbd data-key="W">W</kbd> <kbd data-key="A">A</kbd> <kbd data-key="S">S</kbd> <kbd data-key="D">D</kbd> walk</li>
+          <li>Mouse or arrow keys to look</li>
+          <li><kbd>Shift</kbd> run</li>
+          <li><kbd>M</kbd> map</li>
+          <li><kbd>N</kbd> read about a place</li>
+          <li><kbd>F</kbd> fly</li>
+          <li><kbd>H</kbd> hide text</li>
+          <li><kbd>Esc</kbd> pause</li>
+        </ul>
+      </div>
+    </main>
+
+    <section id="atlas" aria-label="Map of the city" hidden>
+      <aside>
+        <header><h2>Go to</h2><button class="close" id="close-map">Close map</button></header>
+        <input type="search" id="find" placeholder="Find a place" aria-label="Find a place" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="places" aria-autocomplete="list" />
+        <div id="under-way" hidden><span></span><button></button></div>
+        <div id="places"></div>
+        <p id="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, changed to show the city about the year 1000</p>
+      </aside>
+      <div id="chart">
+        <canvas tabindex="0" role="application" aria-label="Plan of the city. The arrow keys move it, plus and minus change the scale, Enter goes to the cross in the middle, G makes it the goal."></canvas>
+        <div id="tip" role="status" hidden></div>
+        <div id="zoom">
+          <button id="closer" aria-label="Closer">+</button>
+          <button id="farther" aria-label="Farther">−</button>
+          <button id="all">Whole city</button>
+          <button id="me">Where I am</button>
+        </div>
+        <p id="help">Click a place or open ground to go there. Shift and click sets a goal.</p>
+      </div>
+    </section>
+
+    <dialog id="settings" aria-labelledby="settings-title">
+      <h2 id="settings-title">Settings</h2>
+      <label>Field of view <input type="range" id="fov" min="45" max="85" step="1" /><output></output></label>
+      <label>Mouse speed <input type="range" id="speed" min="0.3" max="2.5" step="0.1" /><output></output></label>
+      <label>Brightness <input type="range" id="light" min="0.5" max="2" step="0.05" /><output></output></label>
+      <label>Sound <input type="range" id="volume" min="0" max="1" step="0.05" /><output></output></label>
+      <label>Sharpness
+        <select id="sharp">
+          <option value="auto">Automatic, keeps movement smooth</option>
+          <option value="0.5">Low</option>
+          <option value="0.67">Medium</option>
+          <option value="0.8">High</option>
+          <option value="1">Full resolution</option>
+        </select>
+      </label>
+      <label>Textures
+        <select id="tex">
+          <option value="1k">Standard</option>
+          <option value="2k">Double detail, reloads the city</option>
+        </select>
+      </label>
+      <button class="do" id="settings-done">Done</button>
+    </dialog>
+
+    <dialog id="about" aria-labelledby="about-title">
+      <h2 id="about-title" tabindex="-1" autofocus>About this reconstruction</h2>
+      <p>This is Constantinople around the year 1000, in the reign of Basil II. Much of that city is lost. What follows from evidence and what had to be invented stand side by side here, so this page says which is which.</p>
+      <h3>What is certain</h3>
+      <p>The hills, the coast, the line of the walls and the places of the main buildings are based on published plans and open map data. Hagia Sophia, Hagia Irene, Saints Sergius and Bacchus, several cisterns, the aqueduct and long stretches of the land walls still stand.</p>
+      <h3>What is invented</h3>
+      <p>Nearly all houses and lanes, most of the Great Palace, the insides of the lost churches, and the statues, colours and furniture. They are made in the manner of the time. Nobody knows what stood in a given lane.</p>
+      <h3>The line under each title</h3>
+      <dl>
+        <dt>Stands today</dt><dd>The building exists, sometimes much altered.</dd>
+        <dt>Known from excavation</dt><dd>Walls, floors or fragments were found. What rose above them is reconstructed.</dd>
+        <dt>Known only from texts; the form is conjecture</dt><dd>Writers of the time mention it. Its shape is a guess, and often its exact place too.</dd>
+        <dt>Conjecture</dt><dd>There is no direct evidence. It shows what was usual at the time.</dd>
+      </dl>
+      <p>There are no people in the streets yet, and it is always a late afternoon in early autumn.</p>
+      <h3>Sources and credits</h3>
+      <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, changed to show the city about the year 1000. The type is Alegreya and Alegreya Sans by Juan Pablo del Peral (SIL Open Font License).</p>
+      <details id="credits"><summary>All sources and licences</summary><div></div></details>
+      <button class="do" id="about-done">Done</button>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

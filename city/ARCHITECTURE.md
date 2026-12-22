@@ -1,0 +1,189 @@
+# Constantinople, c. AD 1000: build contract
+
+First-person, walkable reconstruction of the whole city. WebGPU only, three.js 0.188 + TSL, Vite, plain ES modules.
+Everything lives in `city/`. **Never touch anything outside `city/`** (the parent folder holds an older, unrelated project).
+
+## World frame
+
+- Metres. Origin = centre of Hagia Sophia's dome, 41.00855 N, 28.98005 E, at sea level (y = 0).
+- **+X east, −Z north, +Z south, +Y up.** Right-handed.
+- `x = (lon − 28.98005) · 84028`, `z = −(lat − 41.00855) · 111050`.
+- Yaw `a` (radians) turns a model about +Y: local (x,z) → (x·cos a + z·sin a, −x·sin a + z·cos a).
+  yaw 0 leaves local −Z pointing north.
+- Model-local frame for churches: **−Z is liturgical east (the apse)**, entrance at +Z, origin at the centre of the
+  dome / nave on floor level (local y = 0 is the finished floor). `data/sites.json` supplies the world position and yaw.
+
+## Target
+
+Year 1000, reign of Basil II. Clear, warm late afternoon in early autumn. The sun is fixed:
+direction *towards* the sun = normalize(−0.62, 0.52, 0.59) (from the south-west, about 31° high).
+The bar is a photograph: scanned materials, real mouldings, worn edges, irregularity, correct scale. No flat boxes.
+No people. No minarets, no Ottoman buttresses or later additions. Where evidence is thin, choose the best-supported option
+and note it in the module header with its source.
+
+## Folders
+
+| Path | Purpose |
+| --- | --- |
+| `kit/` | Pure JS geometry kit (no DOM, no three renderer). Runs in Node. Shared: add new files, do not change existing signatures |
+| `kit/materials.js` | The material table. Ids are layers in the texture arrays |
+| `monuments/<id>.js` | One module per model, `export default function build(m, site)` |
+| `tools/build.mjs` | `node tools/build.mjs <id…>` writes `public/models/<id>.bin` |
+| `tools/shot.mjs` | Screenshots of the running app, written to `.cache/shots` |
+| `tools/stops.mjs`, `tools/routes.mjs`, `tools/roofs.mjs`, `tools/perf.mjs`, `tools/compare.mjs` | Checks: viewpoints, ways into the small churches, gaps in roofs, frame times, frame times of two layouts |
+| `.cache/` | Downloads and pictures of the tools, not committed |
+| `src/` | Browser runtime |
+| `data/` | Hand-made and derived source data (committed) |
+| `public/{tex,models,data}` | Generated runtime data |
+
+The app loads monuments only from `public/models/*.bin`, so a half-edited module never breaks anyone else's page.
+
+## Geodata (`data/`)
+
+- `data/geo.json`: all in world metres `[x, z]`
+  - `coast`: land polygons (outer ring first): the peninsula with its **c. AD 1000** shoreline (without modern landfill),
+    Galata/Sykai, the Asian shore, Princes' Islands if in range
+  - `walls`: `{ land: {inner:[…], outer:[…], moat:[…], towers:[{x,z,yaw,kind}], gates:[{name,x,z,yaw}]}, sea: {…}, constantinian: […] , galata: […] }`
+  - `streets`: `[{ name, width, kind: 'mese'|'major'|'minor', porticoed, points:[…] }]`
+  - `aqueduct`: centreline points; `harbours`, `cisterns`, `forums`: named polygons
+  - `districts`: polygons with `density` 0..1 and `kind` ('dense'|'urban'|'suburban'|'garden'|'field'|'palace'|'monastic')
+- `data/sites.json`: `[{ id, name, x, z, yaw, y, footprint:[[x,z]…], pad:{poly,y,blend}|null, note, sources }]`
+- `public/data/height.bin`: Float32 grid, `public/data/height.json`: `{ size, cell, x0, z0 }`.
+  Row-major, `h[row*size+col]` at `x = x0 + col*cell`, `z = z0 + row*cell`. Sea floor is negative. Pads already flattened.
+- `public/data/far.{bin,webp,json}` (`tools/geo/far.mjs`, `src/world/horizon.js`): the land from the edge of `height.bin` to 131 km, with the
+  curve of the earth. After a change of `country()` in `tools/layout/ground.mjs`, of the ground colours or of `height.bin` run
+  `node tools/geo/far.mjs --ring`. `?nofar` leaves it out.
+
+## Material table
+
+A vertex carries a material id, so one draw call can mix every material. Texture arrays, one layer per id:
+- `albedo` array, sRGB: rgb = base colour, a = roughness (linear)
+- `normal` array, linear: rg = OpenGL normal xy, b = AO, a = height
+
+UVs are in **metres**. The shader divides them by the material's `size` (metres covered by one tile).
+`g.lathe()` runs a whole number of tiles round a shaft of cut stone and marks those vertices with `id + SHAFT` (`kit/shaft.js`), so the
+shader leaves their texture alone. Anything that reads ids from a model file must mask them with `& 63`.
+`M.plasterWorn` shows brick, or rubble in some houses, where the plaster has come off. That happens in the shader; do not cut patches.
+
+## Model format
+
+`Model` parts have a distance range `[near, far)` measured from the camera to the part's bounding box, so a builder supplies
+its own LODs. Repeated pieces (columns, capitals, seats, lamps) go through `m.proto(name, lods)` + `m.instance(name, …)`.
+Collision triangles are recorded separately from the visible ones (`g.solid`, `g.collider`).
+See `kit/model.js` and `kit/geom.js` for the API.
+
+## Making a monument
+
+```js
+// monuments/example.js
+import { M } from '../kit/materials.js'
+import { PI, sin, cos, random } from '../kit/geom.js'
+import * as P from '../kit/parts.js'        // columns, capitals, cornices, glazing, doors, parapets, lamps, crosses
+export default function build(m, site, sites) {
+  m.part('walls-west', { solid: true }, (g) => { g.use(M.brick).wall(12, 0, 8, 1.1, [{ x: 6, y: 0, w: 2, h: 3, arch: 1 }]) })
+  P.column(m, 'nave-column', { h: 8, r: 0.45, shaft: M.verde, kind: 'basket' })
+  m.instance('nave-column', 0, 0, 5)
+  m.hole([[-9, -9], [9, -9], [9, 9], [-9, 9]])   // rectangle; needed wherever the terrain would poke through a floor
+  m.volume([-20, -1, -30], [20, 25, 30], 1)      // interior to be lit by the baked probe volume
+  m.lamp(0, 4, 0, 12)
+  m.stop('nave', { title: 'The nave', x: 0, y: 0, z: 10, yaw: 0, pitch: 0.2, note: 'One or two plain, factual sentences.' })
+}
+```
+
+Read `kit/geom.js`, `kit/model.js` and `kit/parts.js` before starting. `monuments/test-parts.js` and `test-kit.js` show them in use.
+Things that matter:
+- `g.at(x, y, z, yaw, fn, { pitch, roll, scale })` nests frames. `g.warp(map, maxDx, fn)` bends anything. `g.collider(fn)` makes
+  invisible colliders. `{ solid: true }` on a part makes everything in it collide: use it for walls and floors, not for ornament.
+- Vaults, domes and surfaces are single-sided. Build the inner surface and the outer shell separately, with real thickness between.
+- Light and sun shadows come from real geometry, so interiors must be closed (roof, walls) except for windows and doors.
+- Interiors need a floor collider, walls that stop people, and stairs with ramps (`g.stairs` does this). Doors that lead somewhere stand open.
+- Give plain faces life: bevel edges people see up close, add string courses, repairs, slight irregularity, varied tints per block or bay.
+- Anything repeated more than about 8 times goes through `m.proto` + `m.instance`.
+
+Tools (all finish in seconds):
+- `node tools/build.mjs <id>` builds and prints size and triangle counts per distance.
+- `node tools/shot.mjs --q "only=<id>" --out <your scratch dir> "view@<id>,dx,dy,dz,yaw,pitch" …` renders views in the site's own
+  frame (dy = eye height above its floor, yaw in degrees with 0 = local −Z and 90 = local +X). Without `@id` coordinates are world ones.
+  Several views in one call share one browser. Add `view=color|normal|ambient|depth|ao` to `--q` to inspect one stage.
+  Load neighbours with `only=a,b`.
+- `node tools/walk.mjs <id> "x,z,floorY" "x,z" …` walks a person along waypoints offline and reports where they get stuck.
+  Every enterable building needs a passing walk: street → door → main room → galleries.
+
+## The ordinary city (`tools/layout`)
+
+`node tools/layout/build.mjs` places everything between the monuments, in this order:
+0. `estates.mjs` keeps places free inside the dense quarters for walled great houses and convents, and builds them after the lanes.
+1. Lanes between the streets of `geo.json` (`lanes.mjs`). `spacing` and `cross` set how far apart they lie at each density.
+2. Churches, monasteries, open houses, then houses along every lane (`houses.mjs`).
+3. `backs`: a court and a second house behind each house on the lane, repeated until the block is full. `infill`: wings, workshops
+   and sheds in the gaps, square to their neighbours. `garden()` decides which whole plots stay open.
+4. Yard walls, back doors, sheds, trees, goods (`yards.mjs`), fields outside and `cityPlots` between the houses (`plots.mjs`).
+   House models have no doors at their backs and sides. `monuments/fabric/house.js` exports where one could be (`info.back`), and
+   `backDoors()` hangs `p-backdoor-*` there at the height the ground really has. `ways` in `yards.mjs` lists the points in front of doors
+   and gates that everything else must leave free, and `tidy()` moves trees that ended up in walls.
+   `paved()` in `world.mjs` lists open paved ground (round Hagia Sophia, the great crossing, under the wharf). The layout reads the stops of
+   all models and leaves 7 m in front of each one free, so build the models first. `alongWalls()` paints the road behind the land walls.
+
+Every run prints the share of houses, streets, gardens and bare ground for each built-up district. **Bare** is ground more than
+9 m from the next house or street that is no garden: it has to stay at 0–2 %. `--draft` prints the figures and draws a `--map` without
+writing files. All instances together, models included, must fit into `CAPACITY` in `src/engine/instances.js`; models that come too late
+for it are missing from the city. `base()` in `ground.mjs` runs last and must leave painted gardens alone. Crops grow only on ground that the map
+calls `garden` or `ploughed`. Afterwards run `node tools/layout/walk.mjs 300 5`: nobody may get stuck.
+
+## Water, plants, ships, birds (`src/world/nature.js`; `?no=water,plants,grass,ships,birds` leaves them out)
+
+- Trees in courts and gardens: `m.extra('trees', [[kind, x, z, height, y?, yaw?], …])` in the model's frame. With `y` the plant stands at that height instead of on
+  the floor below it. Garden beds: `bed` and `grow` in `monuments/churches/court.js`. Kinds: cypress, pine, stonepine, olive,
+  plane, fig, fruit, pomegranate, orange, bay, poplar, oak (see `public/tex/plants/plants.json`). They stand on the terrain.
+- Pools and cisterns: `m.extra('water', [{ poly: [[x, z], …], y, sky: true, tint: 0x9db8a4, ripple: 0.35, drips: false }])`. Parts of
+  the model whose name starts with `water` are plain stand-ins; `world.js` drops them. At run time: `world.water.still({ … })` in world
+  coordinates. A sunken basin under the open sky finds its walls in the height map, so they are reflected beyond the edge of the picture.
+- Nothing wild grows on site footprints, paved squares, streets, houses, the `occupied` polygons of `monuments/forums/footprint.json` and
+  `monuments/palace/footprint.json`, or where the collider of any model lies above the soil (`world.built.near(x, z, margin)`).
+- Ships take the berths of `public/data/berths.json` that they fit into, by length, beam and depth.
+- After `tools/layout` has changed the ground or the plots: `node tools/plants/scatter.mjs`. After changing a plant:
+  `node tools/plants/build.mjs` (needs the scans of `fetch.mjs`). `plants.json` carries the stamp of its `plants.bin`.
+  `build.mjs --woods` rewrites only the tree lists of the clumps. Nothing wild grows on earth, lane, gravel, cobble or paving.
+
+## Interior light
+
+`node tools/bake/bake.mjs <id>` path-traces the model inside its `m.volume` boxes (sky, bounced sun, lamps) and writes
+`public/models/<id>.light`, which the app picks up by itself. It also writes up to 16 small panoramas of the rooms, which
+gold, bronze, silver and polished stone reflect. It takes seconds: run it after `build.mjs` whenever an interior
+changed, otherwise interiors are lit as if they stood in the open. Notes:
+- One box per connected interior, reaching about 1 m into the walls. The box may include porches and courts. Cell 1 m for big spaces,
+  0.6-0.8 for small rooms. Keep a model under about 700 k probes.
+- Light only enters through real openings and `M.window` panes (62 % pass). A closed room without lamps is black.
+- Geometry seen from behind counts as solid, so walls and vaults need both their inner and outer faces.
+- `m.lamp(x, y, z, power)`: power is roughly the number of flames. Daylight is far stronger, so lamps only add a warm touch in rooms
+  with windows. Windowless rooms (cisterns, crypts, vaulted substructures) need 5-8 times the power per lamp, and light openings help.
+- Any gap between a vault and its wall shows as a bright sliver of sky. Look for them in the dark corners.
+
+## Air, exposure, print (`src/engine/shading.js`, `pipeline.js`)
+
+- `aerial()` is the haze of clear air: thinner with height, red light passes farther than blue. Its colour is the mean of the lowest 8° of
+  the sky, so land, sea and sky meet without a line. `clearHorizon()` removes the violet cloud belt of the sky photograph.
+- The exposure follows the picture like an eye, and jumps after a leap to another place.
+- Rooms (where `dust` > 0) are printed softer and lighter than the street: `inside` in `pipeline.js`. Judge colours in both.
+- The picture is sharpened after upscaling. If edges get halos, lower the factor on `lobe`.
+
+## TSL notes (three 0.188)
+
+- `If`/`Loop` callbacks need block bodies `{ … }`: an arrow that returns a node becomes a shader `return`.
+- Inside a function with `setLayout`, pixel coordinates are unavailable; pass jitter in.
+- Wrap every uniform that is the same for all objects of a picture in `shared()` from `src/engine/shading.js`. Otherwise three.js
+  uploads it again for each object, thousands of writes per frame.
+- Every opaque material must end in `lit()` from `src/engine/shading.js` and assign `velocityOut` with `motion(positionWorld)`.
+- New files in `public/` are picked up by the running dev server. Source changes apply on the next page load.
+
+## Budgets (Apple M5 Pro, 60 fps at about 1600 × 1000)
+
+- ≤ 6 M triangles in view, ≤ 1 200 draw calls, shadow passes included.
+- A hero monument: ≤ 1.5 M triangles at close range, ≤ 60 k beyond 300 m, ≤ 6 k beyond 1.5 km. Others a third of that.
+- Model files: ≤ 40 MB for a hero, ≤ 10 MB for the rest.
+
+## Working rules
+
+- Only CC0 or public-domain assets. Record each one in `data/credits.md` (name, author, URL, licence).
+- Look at your own screenshots critically. Fix what looks computer-generated.
+- Say in the header of a module what is known and what is conjecture.
