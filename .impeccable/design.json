@@ -1,0 +1,372 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T09:14:20.015Z",
+  "title": "Hagia Sophia Design System",
+  "extensions": {
+    "colorMeta": {
+      "gold": {
+        "role": "primary",
+        "displayName": "Pale gold",
+        "tonalRamp": [
+          "oklch(15% 0.0180 84.47)",
+          "oklch(26% 0.0413 84.47)",
+          "oklch(38% 0.0674 84.47)",
+          "oklch(49% 0.0854 84.47)",
+          "oklch(61% 0.0899 84.47)",
+          "oklch(72% 0.0854 84.47)",
+          "oklch(84% 0.0683 84.47)",
+          "oklch(95% 0.0288 84.47)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Warm ivory",
+        "tonalRamp": [
+          "oklch(15% 0.0051 84.59)",
+          "oklch(26% 0.0118 84.59)",
+          "oklch(38% 0.0192 84.59)",
+          "oklch(49% 0.0243 84.59)",
+          "oklch(61% 0.0256 84.59)",
+          "oklch(72% 0.0243 84.59)",
+          "oklch(84% 0.0194 84.59)",
+          "oklch(95% 0.0082 84.59)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Warm stone",
+        "tonalRamp": [
+          "oklch(15% 0.0045 74.06)",
+          "oklch(26% 0.0105 74.06)",
+          "oklch(38% 0.0171 74.06)",
+          "oklch(49% 0.0216 74.06)",
+          "oklch(61% 0.0227 74.06)",
+          "oklch(72% 0.0216 74.06)",
+          "oklch(84% 0.0173 74.06)",
+          "oklch(95% 0.0073 74.06)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Dark ink",
+        "tonalRamp": [
+          "oklch(15% 0.0010 248.06)",
+          "oklch(26% 0.0023 248.06)",
+          "oklch(38% 0.0038 248.06)",
+          "oklch(49% 0.0048 248.06)",
+          "oklch(61% 0.0050 248.06)",
+          "oklch(72% 0.0048 248.06)",
+          "oklch(84% 0.0038 248.06)",
+          "oklch(95% 0.0016 248.06)"
+        ]
+      },
+      "veil": {
+        "role": "neutral",
+        "displayName": "Translucent charcoal",
+        "tonalRamp": [
+          "oklch(15% 0.0008 106.72)",
+          "oklch(26% 0.0018 106.72)",
+          "oklch(38% 0.0029 106.72)",
+          "oklch(49% 0.0037 106.72)",
+          "oklch(61% 0.0038 106.72)",
+          "oklch(72% 0.0037 106.72)",
+          "oklch(84% 0.0029 106.72)",
+          "oklch(95% 0.0012 106.72)"
+        ]
+      },
+      "outline": {
+        "role": "neutral",
+        "displayName": "Fine ivory outline",
+        "tonalRamp": [
+          "oklch(15% 0.0112 81.90)",
+          "oklch(26% 0.0259 81.90)",
+          "oklch(38% 0.0422 81.90)",
+          "oklch(49% 0.0534 81.90)",
+          "oklch(61% 0.0562 81.90)",
+          "oklch(72% 0.0534 81.90)",
+          "oklch(84% 0.0427 81.90)",
+          "oklch(95% 0.0180 81.90)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Deep charcoal",
+        "tonalRamp": [
+          "oklch(15% 0.0005 247.92)",
+          "oklch(26% 0.0011 247.92)",
+          "oklch(38% 0.0018 247.92)",
+          "oklch(49% 0.0023 247.92)",
+          "oklch(61% 0.0024 247.92)",
+          "oklch(72% 0.0023 247.92)",
+          "oklch(84% 0.0018 247.92)",
+          "oklch(95% 0.0008 247.92)"
+        ]
+      },
+      "pressed": {
+        "role": "neutral",
+        "displayName": "Pressed charcoal",
+        "tonalRamp": [
+          "oklch(15% 0.0012 106.95)",
+          "oklch(26% 0.0027 106.95)",
+          "oklch(38% 0.0044 106.95)",
+          "oklch(49% 0.0056 106.95)",
+          "oklch(61% 0.0059 106.95)",
+          "oklch(72% 0.0056 106.95)",
+          "oklch(84% 0.0045 106.95)",
+          "oklch(95% 0.0019 106.95)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Guide charcoal",
+        "tonalRamp": [
+          "oklch(15% 0.0014 229.17)",
+          "oklch(26% 0.0032 229.17)",
+          "oklch(38% 0.0053 229.17)",
+          "oklch(49% 0.0067 229.17)",
+          "oklch(61% 0.0071 229.17)",
+          "oklch(72% 0.0067 229.17)",
+          "oklch(84% 0.0054 229.17)",
+          "oklch(95% 0.0023 229.17)"
+        ]
+      },
+      "key": {
+        "role": "neutral",
+        "displayName": "Keycap ivory",
+        "tonalRamp": [
+          "oklch(15% 0.0042 85.94)",
+          "oklch(26% 0.0097 85.94)",
+          "oklch(38% 0.0159 85.94)",
+          "oklch(49% 0.0201 85.94)",
+          "oklch(61% 0.0211 85.94)",
+          "oklch(72% 0.0201 85.94)",
+          "oklch(84% 0.0161 85.94)",
+          "oklch(95% 0.0068 85.94)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Name of the church beside the seal."
+      },
+      "headline": {
+        "displayName": "Dialog title",
+        "purpose": "Headings for the guide and walking controls."
+      },
+      "title": {
+        "displayName": "Place heading",
+        "purpose": "The current stop inside the guide."
+      },
+      "location": {
+        "displayName": "Current place",
+        "purpose": "The place name on the map button."
+      },
+      "inscription": {
+        "displayName": "Inscription",
+        "purpose": "City and date below the title."
+      },
+      "body": {
+        "displayName": "Notes",
+        "purpose": "Explanatory text in the guide."
+      },
+      "label": {
+        "displayName": "Control label",
+        "purpose": "Place rows and controls."
+      },
+      "hint": {
+        "displayName": "Movement hint",
+        "purpose": "Action names beside keycaps."
+      },
+      "key": {
+        "displayName": "Keycap",
+        "purpose": "Keyboard letters and numbers."
+      }
+    },
+    "shadows": [
+      {
+        "name": "inscription",
+        "value": "0 2px 9px #170f07b0",
+        "purpose": "Keep the title readable against sunlit walls."
+      },
+      {
+        "name": "seal",
+        "value": "0 2px 4px #0e161d88",
+        "purpose": "Separate the fine gold rings from the sky."
+      },
+      {
+        "name": "compass",
+        "value": "0 2px 4px #100a03aa",
+        "purpose": "Give the compass a dark edge against pale stone."
+      },
+      {
+        "name": "pointer",
+        "value": "0 1px 6px #0007",
+        "purpose": "Keep the small center dot visible on bright surfaces."
+      }
+    ],
+    "motion": [
+      {
+        "name": "hover",
+        "value": "0.22s",
+        "purpose": "Change the background and border of the round buttons and location control."
+      },
+      {
+        "name": "tooltip",
+        "value": "opacity 0.15s 0.48s",
+        "purpose": "Reveal the label after sustained hover."
+      },
+      {
+        "name": "dialog",
+        "value": "0.23s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Bring the panel up 11px as it appears."
+      },
+      {
+        "name": "travel",
+        "value": "0.48s",
+        "purpose": "Fade through charcoal around a shortcut jump. Reduced motion skips the fade and delay."
+      },
+      {
+        "name": "interface",
+        "value": "opacity 0.25s ease",
+        "purpose": "Restore the interface after it has been hidden."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow-desktop",
+        "value": "1030px"
+      },
+      {
+        "name": "fine-pointer-offset",
+        "value": "895px"
+      },
+      {
+        "name": "touch-layout",
+        "value": "810px"
+      },
+      {
+        "name": "compact",
+        "value": "620px"
+      },
+      {
+        "name": "compact-height",
+        "value": "530px"
+      },
+      {
+        "name": "narrow-phone",
+        "value": "366px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Church seal and title",
+      "kind": "custom",
+      "refersTo": "identity",
+      "description": "The two rings frame the seal beside the place name and date.",
+      "html": "<div class=\"ds-part\"><header class=\"ds-identity\"><svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" fill=\"none\" stroke=\"#f8d28e\" stroke-linejoin=\"round\" stroke-width=\"1.7\"><circle cx=\"32\" cy=\"32\" r=\"30\"></circle><circle cx=\"32\" cy=\"32\" r=\"27\" stroke-width=\".85\"></circle><path d=\"M32 8v10m-4-7h8M20 28a12 10 0 0 1 24 0M26 28q1-10 6-10t6 10m-6-10v10M18 28h28v3H18zM20 31v5m4-5v5m5-5v1m6-1v1m5-1v5m4-5v5M12 47V36h5v11m-7-11q5-13 9 0m28 11V36h5v11m-7-11q5-13 9 0M17 38h7v9m16 0v-9h7M24 38a8 7 0 0 1 16 0m-16 0h16M28 47v-4a4 4 0 0 1 8 0v4m-25 0h42M15 50h34\"></path><path d=\"M19 41h3m-3 3h3m20-3h3m-3 3h3M5 32h4m46 0h4\" stroke-width=\"1.2\"></path></svg><div><h1>Hagia Sophia</h1><div class=\"ds-date\">Constantinople <span></span> AD 1050</div></div></header></div>",
+      "css": ".ds-part{font:500 16px/1.4 \"Source Sans 3\",sans-serif;color:var(--paper, #fff6e4);display:inline-block;}.ds-part svg{width: 22px; height: 22px; fill: none; stroke: currentcolor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;}.ds-identity{position:relative;display:flex;row-gap:15px;column-gap:15px;align-items:center;isolation:isolate;text-shadow:rgba(23, 15, 7, 0.69) 0px 2px 9px;}.ds-identity::before{content: \"\"; position: absolute; z-index: -1; inset: -62px -45px -39px -68px; border-radius: 0px 48px 48px 0px; background: rgba(7, 14, 24, 0.745); filter: blur(29px);}.ds-identity svg{width: 62px; height: 62px; filter: drop-shadow(rgba(14, 22, 29, 0.533) 0px 2px 4px);fill:none;stroke:#f8d28e;stroke-width:1.7;stroke-linecap:butt;}.ds-identity h1{margin: 0px; font-family: \"EB Garamond\", Georgia, serif; font-weight: 500; font-size: clamp(34px, 2.68vw, 48px); line-height: 1.07; letter-spacing: -0.024em;}.ds-date{display: flex; align-items: center; gap: 10px; font: 600 clamp(10px, 0.785vw, 14px) / 1.2 Cinzel, serif; text-transform: uppercase; letter-spacing: 0.15em; color: var(--gold, #f5d594); margin-top: 6px;}.ds-date span{width: 4px; height: 4px; transform: rotate(45deg); background: var(--gold, #f5d594);}"
+    },
+    {
+      "name": "Experience controls",
+      "kind": "nav",
+      "refersTo": "button-round",
+      "description": "Sound, walking controls and fullscreen share a circular button.",
+      "html": "<div class=\"ds-part\"><nav aria-label=\"Experience controls\"><button class=\"ds-round ds-sound ds-tip\" aria-label=\"Enable sound\" aria-pressed=\"false\" data-tip=\"Sound · V\"><svg viewBox=\"0 0 24 24\"><path d=\"M11 4 5.8 9H3v6h2.8l5.2 5z\"></path><path class=\"ds-off\" d=\"m16 9.4 5.2 5.2m0-5.2L16 14.6\"></path><path class=\"ds-on\" d=\"M15 8q4 4 0 8m3.4-11q7 7 0 14\"></path></svg></button><button class=\"ds-round ds-help ds-tip\" aria-label=\"Walking controls\" data-tip=\"Controls · ?\"><svg viewBox=\"0 0 24 24\"><path d=\"M8 8a4.05 3.7 0 1 1 6.9 2.6C13.6 12 12 12 12 15\"></path><path d=\"M12 19h.01\" stroke-width=\"2.8\"></path></svg></button><button class=\"ds-round ds-fullscreen ds-tip\" aria-label=\"Enter fullscreen\" data-tip=\"Fullscreen · F\"><svg viewBox=\"0 0 24 24\"><path class=\"ds-off\" d=\"M3.8 9V3.8H9m6 0h5.2V9m0 6v5.2H15m-6 0H3.8V15\"></path><path class=\"ds-on\" d=\"M9 3.8V9H3.8m16.4 0H15V3.8M15 20.2V15h5.2M3.8 15H9v5.2\"></path></svg></button></nav></div>",
+      "css": ".ds-part{font:500 16px/1.4 \"Source Sans 3\",sans-serif;color:var(--paper, #fff6e4);}.ds-part svg{width: 22px; height: 22px; fill: none; stroke: currentcolor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;}:where(.ds-part) button{color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; display: flex; align-items: center; justify-content: center; padding: 0px; cursor: pointer; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: none;}.ds-part button:focus-visible{outline: 2px solid var(--gold, #f5d594); outline-offset: 3px;}.ds-part nav{width:max-content;display:flex;row-gap:11px;column-gap:11px;}.ds-round{background: var(--veil, rgba(25, 25, 23, 0.64)); border: var(--outline, 1px solid #fbe5be66); backdrop-filter: blur(14px); transition: background-color 0.22s, border-color 0.22s; color: var(--paper, #fff6e4); width: 45px; height: 45px; border-radius: 50%;}.ds-round:hover{background: rgba(34, 35, 36, 0.918); border-color: var(--gold, #f5d594);}.ds-round:active{background: rgb(20, 20, 17);}.ds-tip{position: relative;}.ds-tip::after{position: absolute; content: attr(data-tip); pointer-events: none; top: calc(100% + 10px); right: 0px; white-space: nowrap; font: 500 14px \"Source Sans 3\", sans-serif; background: rgba(26, 27, 28, 0.95); border-radius: 6px; opacity: 0; transition: opacity 0.15s; padding: 6px 10px;}@media (hover: hover){.ds-tip:hover::after {opacity:1;transition-delay:.48s}}.ds-on,.ds-part [aria-pressed=\"true\"] .ds-off{display:none}.ds-part [aria-pressed=\"true\"] .ds-on{display:block}@media(prefers-reduced-motion:reduce){.ds-part *,.ds-part *::after{transition:none!important}}"
+    },
+    {
+      "name": "Location button",
+      "kind": "button",
+      "refersTo": "button-location",
+      "description": "The folded map opens notes and shortcuts for the current place.",
+      "html": "<div class=\"ds-part\"><button class=\"ds-location ds-where ds-tip\" aria-label=\"West Atrium · Open location guide\" data-tip=\"Location guide · M\"><svg class=\"ds-map\" viewBox=\"0 0 24 24\"><path d=\"m2.5 5 6.5-2.5 6 2.5 6.5-2.5v16L15 21l-6-2.5L2.5 21zM9 2.5v16M15 5v16\"></path></svg><span class=\"ds-current\">West Atrium</span><svg class=\"ds-up\" viewBox=\"0 0 24 24\"><path d=\"m6 15 6-6 6 6\"></path></svg></button></div>",
+      "css": ".ds-part{font:500 16px/1.4 \"Source Sans 3\",sans-serif;color:var(--paper, #fff6e4);}.ds-part svg{width: 22px; height: 22px; fill: none; stroke: currentcolor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;}:where(.ds-part) button{color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; display: flex; align-items: center; justify-content: center; padding: 0px; cursor: pointer; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: none;}.ds-part button:focus-visible{outline: 2px solid var(--gold, #f5d594); outline-offset: 3px;}.ds-location{font-family: \"EB Garamond\", Georgia, serif; font-weight: 500; background: var(--veil, rgba(25, 25, 23, 0.64)); border: var(--outline, 1px solid #fbe5be66); backdrop-filter: blur(14px); transition: background-color 0.22s, border-color 0.22s; color: var(--paper, #fff6e4); padding-top:0px;padding-right:17px;padding-bottom:0px;padding-left:20px;height:52px;row-gap:13px;column-gap:13px;border-top-left-radius:40px;border-top-right-radius:40px;border-bottom-right-radius:40px;border-bottom-left-radius:40px;font-size:22px;line-height:1;}.ds-location:hover{background: rgba(34, 35, 36, 0.918); border-color: var(--gold, #f5d594);}.ds-location:active{background: rgb(20, 20, 17);}.ds-part .ds-map{color: var(--gold, #f5d594); stroke-width: 1.45; width: 23px; height: 23px;}.ds-part .ds-up{width: 17px; height: 17px; stroke-width: 2.2;}.ds-tip{position: relative;}.ds-tip::after{position: absolute; content: attr(data-tip); pointer-events: none; top: calc(100% + 10px); right: 0px; white-space: nowrap; font: 500 14px \"Source Sans 3\", sans-serif; background: rgba(26, 27, 28, 0.95); border-radius: 6px; opacity: 0; transition: opacity 0.15s; padding: 6px 10px;}@media (hover: hover){.ds-tip:hover::after {opacity:1;transition-delay:.48s}}.ds-where::after{inset: auto auto calc(100% + 10px) 0px;}@media(prefers-reduced-motion:reduce){.ds-part *,.ds-part *::after{transition:none!important}}"
+    },
+    {
+      "name": "Movement hints",
+      "kind": "custom",
+      "refersTo": "movement-hints",
+      "description": "Keycaps, mouse and verbs explain walking, looking and running.",
+      "html": "<div class=\"ds-part\"><div class=\"ds-hints\"><div class=\"ds-desktop\"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move</span></div><div class=\"ds-desktop\"><svg viewBox=\"0 0 24 24\" class=\"ds-mouse\"><rect x=\"5\" y=\"1.5\" width=\"14\" height=\"21\" rx=\"7\"></rect><path d=\"M12 6v4\"></path></svg><span class=\"ds-mousehint\">Look</span></div><div class=\"ds-desktop\"><kbd>Shift</kbd><span>Run</span></div><div class=\"ds-touch\">Drag to look</div></div></div>",
+      "css": ".ds-part{font:500 16px/1.4 \"Source Sans 3\",sans-serif;color:var(--paper, #fff6e4);overflow-x:auto;}.ds-part svg{width: 22px; height: 22px; fill: none; stroke: currentcolor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;}.ds-hints{box-sizing:border-box; background: var(--veil, rgba(25, 25, 23, 0.64)); border: var(--outline, 1px solid #fbe5be66); backdrop-filter: blur(14px); display: flex; height: 52px; gap: 0px; align-items: center; white-space: nowrap; border-radius: 40px; padding: 0px 5px; font-size: 15px;width:max-content}.ds-hints>div{display: flex; align-items: center; gap: 4px; padding: 0px 20px; height: 21px;}.ds-hints>div + div{border-left: 1px solid rgba(250, 241, 223, 0.3);}.ds-hints span{margin-left: 5px;}.ds-hints .ds-touch{display:none}.ds-part .ds-mouse{width: 19px; height: 23px; stroke-width: 1.6;}.ds-part kbd{box-sizing:border-box;font: 600 13px \"Source Sans 3\", sans-serif; display: inline-grid; place-items: center; min-width: 23px; height: 24px; border: 1px solid rgba(255, 243, 217, 0.61); border-radius: 5px; padding: 0px 5px; color: var(--paper, #fff6e4); background: rgba(252, 245, 230, 0.082);}"
+    },
+    {
+      "name": "Compass",
+      "kind": "custom",
+      "refersTo": "compass",
+      "description": "A gold and ivory needle turns within fixed cardinal points.",
+      "html": "<div class=\"ds-part\"><div aria-hidden=\"true\" class=\"ds-compass\"><svg viewBox=\"0 0 100 100\"><circle cx=\"50\" cy=\"50\" r=\"47\" fill=\"#151719\" fill-opacity=\".51\" stroke=\"#fce0a7\" stroke-opacity=\".84\"></circle><circle cx=\"50\" cy=\"50\" r=\"43.5\" stroke-opacity=\".65\" stroke-width=\".7\"></circle><g opacity=\".85\"><path transform=\"rotate(0 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(5.625 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(11.25 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(16.875 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(22.5 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(28.125 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(33.75 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(39.375 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(45 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(50.625 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(56.25 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(61.875 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(67.5 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(73.125 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(78.75 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(84.375 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(90 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(95.625 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(101.25 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(106.875 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(112.5 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(118.125 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(123.75 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(129.375 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(135 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(140.625 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(146.25 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(151.875 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(157.5 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(163.125 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(168.75 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(174.375 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(180 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(185.625 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(191.25 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(196.875 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(202.5 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(208.125 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(213.75 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(219.375 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(225 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(230.625 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(236.25 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(241.875 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(247.5 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(253.125 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(258.75 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(264.375 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(270 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(275.625 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(281.25 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(286.875 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(292.5 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(298.125 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(303.75 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(309.375 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(315 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(320.625 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(326.25 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(331.875 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(337.5 50 50)\" d=\"M50 9v5\"></path><path transform=\"rotate(343.125 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(348.75 50 50)\" d=\"M50 9v2.3\"></path><path transform=\"rotate(354.375 50 50)\" d=\"M50 9v2.3\"></path></g><text x=\"50\" y=\"28\">N</text><text x=\"78.5\" y=\"54.6\">E</text><text x=\"50\" y=\"81\">S</text><text x=\"21.5\" y=\"54.6\">W</text><g stroke-width=\".6\" style=\"transform: rotate(1.4238rad);\" class=\"ds-needle\"><path fill=\"#fff4dd\" d=\"M50 25 56 50 50 47 44 50Z\"></path><path fill=\"#e8ad50\" d=\"M50 25 56 50 50 47Z\"></path><path fill=\"#302820\" d=\"M50 75 44 50 50 53 56 50Z\"></path><path fill=\"#f1d9a2\" d=\"M50 75 50 53 56 50Z\"></path><circle cx=\"50\" cy=\"50\" r=\"2.2\" fill=\"#f1c273\"></circle></g></svg></div></div>",
+      "css": ".ds-part{font:500 16px/1.4 \"Source Sans 3\",sans-serif;color:var(--paper, #fff6e4);}.ds-part svg{width: 22px; height: 22px; fill: none; stroke: currentcolor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;}.ds-compass{ width:93px;height:93px;color:var(--gold, #f5d594);filter:drop-shadow(rgba(16, 10, 3, 0.667) 0px 2px 4px);}.ds-compass svg{width: 100%; height: 100%; stroke-width: 1; overflow: visible;}.ds-compass text{fill: rgb(255, 245, 227); stroke: none; font: 600 13px Cinzel, serif; text-anchor: middle;}.ds-needle{transform-origin: 50% 50%;}"
+    },
+    {
+      "name": "Guide and plan",
+      "kind": "custom",
+      "refersTo": "guide",
+      "description": "A short note sits above a floor plan with a gold position marker.",
+      "html": "<div class=\"ds-part\"><section class=\"ds-panel\"><header><h2 class=\"ds-panel-title\">Location guide</h2><button class=\"ds-close ds-round\" aria-label=\"Close\"><svg viewBox=\"0 0 24 24\"><path d=\"M5 5 19 19M19 5 5 19\"></path></svg></button></header><div class=\"ds-content\"><h3>West Atrium</h3><p>The western court offered a pause between the streets of Constantinople and the church. Walk past the fountain and up the marble steps to enter through the central doors.</p><svg class=\"ds-plan\" viewBox=\"-4 -10 163 112\" aria-label=\"Plan of the atrium and church. The gold arrow shows your location.\" role=\"img\"><g stroke=\"#f6ddb1\" stroke-opacity=\".74\" fill=\"#f2d7ab09\" stroke-width=\".7\"><path d=\"M3 6h61V2h77v28q13 6 0 12v28H64v-4H3ZM9 12h51v48H9z\" fill-rule=\"evenodd\"></path><path d=\"M35 66v-1H15v31h44V66h-9M15 87h6v9m0-9h6v9m0-9h6v9m0-9h6v9m0-9h6v9m0-9h6v9m0-9h6v9M45 71h12v12H45z\"></path><path d=\"M64 6v60m7-64v68M78 2v68M78 20h62M78 52h62M93 2v68m32-68v68M65 6v-12H76V6M78 29q0-10 14-10M78 43q0 10 14 10M141 29q0-10-15-10M141 43q0 10-15 10\"></path><circle cx=\"51\" cy=\"77\" r=\"5\"></circle><circle cx=\"109\" cy=\"36\" r=\"16\"></circle><circle cx=\"36.5\" cy=\"36\" r=\"4\"></circle><circle cx=\"36.5\" cy=\"36\" r=\"2\"></circle><path d=\"M109 35h16v-7h16v16h-16v-7h-16z\"></path><path d=\"M9 12h51v48H9zM58 12v48M93 20h32m-32 32h32\" stroke-dasharray=\".45 4\" stroke-linecap=\"round\" stroke-width=\"1.74\" fill=\"none\"></path></g><g fill=\"var(--muted, #d5cabc)\" stroke=\"none\" font-family=\"Source Sans 3\" font-size=\"5.6\" text-anchor=\"middle\"><text x=\"34\" y=\"24\">Atrium</text><text x=\"109\" y=\"85\">Church</text></g><g transform=\"translate(21.200000000000003 43.3) rotate(-8.422479588423101)\"><circle r=\"5.1\" fill=\"#daa650\" fill-opacity=\".25\" stroke=\"none\"></circle><path d=\"m4 0-7 3.1 1.6-3.1-1.6-3.1z\" fill=\"#fcd696\" stroke=\"#ffce72\" stroke-width=\".68\"></path></g></svg></div></section></div>",
+      "css": ".ds-part{font:500 16px/1.4 \"Source Sans 3\",sans-serif;color:var(--paper, #fff6e4);}.ds-part svg{width: 22px; height: 22px; fill: none; stroke: currentcolor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;}:where(.ds-part) button{color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; display: flex; align-items: center; justify-content: center; padding: 0px; cursor: pointer; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: none;}.ds-part button:focus-visible{outline: 2px solid var(--gold, #f5d594); outline-offset: 3px;}.ds-panel{box-sizing:border-box;width: min(442px, -36px + 100vw); max-width: none; max-height: calc(100dvh - 52px); color: var(--paper, #fff6e4); background: rgba(28, 32, 34, 0.98); border: 1px solid rgba(248, 210, 142, 0.36); border-radius: 18px; padding: 0px; overflow: hidden;max-width:100%;display:flex;flex-direction:column}.ds-panel header{box-sizing:border-box;display: flex; align-items: center; justify-content: space-between; padding: 23px 27px 18px; border-bottom: 1px solid rgba(249, 220, 173, 0.2);}.ds-panel h2{margin: 0px; font-family: \"EB Garamond\", Georgia, serif; font-weight: 500; font-size: 32px; line-height: 1.1; letter-spacing: -0.015em;}.ds-panel h3{margin: 0px; font-family: \"EB Garamond\", Georgia, serif; font-weight: 500; font-size: 25px; color: var(--gold, #f5d594); line-height: 1.2; margin-bottom: 6px;}.ds-content{overflow: auto; overscroll-behavior: contain; scrollbar-color: rgba(174, 153, 122, 0.533) transparent; scrollbar-width: thin; padding: 21px 27px 24px; touch-action: pan-y; user-select: text;}.ds-content p{margin:0;font-size: 16px; color: var(--muted, #d5cabc); font-weight: 400; line-height: 1.46; text-wrap: pretty;}.ds-content .ds-plan{width: 100%; height: auto; margin: 16px 0px 9px; display: block; stroke-width: 1;}.ds-round{background: var(--veil, rgba(25, 25, 23, 0.64)); border: var(--outline, 1px solid #fbe5be66); backdrop-filter: blur(14px); transition: background-color 0.22s, border-color 0.22s; color: var(--paper, #fff6e4); width: 45px; height: 45px; border-radius: 50%;}.ds-round:hover{background: rgba(34, 35, 36, 0.918); border-color: var(--gold, #f5d594);}.ds-round:active{background: rgb(20, 20, 17);}.ds-close.ds-round{width: 36px; height: 36px; background: none; border-color: rgba(234, 215, 184, 0.325);}.ds-close svg{width: 17px;}@media(prefers-reduced-motion:reduce){.ds-part *,.ds-part *::after{transition:none!important}}"
+    },
+    {
+      "name": "Close dialog",
+      "kind": "button",
+      "refersTo": "button-close",
+      "description": "A smaller outlined circle closes the guide or controls.",
+      "html": "<div class=\"ds-part\"><button class=\"ds-close ds-round\" aria-label=\"Close\"><svg viewBox=\"0 0 24 24\"><path d=\"M5 5 19 19M19 5 5 19\"></path></svg></button></div>",
+      "css": ".ds-part{font:500 16px/1.4 \"Source Sans 3\",sans-serif;color:var(--paper, #fff6e4);}.ds-part svg{width: 22px; height: 22px; fill: none; stroke: currentcolor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;}:where(.ds-part) button{color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; display: flex; align-items: center; justify-content: center; padding: 0px; cursor: pointer; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: none;}.ds-part button:focus-visible{outline: 2px solid var(--gold, #f5d594); outline-offset: 3px;}.ds-round{background: var(--veil, rgba(25, 25, 23, 0.64)); border: var(--outline, 1px solid #fbe5be66); backdrop-filter: blur(14px); transition: background-color 0.22s, border-color 0.22s; color: var(--paper, #fff6e4); width: 45px; height: 45px; border-radius: 50%;}.ds-round:hover{background: rgba(34, 35, 36, 0.918); border-color: var(--gold, #f5d594);}.ds-round:active{background: rgb(20, 20, 17);}.ds-close.ds-round{width: 36px; height: 36px; background: none; border-color: rgba(234, 215, 184, 0.325);}.ds-close svg{width: 17px;}@media(prefers-reduced-motion:reduce){.ds-part *,.ds-part *::after{transition:none!important}}"
+    },
+    {
+      "name": "Location shortcuts",
+      "kind": "nav",
+      "refersTo": "button-place",
+      "description": "A number key leads each row. The active place carries a gold label and the word “Here”.",
+      "html": "<div class=\"ds-part\"><div class=\"ds-places\"><button data-index=\"0\" class=\"ds-selected\"><kbd>1</kbd>West Atrium<small>Here</small></button><button data-index=\"1\" class=\"\"><kbd>2</kbd>The Fountain<svg viewBox=\"0 0 24 24\"><path d=\"M4 12h16m-6-6 6 6-6 6\"></path></svg></button><button data-index=\"2\" class=\"\"><kbd>3</kbd>South Terrace<svg viewBox=\"0 0 24 24\"><path d=\"M4 12h16m-6-6 6 6-6 6\"></path></svg></button></div></div>",
+      "css": ".ds-part{font:500 16px/1.4 \"Source Sans 3\",sans-serif;color:var(--paper, #fff6e4);max-width:386px;}.ds-part svg{width: 22px; height: 22px; fill: none; stroke: currentcolor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;}:where(.ds-part) button{color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; display: flex; align-items: center; justify-content: center; padding: 0px; cursor: pointer; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: none;}.ds-part button:focus-visible{outline: 2px solid var(--gold, #f5d594); outline-offset: 3px;}.ds-places button{width: 100%; padding: 8px 0px; gap: 13px; border-top: 1px solid rgba(249, 220, 173, 0.15); min-height: 41px; justify-content: flex-start;}.ds-places button:hover{color: rgb(255, 242, 207);}.ds-places button:hover kbd{border-color: var(--gold, #f5d594); color: var(--gold, #f5d594);}.ds-places .ds-selected{color: var(--gold, #f5d594);}.ds-places button svg{margin-left: auto; width: 17px; opacity: 0.68;}.ds-places button small{margin-left: auto;}.ds-part kbd{box-sizing:border-box;font: 600 13px \"Source Sans 3\", sans-serif; display: inline-grid; place-items: center; min-width: 23px; height: 24px; border: 1px solid rgba(255, 243, 217, 0.61); border-radius: 5px; padding: 0px 5px; color: var(--paper, #fff6e4); background: rgba(252, 245, 230, 0.082);}"
+    },
+    {
+      "name": "Guide link",
+      "kind": "button",
+      "refersTo": "button-text",
+      "description": "A gold text action moves between the guide and its supporting notes.",
+      "html": "<div class=\"ds-part\"><button class=\"ds-textBtn\" data-page=\"history\">About the reconstruction <svg viewBox=\"0 0 24 24\"><path d=\"M4 12h16m-6-6 6 6-6 6\"></path></svg></button></div>",
+      "css": ".ds-part{font:500 16px/1.4 \"Source Sans 3\",sans-serif;color:var(--paper, #fff6e4);}.ds-part svg{width: 22px; height: 22px; fill: none; stroke: currentcolor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;}:where(.ds-part) button{color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; display: flex; align-items: center; justify-content: center; padding: 0px; cursor: pointer; background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: none;}.ds-part button:focus-visible{outline: 2px solid var(--gold, #f5d594); outline-offset: 3px;}.ds-part .ds-textBtn{color: var(--gold, #f5d594); padding: 6px 0px; gap: 9px;}.ds-part .ds-textBtn:hover{color: rgb(255, 242, 207);}.ds-textBtn svg{width: 18px;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Church Seal",
+    "overview": "The seal draws the church in fine gold lines within two circles. The compass repeats those circles, the plan traces the same building from above, and a small gold arrow marks the visitor’s position. Each drawing helps answer where the visitor is.\n\nThe view changes from red brick against blue sky to green marble under gold vaults. Ivory lettering and dark translucent controls stay legible across that range. Longer notes sit on a quiet, nearly opaque surface that opens on request.",
+    "keyCharacteristics": [
+      "Fine gold outlines connect the seal, compass and plan.",
+      "Serif place names stand apart from plain walking instructions.",
+      "Small controls leave the center of the view open."
+    ],
+    "rules": [
+      {
+        "name": "The Location Rule",
+        "body": "Pair gold with the word “Here” in the current row. Give the other destinations a directional arrow.",
+        "section": "colors"
+      },
+      {
+        "name": "The Inscription Rule",
+        "body": "Reserve Cinzel for the historical inscription and cardinal directions. Keep instructions in sentence case.",
+        "section": "typography"
+      },
+      {
+        "name": "The Local Contrast Rule",
+        "body": "Darken the area behind a label or control first. Reserve a full backdrop for an open dialog.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do check the title against sunlit windows as well as shadowed walls.",
+      "Do keep the plan marker and compass synchronized with the visitor’s view.",
+      "Do keep the close button visible while long notes scroll."
+    ],
+    "donts": [
+      "Don't use color alone to identify the current place.",
+      "Don't put historical notes over the walking path by default.",
+      "Don't apply the gold display lettering to body copy or keyboard hints."
+    ]
+  }
+}

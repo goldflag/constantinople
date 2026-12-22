@@ -1,0 +1,4 @@
+{
+  "prompt": "Static irradiance volume for this reconstruction, ray traced by scripts/irradiance.cpp from the geometry exported with scripts/export.mjs.",
+  "createdAt": "2026-12-13T09:04:50.088Z"
+}

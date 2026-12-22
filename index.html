@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e2328" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <title>Hagia Sophia · Constantinople, AD 1050</title>
+  </head>
+  <body>
+    <main>
+      <canvas
+        id="world"
+        tabindex="0"
+        aria-label="Hagia Sophia, first-person walk. Use WASD to move and the arrow keys to look. M opens the guide."
+      ></canvas>
+      <div id="hud">
+        <header class="identity">
+          <img alt="" src="/mark.svg" width="60" height="60" />
+          <div>
+            <h1>Hagia Sophia</h1>
+            <div class="date">Constantinople <span></span> AD 1050</div>
+          </div>
+        </header>
+        <nav aria-label="Experience controls">
+          <button
+            id="sound"
+            class="round"
+            aria-label="Enable sound"
+            aria-pressed="false"
+            data-tip="Sound · V"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M11 4 5.8 9H3v6h2.8l5.2 5z" />
+              <path class="off" d="m16 9.4 5.2 5.2m0-5.2L16 14.6" />
+              <path class="on" d="M15 8q4 4 0 8m3.4-11q7 7 0 14" />
+            </svg>
+          </button>
+          <button class="round" id="help" aria-label="Walking controls" data-tip="Controls · ?">
+            <svg viewBox="0 0 24 24">
+              <path d="M8 8a4.05 3.7 0 1 1 6.9 2.6C13.6 12 12 12 12 15" />
+              <path d="M12 19h.01" stroke-width="2.8" />
+            </svg>
+          </button>
+          <button class="round" id="fullscreen" aria-label="Enter fullscreen" data-tip="Fullscreen · F">
+            <svg viewBox="0 0 24 24">
+              <path class="off" d="M3.8 9V3.8H9m6 0h5.2V9m0 6v5.2H15m-6 0H3.8V15" />
+              <path class="on" d="M9 3.8V9H3.8m16.4 0H15V3.8M15 20.2V15h5.2M3.8 15H9v5.2" />
+            </svg>
+          </button>
+        </nav>
+        <button class="location" id="where" aria-label="Open location guide" data-tip="Location guide · M">
+          <svg class="map" viewBox="0 0 24 24">
+            <path d="m2.5 5 6.5-2.5 6 2.5 6.5-2.5v16L15 21l-6-2.5L2.5 21zM9 2.5v16M15 5v16" />
+          </svg>
+          <span id="current">West Atrium</span>
+          <svg class="up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>
+        </button>
+        <div id="hints">
+          <div class="desktop"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move</span></div>
+          <div class="desktop">
+            <svg viewBox="0 0 24 24" class="mouse">
+              <rect x="5" y="1.5" width="14" height="21" rx="7" />
+              <path d="M12 6v4" /></svg
+            ><span id="mousehint">Look</span>
+          </div>
+          <div class="desktop"><kbd>Shift</kbd><span>Run</span></div>
+          <div class="touch">Drag to look</div>
+        </div>
+        <div id="pad" class="touch" aria-label="Movement joystick"><div id="stick"></div></div>
+        <div id="compass" aria-hidden="true"></div>
+        <div class="aim"></div>
+      </div>
+      <dialog id="panel" aria-labelledby="panel-title">
+        <header>
+          <h2 id="panel-title"></h2>
+          <button class="close round" aria-label="Close">
+            <svg viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19" /></svg>
+          </button>
+        </header>
+        <div id="content"></div>
+      </dialog>
+      <div id="notice" role="status"></div>
+      <div id="fade"></div>
+      <div id="loader" role="status">
+        <img src="/mark.svg" width="82" height="82" alt="" />
+        <p>Hagia Sophia</p>
+        <div class="line"></div>
+        <small>Preparing the walk…</small>
+      </div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
