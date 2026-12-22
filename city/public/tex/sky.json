@@ -1,0 +1,93 @@
+{
+  "source": "https://polyhaven.com/a/rustig_koppie_puresky (CC0)",
+  "width": 4096,
+  "height": 2048,
+  "convention": "three.js equirectUV: u = atan2(dir.z, dir.x) / (2 pi) + 0.5, v = asin(dir.y) / pi + 0.5; first row of the file is the zenith",
+  "originalSun": {
+    "azimuthDeg": 35.02,
+    "elevationDeg": 28.29,
+    "note": "azimuth = atan2(z, x) in the panorama"
+  },
+  "sun": {
+    "azimuthDeg": 35.02,
+    "elevationDeg": 31.28,
+    "direction": [
+      0.69986,
+      0.51925,
+      0.49048
+    ],
+    "note": "after the panorama was slid up so that its glow is centred on the world sun; the disc is painted out"
+  },
+  "yaw": 1.769701,
+  "lowerHemisphere": "replaced by hazy ground",
+  "yawNote": "panorama lookup for a world direction d: (d.x cos yaw + d.z sin yaw, d.y, d.z cos yaw - d.x sin yaw); equivalently world azimuth = panorama azimuth + yaw",
+  "sunColor": [
+    1,
+    0.9609,
+    0.8488
+  ],
+  "skyColor": [
+    0.3395,
+    0.5265,
+    1
+  ],
+  "sunToSkyHorizontal": 11.409,
+  "sunIrradianceNormal": [
+    17.1499,
+    16.4801,
+    14.5562
+  ],
+  "skyIrradianceHorizontal": [
+    0.4889,
+    0.7581,
+    1.4398
+  ],
+  "shBasis": "irradiance E(n) = c0 + c1 y + c2 z + c3 x + c4 xy + c5 yz + c6 (3z^2 - 1) + c7 xz + c8 (x^2 - y^2); world axes +X east, +Y up, -Z north; sky without sun, lower hemisphere black, in the units of sky.hdr",
+  "sh": [
+    [
+      0.40008,
+      0.57952,
+      0.96728
+    ],
+    [
+      0.24443,
+      0.37906,
+      0.71991
+    ],
+    [
+      0.28503,
+      0.34411,
+      0.41812
+    ],
+    [
+      -0.28273,
+      -0.35036,
+      -0.44645
+    ],
+    [
+      -0.15848,
+      -0.20192,
+      -0.27788
+    ],
+    [
+      0.15705,
+      0.19697,
+      0.26385
+    ],
+    [
+      0.03251,
+      0.04297,
+      0.0553
+    ],
+    [
+      -0.25036,
+      -0.30578,
+      -0.38581
+    ],
+    [
+      0.10287,
+      0.13603,
+      0.17958
+    ]
+  ]
+}
