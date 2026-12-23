@@ -41,17 +41,18 @@ function sack(g, level, h = 0.6, tint = 0xcfbd98) {
   g.lathe([[h * 0.3, 0], [h * 0.4, h * 0.12], [h * 0.41, h * 0.45], [h * 0.3, h * 0.78], [h * 0.12, h * 0.88], [h * 0.2, h]], { seg: level ? 6 : 12, crease: 1 })
   return g
 }
-export function table(g, level, w, d, h, tint = WOOD[1]) {
+/** `foot`: how far the legs run on below, for tables on sloping ground. */
+export function table(g, level, w, d, h, tint = WOOD[1], foot = 0) {
   decking(g, -w / 2, w / 2, -d / 2, d / 2, h, 0.05, { level, along: 'x', w: 0.2, tint })
   g.use(M.timber, BEAM[1])
-  for (const a of [-1, 1]) for (const b of [-1, 1]) beam(g, [a * (w / 2 - 0.12), 0, b * (d / 2 - 0.1)], [a * (w / 2 - 0.12), h - 0.05, b * (d / 2 - 0.1)], 0.07, 0.07, { ends: false })
+  for (const a of [-1, 1]) for (const b of [-1, 1]) beam(g, [a * (w / 2 - 0.12), -foot, b * (d / 2 - 0.1)], [a * (w / 2 - 0.12), h - 0.05, b * (d / 2 - 0.1)], 0.07, 0.07, { ends: false })
   if (!level) for (const a of [-1, 1]) beam(g, [a * (w / 2 - 0.12), h - 0.12, -d / 2 + 0.05], [a * (w / 2 - 0.12), h - 0.12, d / 2 - 0.05], 0.05, 0.09)
   return g
 }
 function awning(g, level, w, d, h) {
   // Cloth on four poles, falling towards the street, tinted per instance
   g.use(M.timber, BEAM[0])
-  for (const a of [-1, 1]) for (const b of [0, 1]) beam(g, [a * w / 2, -0.4, -d / 2 + b * d], [a * w / 2, h - b * 0.35, -d / 2 + b * d], 0.065, 0.065, { ends: false })
+  for (const a of [-1, 1]) for (const b of [0, 1]) beam(g, [a * w / 2, -1.1, -d / 2 + b * d], [a * w / 2, h - b * 0.35, -d / 2 + b * d], 0.065, 0.065, { ends: false })
   beam(g, [-w / 2 - 0.1, h - 0.33, d / 2], [w / 2 + 0.1, h - 0.33, d / 2], 0.05, 0.05)
   beam(g, [-w / 2 - 0.1, h + 0.02, -d / 2], [w / 2 + 0.1, h + 0.02, -d / 2], 0.05, 0.05)
   g.use(M.cloth, 0xffffff)
@@ -144,7 +145,7 @@ add('bench', 20, 110, (g, l) => {
   for (const s of [-1, 1]) g.box(s * 0.62, -0.3, 0.26, 0.24, 0.66, 0.36, { bevel: l ? 0 : 0.015, skip: 'bottom top' })
 }, [0.85, 0.24, 0.47, 0.26])
 const goodsTable = (g, l, w, d, kind) => {
-  table(g, l, w, d, 0.82, WOOD[kind])
+  table(g, l, w, d, 0.82, WOOD[kind], 0.6)
   if (l) return g.use(M.plaster, [0xa34f38, 0xc49a62, 0x8f9a7c][kind], 0.8).box(0, 0.82, 0, w * 0.85, 0.14, d * 0.7, { skip: 'bottom' })
   g.at(0, 0.82, 0, () => {
     if (kind === 0) for (let i = 0; i < 5; i++) g.at(-w / 2 + 0.3 + i * (w - 0.6) / 4, 0, (i % 2) * 0.24 - 0.12, () => basket(g, 0, 0.19, 0.14, [0x8f3b2c, 0x6f7f35, 0xd6a944, 0x54324f, 0xa8a24e][i]))
@@ -168,7 +169,7 @@ add('mat', 22, 140, (g, l) => {
 })
 add('ladder', 22, 120, (g, l) => {
   g.use(M.timber, 0xcdb597)
-  for (const s of [-1, 1]) beam(g, [s * 0.2, 0, 0.95], [s * 0.18, 3.3, 0.1], 0.05, 0.06)
+  for (const s of [-1, 1]) beam(g, [s * 0.203, -0.45, 1.066], [s * 0.18, 3.3, 0.1], 0.05, 0.06)
   for (let i = 1; i < 11; i++) beam(g, [-0.2, i * 0.3, 0.95 - i * 0.0773], [0.2, i * 0.3, 0.95 - i * 0.0773], 0.035, 0.035, { ends: false })
 })
 add('pots', 20, 100, (g, l) => {
@@ -188,7 +189,7 @@ add('rugs', 24, 150, (g, l) => {
 add('semantron', 26, 180, (g, l) => {
   // The wooden beam struck to call monks to prayer (there were hardly any bells before the 11th c.)
   g.use(M.timber, BEAM[2])
-  for (const s of [-1, 1]) beam(g, [s * 1.15, -0.3, 0], [s * 1.15, 2.3, 0], 0.13, 0.13), beam(g, [s * 1.15, 0.05, -0.45], [s * 1.15, 0.05, 0.45], 0.12, 0.12)
+  for (const s of [-1, 1]) beam(g, [s * 1.15, -0.8, 0], [s * 1.15, 2.3, 0], 0.13, 0.13), beam(g, [s * 1.15, 0.05, -0.45], [s * 1.15, 0.05, 0.45], 0.12, 0.12)
   beam(g, [-1.35, 2.3, 0], [1.35, 2.3, 0], 0.13, 0.14)
   g.use(M.planks, 0xd0b48e).box(0, 1.5, 0, 1.9, 0.2, 0.05, { bevel: l ? 0 : 0.015 })
   if (l) return
@@ -222,7 +223,7 @@ add('spolia', 26, 180, (g, l) => {
 }, [1.5, 0.45, 0.55, 0.6])
 add('nets', 26, 180, (g, l) => {
   g.use(M.timber, BEAM[0])
-  for (const x of [-1.6, 0, 1.6]) beam(g, [x, -0.3, 0], [x, 1.7, 0], 0.07, 0.07)
+  for (const x of [-1.6, 0, 1.6]) beam(g, [x, -1, 0], [x, 1.7, 0], 0.07, 0.07)
   beam(g, [-1.8, 1.68, 0], [1.8, 1.68, 0], 0.05, 0.05)
   // Knotted mesh hung over the pole to dry: every strand is a thin strip
   const drop = (u) => 1.45 * (0.8 + 0.14 * sin(u * 9 + 1) + 0.06 * sin(u * 23)), at = (u, v, s) => [lerp(-1.65, 1.65, u), 1.72 - drop(u) * v, s * (0.04 + 0.16 * v) + 0.05 * sin(u * 15) * v]
@@ -304,7 +305,7 @@ for (const k of [0, 1]) add('backdoor-' + 'ab'[k], 24, 150, (g, l) => {
 add('line', 24, 150, (g, l) => {
   // Washing on a line between two posts
   g.use(M.timber, BEAM[0])
-  for (const s of [-1, 1]) beam(g, [s * 1.9, -0.4, 0], [s * 1.96, 2.0, 0], 0.07, 0.07, { ends: false }), l || beam(g, [s * 1.95, 1.7, 0], [s * 2.5, 0, 0], 0.04, 0.04, { ends: false })
+  for (const s of [-1, 1]) beam(g, [s * 1.885, -0.9, 0], [s * 1.96, 2.0, 0], 0.07, 0.07, { ends: false }), l || beam(g, [s * 1.95, 1.7, 0], [s * 2.69, -0.6, 0], 0.04, 0.04, { ends: false })
   const y = (u) => 1.92 - 0.22 * (1 - (2 * u - 1) ** 2)
   if (!l) g.use(M.reed, 0xb9a57c).tube(Array.from({ length: 13 }, (_, i) => [-1.94 + (i * 3.88) / 12, y(i / 12), 0]), 0.009, { seg: 3, caps: false })
   for (const [u, w, h, c] of [[0.13, 0.55, 0.85, 0xe9e1cf], [0.31, 0.6, 1.1, 0xd9caa8], [0.5, 0.42, 0.55, 0xa8553f], [0.66, 0.5, 0.95, 0xe6dcc6], [0.86, 0.62, 1.15, 0x71879a]]) hanging(g, l, -1.94 + u * 3.88, y(u) - 0.01, 0, w, h, c)
@@ -312,7 +313,7 @@ add('line', 24, 150, (g, l) => {
 add('coop', 22, 120, (g, l) => {
   // Hen coop: boarded box on legs with a small thatched roof
   g.use(M.timber, BEAM[1])
-  for (const a of [-1, 1]) for (const b of [-1, 1]) beam(g, [a * 0.62, -0.3, b * 0.36], [a * 0.62, 1.0, b * 0.36], 0.06, 0.06, { ends: false })
+  for (const a of [-1, 1]) for (const b of [-1, 1]) beam(g, [a * 0.62, -0.8, b * 0.36], [a * 0.62, 1.0, b * 0.36], 0.06, 0.06, { ends: false })
   g.use(M.planks, 0xa08c76, 0.9).box(0, 0.42, 0, 1.3, 0.56, 0.78, { skip: '' })
   inside(g).quad([-0.32, 0.48, 0.396], [0.02, 0.48, 0.396], [0.02, 0.84, 0.396], [-0.32, 0.84, 0.396])
   g.use(M.reed, 0xc9b083)
@@ -323,12 +324,12 @@ add('coop', 22, 120, (g, l) => {
 add('shade', 26, 180, (g, l) => {
   // Reed roof on posts over a bench: where work is done in summer
   g.use(M.timber, BEAM[0])
-  for (const a of [-1, 1]) for (const b of [-1, 1]) beam(g, [a * 1.45, -0.4, b * 1.05], [a * 1.42 + (g.rand() - 0.5) * 0.06, 2.2 + (b < 0 ? 0.18 : 0), b * 1.05], 0.09, 0.09, { ends: false })
+  for (const a of [-1, 1]) for (const b of [-1, 1]) beam(g, [a * 1.457, -1.1, b * 1.05], [a * 1.42 + (g.rand() - 0.5) * 0.06, 2.2 + (b < 0 ? 0.18 : 0), b * 1.05], 0.09, 0.09, { ends: false })
   for (const b of [-1, 1]) beam(g, [-1.75, 2.24 + (b < 0 ? 0.18 : 0), b * 1.05], [1.75, 2.24 + (b < 0 ? 0.18 : 0), b * 1.05], 0.08, 0.09)
   if (!l) for (let i = 0; i < 7; i++) beam(g, [-1.6 + i * 0.533, 2.47, -1.4], [-1.6 + i * 0.533 + (g.rand() - 0.5) * 0.1, 2.27, 1.4], 0.05, 0.05)
   const f = (h) => (u, v) => [lerp(-1.8, 1.8, u), lerp(2.29, 2.5, v) + h + 0.02 * sin(u * 23 + v * 9), lerp(1.45, -1.45, v) + 0.06 * sin(u * 31) * (1 - v)]
   g.use(M.reed, 0xcdb88c, 0.95).surf(l ? 2 : 14, l ? 1 : 5, f(0.05), { uv: (u, v) => [v * 2.9, u * 3.6] }).surf(l ? 2 : 14, l ? 1 : 5, f(0), { flip: true, uv: (u, v) => [v * 2.9, u * 3.6] })
-  g.at(0, 0, -0.5, () => table(g, l, 1.7, 0.6, 0.72, WOOD[2]))
+  g.at(0, 0, -0.5, () => table(g, l, 1.7, 0.6, 0.72, WOOD[2], 0.6))
   if (!l) g.at(-0.4, 0.72, -0.5, () => basket(g, 0, 0.18, 0.13, 0x6f7f35)), pot(g, 0, 0.3, 0.72, -0.45, 0.09, { plant: false }), g.at(1.0, 0, 0.5, () => basket(g, l, 0.27, 0.36))
 }, [0.9, 0.35, 0.75, -0.5])
 add('oven', 24, 160, (g, l) => {
@@ -347,7 +348,7 @@ add('tubs', 22, 130, (g, l) => {
   // Laundry: two tubs, a bench, a jug
   const tub = (x, z, r) => (g.use(M.planks, 0xa58f77, 0.9).lathe([[r * 0.9, 0], [r, 0.42], [r * 0.94, 0.42], [r * 0.9, 0.2]], { x, z, seg: l ? 8 : 18, crease: 0.9 }), g.use(M.wetstone, 0x5d6a62, 0.7).lathe([[r * 0.93, 0.33], [0, 0.33]], { x, z, seg: l ? 8 : 18 }), l || g.use(M.timber, 0xcbb291).lathe([[r * 0.985 + 0.012, 0.3], [r * 0.99 + 0.012, 0.34]], { x, z, seg: 18 }))
   tub(-0.5, 0.1, 0.42), tub(0.45, 0.25, 0.34)
-  table(g, l, 1.1, 0.4, 0.5, WOOD[0])
+  table(g, l, 1.1, 0.4, 0.5, WOOD[0], 0.4)
   g.at(1.05, 0, -0.1, () => amphora(g, l, 0.5))
   if (!l) g.at(-1.1, 0, 0.3, () => basket(g, l, 0.24, 0.26, 0xe6dcc6))
 }, [0.95, 0.45, 0.5, 0.1])
@@ -368,7 +369,7 @@ add('pithoi', 24, 140, (g, l) => {
 add('rack', 22, 130, (g, l) => {
   // Trestle with herbs and dyed yarn hung up to dry
   g.use(M.timber, BEAM[0])
-  for (const s of [-1, 1]) for (const b of [-1, 1]) beam(g, [s * 1.05, -0.2, b * 0.4], [s * 1.05, 1.62, b * 0.03], 0.05, 0.05, { ends: false })
+  for (const s of [-1, 1]) for (const b of [-1, 1]) beam(g, [s * 1.05, -0.6, b * 0.481], [s * 1.05, 1.62, b * 0.03], 0.05, 0.05, { ends: false })
   beam(g, [-1.25, 1.62, 0], [1.25, 1.62, 0], 0.05, 0.05)
   for (let i = 0; i < 9; i++) g.use(M.cloth, [0xa8553f, 0xc79a52, 0x7f8a62, 0x5f7488, 0xe0d4b8][floor(g.rand() * 5)], 0.85 + g.rand() * 0.2).lathe([[0.02, -0.02], [0.05, -0.12], [0.075, -0.45 - g.rand() * 0.15], [0.02, -0.62]], { x: -0.95 + i * 0.24, y: 1.62, seg: l ? 4 : 8, crease: 2, flip: true })
 }, [1.1, 0.35, 1.6, 0])
@@ -379,6 +380,9 @@ const coping = (g, l, L, y, t) => {
   for (const s of [1, -1]) {
     const a = [-L / 2 * s, y, (t / 2 + 0.12) * s], b = [L / 2 * s, y, (t / 2 + 0.12) * s], c = [L / 2 * s, y + 0.17, 0], d = [-L / 2 * s, y + 0.17, 0]
     pantiles(g, a, b, c, d, { level: l, course: 0.4 })
+    // underside of the tiles that stand out over the wall
+    const z0 = (t / 2 - 0.01) * s, z1 = (t / 2 + 0.115) * s
+    g.use(M.terracotta, 0x9c6a50, 0.7, 0.6).quad([a[0], y - 0.004, z0], [b[0], y - 0.004, z0], [b[0], y - 0.004, z1], [a[0], y - 0.004, z1])
   }
   ridge(g, [-L / 2, y + 0.18, 0], [L / 2, y + 0.18, 0], l, 0.1)
 }
@@ -390,8 +394,9 @@ const wall3 = (name, L, h, skin, cope) => add(name, 22, 1e9, (g, l) => {
   if (cope) coping(g, l, L, h, t)
   else {
     g.use(M.rubble, 0xe2d6c5)
-    if (l) g.quad([-L / 2, h, t / 2], [L / 2, h, t / 2], [L / 2, h, -t / 2], [-L / 2, h, -t / 2])
-    else for (let i = 0, x = -L / 2; x < L / 2 - 0.05; i++) {
+    // The stones on top are of all widths and lie in a bed of mortar: without it one looks between them into the hollow wall.
+    g.quad([-L / 2, h, t / 2], [L / 2, h, t / 2], [L / 2, h, -t / 2], [-L / 2, h, -t / 2])
+    if (!l) for (let i = 0, x = -L / 2; x < L / 2 - 0.05; i++) {
       const w = Math.min(0.24 + g.rand() * 0.3, L / 2 - x)
       g.use(M.rubble, 0xe2d6c5, 0.75 + g.rand() * 0.35).at(x + w / 2, h - 0.05, 0, (g.rand() - 0.5) * 0.3, () => g.box(0, 0, 0, w - 0.01, 0.07 + g.rand() * 0.14, t * (0.72 + g.rand() * 0.36), { bevel: 0.035, skip: 'bottom' }), { roll: (g.rand() - 0.5) * 0.12 })
       x += w

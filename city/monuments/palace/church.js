@@ -6,9 +6,22 @@ import { M } from '../../kit/materials.js'
 import { PI, TAU, abs, cos, hypot, sin } from '../../kit/geom.js'
 import * as P from '../../kit/parts.js'
 import * as I from './icons.js'
+import { PURPLE, carpet, furnish } from './court.js'
 import { archBands, band, domeSkin, doorFrame, drum, plinth, revetment, sawtooth, scheme, side } from './lib.js'
 import { archFace, conch, crown, cylinder, roundel, frameFloor } from './pictures.js'
 
+// Side of a barrel vault along local Z, standing on its springing: px to the right of the viewer, py up the curve.
+const vaultSide = (r, y) => (px, py, l) => [(r - l) * cos(py / r), y + (r - l) * sin(py / r), px]
+const SAINTS = [
+  (s) => I.saint(s, { name: 'ΠΕΤ|ΡΟΣ', mantle: 0xc09a5a, robe: 0xdfe6ea, old: true, hair: 0xc9c3b4, beard: 0xd6d0c2, attribute: 'cross' }),
+  (s) => I.saint(s, { name: 'ΠΑΥ|ΛΟΣ', mantle: 0x7c4a5a, robe: 0xd4dfe4, hair: 0x4a3222, beard: 0x4a3222, long: true }),
+  (s) => I.soldier(s, { tunic: 0x3f6a5a, cloak: 0x8c2f2a, sign: 1, helmet: false }),
+  (s) => I.saint(s, { name: 'ΒΑΣΙ|ΛΕΙΟΣ', mantle: 0xe9e2d2, robe: 0xb9a27c, hair: 0x33221a, beard: 0x33221a, long: true, stripe: 0x7c2620 }),
+  (s) => I.saint(s, { name: 'ΑΝΔ|ΡΕΑΣ', mantle: 0x7f8f62, robe: 0xe6dcc4, old: true, hair: 0xb9b2a2, beard: 0xc9c3b4, attribute: 'cross' }),
+  (s) => I.saint(s, { name: 'ΕΛΕ|ΝΗ', mantle: 0x6a3a6a, robe: 0xe6d6b8, female: true, beard: 0, attribute: 'cross' }),
+  (s) => I.soldier(s, { tunic: 0x9a3a30, cloak: 0x35557a, helmet: false, beard: 0x5a3a26, shield: 0x2f4a7c }),
+  (s) => I.saint(s, { name: 'ΙΩΑΝ|ΝΗΣ', mantle: 0x5f7f9f, robe: 0xe9e4d6, old: true, hair: 0xd2cbbb, beard: 0xd6d0c2, long: true, attribute: 'scroll' }),
+]
 export function church(L, o) {
   const { c, s, a, e, hc, narthex = 3.4, t = 0.95, corner = false, roofMat = [M.lead, 0xc4cad0], skin = [M.bands, 0xf0dcc8], drumH = 2.6, shaft = M.verde, shaft2 = M.porphyry, name = 'ch', doors = 1, rich = 1, far = 900, floorDrop = 1, sideDoors = false, finials = true, drumOut, gate = null, shell = false } = o
   const m = L.m, H = c + s + a, hs = hc + a / 2 + 0.32, hd = hs + c + 0.12, ZE = gate ? -H : -(H + s + e), ZW = H + t, NZ = narthex ? ZW + narthex : ZW, eaves = hc + a / 2 + 1.1, X = H + t
@@ -16,12 +29,12 @@ export function church(L, o) {
   const top = hd + drumH + c
   const box = (g, x0, z0, x1, z1, y0, y1) => g.prism([[x0, z1], [x1, z1], [x1, z0], [x0, z0]], y0, y1, { top: false })
   // ---------------------------------------------------------------- columns
-  if (!gate && !shell) P.column(m, name + '-col', { h: hc, r: hc * 0.056, shaft, kind: 'corinthian', cap: hc * 0.14, impost: hc * 0.07, base: hc * 0.06, interior: true })
+  if (!gate && !shell) P.column(m, name + '-col', { h: hc, r: hc * 0.056, shaft, kind: 'byzantine', cap: hc * 0.14, impost: hc * 0.07, base: hc * 0.06, interior: true })
   for (const x of [-1, 1]) for (const z of [-1, 1]) if (!gate && !shell) L.instance(name + '-col', x * (c + s / 2), 0, z * (c + s / 2))
   // ---------------------------------------------------------------- structure seen from inside
   if (!shell) L.part('vaults', { interior: true }, (g) => {
     g.use(...gold)
-    g.pendentives(0, hs, 0, c, { seg: 14 })
+    g.pendentives(0, hs, 0, c, { seg: 22 })
     // Walls over the columns: small arches below, barrels springing on top.
     for (let k = 0; k < 4; k++) g.at(0, 0, 0, (k * PI) / 2, () => {
       g.use(...gold).barrel(0, hs, c + (H - c) / 2, c, H - c, { seg: 22 })
@@ -36,7 +49,7 @@ export function church(L, o) {
       const X0 = x * cx, Z0 = z * cx, h = a / 2
       g.use(...gold)
       if (corner) {
-        g.pendentives(X0, hc, Z0, h, { seg: 8 })
+        g.pendentives(X0, hc, Z0, h, { seg: 16 })
         g.dome(X0, hc + h + corner, Z0, h, { seg: 24, rows: 10 })
       } else g.sail(X0, hc, Z0, a, a, { seg: 10, rise: (a / 2) * 1.25 })
     }
@@ -286,6 +299,12 @@ export function church(L, o) {
     g.use(M.marble, 0xf6f0e2).lathe(P.prof('string', 0.2, 0.2).map(([p, y]) => [c + 0.02 - p, y]), { y: hd - 0.12, seg: 40, flip: true })
   })
   // ---------------------------------------------------------------- mosaics
+  /** Picture that comes several times: drawn once, with a light version from 26 m on. */
+  const repeat = (key, map, fn, opt, x, z, yaw) => {
+    const id = `${name}-${key}`
+    if (!m.protos.has(id)) m.proto(id, [[26, 1], [120, 3.5]].map(([to, k]) => ({ far: to, build: (g) => { const sh = new I.Sheet(); fn(sh); I.lay(g, sh, map, { ...opt, tol: opt.tol * k }) } })), { interior: true, shadow: 0 })
+    L.instance(id, x, 0, z, yaw)
+  }
   L.part('mosaics', { interior: true, shadow: false }, (g) => {
     const put = (map, fn, opt) => { const sh = new I.Sheet(); fn(sh); I.lay(g, sh, map, opt) }
     if (gate) return gate(g, put, { c, H, hs, hd, drumH, n: c > 3.4 ? 12 : 8, X, ZW, ZE, t, hc })
@@ -294,14 +313,21 @@ export function church(L, o) {
       sh.ellipse(0x7c2620, 0, 0, r * 1.14, r * 1.14, 0, 60).ellipse(0xf6efdf, 0, 0, r * 1.09, r * 1.09, 0, 60).ellipse(0x2f4f8f, 0, 0, r * 1.05, r * 1.05, 0, 60).ellipse(I.LIGHT, 0, 0, r, r, 0, 60)
       sh.at(0, 0, r * 0.98, () => I.pantokrator(sh))
       sh.text(0x7c2620, 'ΙΣ', -r * 0.82, r * 0.12, r * 0.17, r * 0.028).text(0x7c2620, 'ΧΣ', r * 0.55, r * 0.12, r * 0.17, r * 0.028)
-    }, { R: c })
+    }, { R: c, tol: 0.006, per: 0.0036 })
     const pro = [['ΗΣΑΙΑΣ', 0xb9a27c], ['ΔΑΥΙΔ', 0x8c3f3a], ['ΣΟΛΟΜΩΝ', 0x5f7f9f], ['ΜΩΣΗΣ', 0x7f8f62], ['ΗΛΙΑΣ', 0xa3703a], ['ΔΑΝΙΗΛ', 0x8c6a8a]], hf = drumH * 0.84
-    for (let i = 0; i < n; i++) put(cylinder(c - 0.02, ((i + 0.5) * TAU) / n, hd + drumH * 0.12), (sh) => sh.at(0, 0, hf, () => { if (rich > 1 && i % 3 === 0) I.angel(sh); else { const [nm, mantle] = pro[i % 6]; I.saint(sh, { mantle, old: i % 2 === 0, beard: i % 2 ? 0x4a3222 : 0xd2cbbb, hair: i % 2 ? 0x4a3222 : 0xc3bcac, attribute: 'scroll', name: nm }) } }), { R: c, round: true })
+    for (let i = 0; i < n; i++) repeat(rich > 1 && i % 3 === 0 ? 'angel' : 'prophet' + (i % 6), cylinder(c - 0.02, 0, hd + drumH * 0.12), (sh) => sh.at(0, 0, hf, () => { if (rich > 1 && i % 3 === 0) I.angel(sh); else { const [nm, mantle] = pro[i % 6]; I.saint(sh, { mantle, old: i % 2 === 0, beard: i % 2 ? 0x4a3222 : 0xd2cbbb, hair: i % 2 ? 0x4a3222 : 0xc3bcac, attribute: 'scroll', name: nm }) } }), { R: c, round: true, tol: 0.006 }, 0, 0, ((i + 0.5) * TAU) / n)
+    // Apostles, martyrs and bishops on the vaults of the four arms, over a jewelled band.
+    if (rich > 1) for (let k = 0; k < 4; k++) for (const q of [-1, 1]) {
+      const yaw = (k * PI) / 2, turn = yaw + (q < 0 ? PI : 0), len = H - c, mid = c + len / 2, h = c * 0.72, count = Math.max(2, Math.round(len / 1.45)), V = { R: c, lift: 0.014, per: 0.0004, round: 'y', tol: 0.005 }
+      const at = (z) => [z * sin(yaw), z * cos(yaw), turn]
+      repeat('vault', vaultSide(c, hs), (sh) => { I.gemBand(sh, -len / 2 + 0.05, len / 2 - 0.05, 0.13, 0.17, { base: 0x2f4f8f }); I.vine(sh, -len / 2 + 0.08, len / 2 - 0.08, c * 1.26, 0.2, { stem: 0x3d6a45, leaf: 0x6f9a56 }) }, V, ...at(mid))
+      for (let i = 0; i < count; i++) { const v = (k * 3 + (q > 0 ? 5 : 0) + i * 2 + (i > 1 ? 1 : 0)) % SAINTS.length; repeat('saint' + v, vaultSide(c, hs), (sh) => { sh.at(0, 0.36, h, () => { if (v === 2 || v === 6) I.halo(sh, 0, 0.905, 0.093); SAINTS[v](sh); if (v === 2) I.label(sh, 'ΓΕΩΡ|ΓΙΟΣ', 0.905); if (v === 6) I.label(sh, 'ΔΗΜΗ|ΤΡΙΟΣ', 0.905) }) }, V, ...at(mid + q * ((i + 0.5) / count - 0.5) * len * 0.96)) }
+    }
     // Seraphim in the pendentives.
     for (let k = 0; k < 4; k++) g.at(0, 0, 0, (k * PI) / 2, () => {
       const RP = c * Math.SQRT2
-      put((px, py, l) => { const el = 0.6 + py / RP, az = PI / 4 - px / (RP * cos(el)), r = RP - l; return [r * cos(el) * sin(az), hs + r * sin(el), r * cos(el) * cos(az)] }, (sh) => sh.at(0, 0, c * 0.52, () => I.seraph(sh)), { R: RP, lift: 0.02, per: 0.0004 })
-      put(archFace(c, 0, hs, c - 0.004), (sh) => I.gemBand(sh, 0, PI * c, 0.13, 0.22, { base: k % 2 ? 0x8a2a25 : 0x2f4f8f }), { step: 0.5, lift: 0.02 })
+      repeat('seraph', (px, py, l) => { const el = 0.6 + py / RP, az = PI / 4 - px / (RP * cos(el)), r = RP - l; return [r * cos(el) * sin(az), hs + r * sin(el), r * cos(el) * cos(az)] }, (sh) => sh.at(0, 0, c * 0.52, () => I.seraph(sh)), { R: RP, lift: 0.02, per: 0.0004, tol: 0.005 }, 0, 0, (k * PI) / 2)
+      repeat('arch', archFace(c, 0, hs, c - 0.004), (sh) => I.gemBand(sh, 0, PI * c, 0.13, 0.22, { base: 0x2f4f8f }), { step: 0.5, lift: 0.02, tol: 0.003 }, 0, 0, (k * PI) / 2)
     })
     // The Virgin with raised hands in the apse between two angels.
     g.at(0, 0, ZE - t + 0.02, PI, () => {
@@ -309,7 +335,7 @@ export function church(L, o) {
         I.gemBand(sh, -R * 1.4, R * 1.4, 0.1, 0.16)
         sh.at(0, 0.2, R * 1.12, () => { I.virgin(sh); I.label(sh, 'ΜΡ|ΘΥ', 0.95, 0.2, 0.06) })
         for (const q of [-1, 1]) sh.at(q * R * 0.8, 0.2, R * 0.9, () => I.angel(sh, { robe: 0xe6ddc8 }), { flip: q > 0 })
-      }, { R, lift: 0.012, per: 0.0004 })
+      }, { R, lift: 0.012, per: 0.003, tol: 0.0045 })
     })
     g.at(0, 0, ZE, PI, () => put(archFace(R + 0.15, 0, hs, 0), (sh) => I.gemBand(sh, 0, PI * (R + 0.15), 0, 0.24, { base: 0x2f4f8f }), { step: 0.3, lift: 0.012 }))
     // Medallions with apostles in the corner bays.
@@ -321,7 +347,7 @@ export function church(L, o) {
         const r = a * 0.27
         sh.ellipse(0x7c2620, 0, 0, r * 1.12, r * 1.12, 0, 36).ellipse(0x3f6b45, 0, 0, r * 1.04, r * 1.04, 0, 36).ellipse(I.LIGHT, 0, 0, r * 0.94, r * 0.94, 0, 36)
         sh.at(0, -r * 0.25, r * 1.5, () => { sh.blob(mantle, [[-0.45, -0.3], [-0.38, 0], [0, 0.1], [0.38, 0], [0.45, -0.3], [0, -0.42]]); I.face(sh, 0, 0.3, 0.62, { beard: 0x5a3a26 }) })
-      }, { R: a / 2, lift: 0.014, per: 0.0003 }))
+      }, { R: a / 2, lift: 0.014, per: 0.0003, tol: 0.004 }))
     }
   })
   // ---------------------------------------------------------------- floor
@@ -370,6 +396,27 @@ export function church(L, o) {
       g.at(0, hp + 1.5, 0, () => P.cross(g, 0.4))
     })
   })
+  if (!gate && rich > 1) {
+    // Icons in marble frames on the piers beside the templon, candelabra, the emperor's place on the south side, benches in the narthex.
+    const p = s * 0.42, zf = -H + p, w = s * 0.74, y0 = 0.95, h = w * 1.9
+    L.part('proskynetaria', { interior: true }, (g) => {
+      for (const q of [-1, 1]) g.at(q * (c + s / 2), 0, zf, () => {
+        const stone = [M.marble, 0xf6f0e2]
+        g.use(...stone).box(0, y0 - 0.14, 0.03, w + 0.2, 0.14, 0.18, { bevel: 0.02, skip: 'back' }).box(0, y0 - 0.5, 0.015, w * 0.8, 0.34, 0.04, { bevel: 0.01, skip: 'back' })
+        for (const e of [-1, 1]) { g.use(M.verde).cyl(e * (w / 2 + 0.03), y0, 0.05, 0.034, h, { seg: 12 }); g.use(...stone).box(e * (w / 2 + 0.03), y0, 0.05, 0.1, 0.05, 0.1, { bevel: 0.01 }); g.at(e * (w / 2 + 0.03), y0 + h - 0.02, 0.05, () => P.capital(g, 0.034, 0.12, 'impost', M.marble, 1)) }
+        g.use(...stone).arch(0, y0 + h + 0.1, -0.02, w / 2 - 0.02, 0.13, 0.12, { seg: 18 }).box(0, y0 + h + 0.03, 0.03, w + 0.2, 0.07, 0.14, { bevel: 0.01, skip: 'back' })
+        const sh = new I.Sheet(), r = w / 2 - 0.02
+        sh.fill(I.GOLD, [[-r, 0], [r, 0], [r, h + 0.1], ...Array.from({ length: 9 }, (_, i) => [r * cos(((i + 1) * PI) / 10), h + 0.1 + r * sin(((i + 1) * PI) / 10)]), [-r, h + 0.1]])
+        sh.at(0, 0.03, h * 1.02, () => { if (q < 0) { I.virgin(sh, { child: true }); I.label(sh, 'ΜΡ|ΘΥ', 0.95, 0.14, 0.05) } else { I.saint(sh, { robe: 0x7c3f52, mantle: 0x33508c, hair: 0x5a3a22, beard: 0x5a3a22, long: true, holy: false }); I.halo(sh, 0, 0.905, 0.1, { christ: true }); I.face(sh, 0, 0.905, 0.108, { hair: 0x5a3a22, beard: 0x5a3a22, long: true }); I.label(sh, 'ΙΣ|ΧΣ', 0.95, 0.14, 0.05) } })
+        I.lay(g, sh, (x, y, l) => [x, y0 + y, 0.018 + l], { step: 1, tol: 0.0012 })
+      })
+      for (const q of [-1, 1]) for (const [u, v] of [[c * 0.45, cx - a * 0.32], [cx + a * 0.32, H - 0.1]]) if (narthex && v - u > 0.6) g.use(M.marble, 0xefe7d8).box((q * (u + v)) / 2, 0, ZW + 0.24, v - u, 0.42, 0.44, { bevel: 0.02 })
+      g.at(c * 0.52, 0.004, c * 0.1, -PI / 2, () => carpet(g, 1.3, 1.9, { lod: 1 }))
+    })
+    const f = Math.min(1, hc / 5.6)
+    for (const q of [-1, 1]) furnish(L, 'candelabrum', q * 1.15, 0, -H + 0.75, 0, { near: 10, far: 60, scale: f })
+    furnish(L, 'faldstool', c * 0.62, 0, c * 0.1, -PI / 2, { near: 10, far: 50, cloth: PURPLE, scale: 0.95 })
+  }
   P.polykandelon(m, name + '-crown', { r: c * 0.36, n: c > 3.4 ? 20 : 12, drop: top - hc * 0.8 - 0.5 })
   P.placeLamp(L, name + '-crown', 0, hc * 0.8, 0, { n: c > 3.4 ? 20 : 12 })
   P.polykandelon(m, name + '-lamp', { r: 0.3, n: 6, drop: hs + c - hc * 0.72 })

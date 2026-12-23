@@ -94,10 +94,45 @@ All by Lennart Demes (ambientCG), CC0 1.0 (https://creativecommons.org/publicdom
 | Bark012 | https://ambientcg.com/a/Bark012 | bark of oaks |
 | Bark014 | https://ambientcg.com/a/Bark014 | bark of fruit trees |
 
-## Sculpture (`monuments/imperial/sculpture/`)
+## Sculpture
 
-| Name | Author | URL | Licence | Used for |
-| --- | --- | --- | --- | --- |
-| Seated Lion (scan) | Three D Scans (Oliver Laric) | https://threedscans.com/ (file `wp-content/uploads/2016/02/Lion.stl.zip`) | "All scans can be downloaded and used without copyright restrictions." (info page as archived in 2018; the current info page no longer shows this sentence) | `lion.bin`, two marble lions on the euripus of the Hippodrome |
+**`monuments/imperial/sculpture/`** and the capitals (`kit/carved/`, texture sheets 44 and 45): our own work, modelled in `clay.js` and `figures.js`
+of that folder and in `tools/carve/` (the lion in `tools/carve/lion.mjs`). Their stone colour comes from the marble textures listed above.
 
-All other figures in that folder are our own work, modelled in `clay.js` and `figures.js`.
+**`monuments/forums/sculpture/`** (statues and relief figures of the forums, the Mese and the Golden Gate): composed in Blender from parts of the
+scans below, with our own drapery, armour and poses, and reduced by `monuments/forums/carve.mjs`. The elephants, the lion, the wing and the Tetrarchs
+are our own work; the horse and the wolf come from the folder above. All scans are by the Cleveland Museum of Art and are dedicated to the public
+domain under CC0 1.0, both the object records (`https://clevelandart.org/art/<number>`) and the 3D models (`https://sketchfab.com/clevelandart`);
+checked on 22 December 2026.
+
+| Number | Name | 3D model |
+| --- | --- | --- |
+| 1987.2 | Hercules | https://sketchfab.com/models/0fd4f91f65c84953a29d6b8beb496cab |
+| 1968.212 | Terpsichore Lyran, after Canova | https://sketchfab.com/models/6827af1276ab407ebbfa1e7d0a4b9a19 |
+| 1929.998 | Portrait Head of Emperor Vespasian | https://sketchfab.com/models/359e48ed821544fe8cf22c3c5dbbff9d |
+| 1925.944 | Portrait Head of a Man | https://sketchfab.com/models/d0715998b634446db375dd37a9996f2f |
+| 1924.535 | Head of a Bearded Man | https://sketchfab.com/models/fa682d845bb34945b58a9e8407ec7e68 |
+| 2023.108 | Head of Apollo | https://sketchfab.com/models/8ac05adbe3de41a3bde5c5cbee296b50 |
+| 1925.468 | Head of Trajan | https://sketchfab.com/models/0ee74c988e504ecaa60e91a6f30f5410 |
+| 1924.125 | Idealized Head | https://sketchfab.com/models/7a0fed9d883c4b529f4fad9596013e2b |
+| 1925.161 | Portrait Head of a Woman, probably Faustina Minor | https://sketchfab.com/models/1e3f874ba3b24dd8ac26d1b0c13f7894 |
+| 1987.64 | Barbarian | https://sketchfab.com/models/2883b20f501e4069bbcf89984bc377f1 |
+| 1915.1 | Dancing Eros | https://sketchfab.com/models/d47e4ce7a1e34de98cd525a01c39e98a |
+| 1927.489 | Aphrodite | https://sketchfab.com/models/50080844b44d4e1eb244ba33fc00a452 |
+| 1963.251 | Satyress and Child | https://sketchfab.com/models/dc9d463388b948b6a06e065191a1e751 |
+| 1969.118 | Apis Bull | https://sketchfab.com/models/2593a49465a74ea09c43f26e53957708 |
+
+## People and animals
+
+**People** (`public/models/figures/rig-human.bin`, `rig-child.bin` and the meshes in `index-people.json`; skins in `public/tex/figures/`): the bodies
+are shaped from the MakeHuman base mesh and targets, and move on a skeleton made from its default rig and weights. © Data Collection AB, Joel Palmius,
+Jonas Hauquier; released under CC0 1.0 (section C of `LICENSE.md` in https://github.com/makehumancommunity/makehuman). None of MakeHuman's program
+code is used.
+
+The five skins are laid out anew from `middleage_caucasian_male`, `old_caucasian_male`, `young_caucasian_male2`, `young_caucasian_female2` and
+`old_caucasian_female` of the MakeHuman system assets by `makehuman_system`, CC0 1.0:
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html. Both licences checked on 22 December 2026.
+
+Clothes, hair, beards, the things people carry and all movements are our own work (`tools/figures/people*`); no motion capture was used.
+
+**Animals** (`index-animals.json`): entirely our own work, made by `tools/figures/animals*.mjs`.

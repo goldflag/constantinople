@@ -146,7 +146,7 @@ function paved(sites) {
  * the ground. Footprints in the geodata leave out stairs, porches and forecourts. Walls and porticoes have their own rules.
  */
 function built(sites, height) {
-  const out = Object.assign([], { stops: [] }), dir = path('public/models')
+  const out = Object.assign([], { stops: [], flights: [] }), dir = path('public/models')
   if (!existsSync(dir)) return out
   for (const f of readdirSync(dir)) {
     const s = sites.find((q) => q.id + '.bin' === f)
@@ -155,6 +155,7 @@ function built(sites, height) {
     const n = new DataView(buffer).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), c = Math.cos(s.yaw), q = Math.sin(s.yaw)
     const world = (x, z) => [s.x + x * c + z * q, s.z - x * q + z * c]
     for (const h of m.holes ?? []) out.push({ poly: h.map(([x, z]) => world(x, z)), grow: 4 })
+    for (const p of m.extra?.flights ?? []) out.flights.push(p.map(([x, z]) => world(x, z)))
     for (const t of m.stops ?? []) out.stops.push({ x: world(t.x, t.z)[0], z: world(t.x, t.z)[1], yaw: s.yaw + t.yaw })
     if (!m.collider) continue
     const pos = new Float32Array(buffer, 4 + n + m.collider.pos, m.collider.n * 3), idx = new Uint32Array(buffer, 4 + n + m.collider.idx, m.collider.tris * 3)

@@ -3,6 +3,8 @@
 import { M } from '../../kit/materials.js'
 import { PI, TAU, abs, atan2, ceil, clamp, cos, floor, hypot, lerp, max, min, random, round, sin, sqrt, vec } from '../../kit/geom.js'
 import * as P from '../../kit/parts.js'
+import { velum } from './court.js'
+import { hang, wallFields } from './murals.js'
 
 /** A named frame inside a model. Passes parts, instances, lamps, stops, zones and volumes through a move and a turn. */
 export class Local {
@@ -63,10 +65,20 @@ const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
 
 /** Walls around a plan ring (outside on the right when walking it). openings[i] belongs to side i. */
 export function walls(g, ring, y, h, t, openings = [], options = {}) {
+  // In a closed ring the end of every wall would lie in the outer face of its neighbour: only the tops are closed there.
+  const closed = !options.only && options.caps !== false
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], top = options.tops?.[i]
     if (options.only && !options.only.includes(i)) return
-    g.wallBetween(a, b, y, h, t, openings[i] ?? [], { ...options, topline: top })
+    const was = [g.id, g.rgb, g.wear]
+    g.wallBetween(a, b, y, h, t, openings[i] ?? [], { ...options, topline: top, ...(closed ? { caps: false } : {}) })
+    ;[g.id, g.rgb, g.wear] = was
+    if (closed) side(g, ring, i, (len) => {
+      const line = top ?? [[0, y + h], [len, y + h]], mat = options.mats?.top
+      if (mat) g.use(...(Array.isArray(mat) ? mat : [mat]))
+      for (let k = 0; k < line.length - 1; k++) { const p = line[k], q = line[k + 1]; g.quad([p[0], p[1], 0], [q[0], q[1], 0], [q[0], q[1], -t], [p[0], p[1], -t]) }
+      ;[g.id, g.rgb, g.wear] = was
+    })
   })
 }
 /** Run fn in the frame of side i of a ring: x along the wall, z = 0 on its outer face. */
@@ -386,8 +398,8 @@ export function doorFrame(g, o, z = 0.02, { t = 0.34, mat = M.marble, tint = 0xf
   const f = flip ? PI : 0
   g.at(o.x, y, z, f, () => {
     g.use(mat, tint)
-    const sec = [[0, 0], [out * 0.5, 0], [out * 0.5, t * 0.3], [out * 0.75, t * 0.36], [out * 0.75, t * 0.68], [out, t * 0.76], [out, t], [0, t]]
-    // Section bent round jambs and lintel: out = towards the viewer, up = away from the opening.
+    const sec = [[-0.02, 0], [out * 0.5, 0], [out * 0.5, t * 0.3], [out * 0.75, t * 0.36], [out * 0.75, t * 0.68], [out, t * 0.76], [out, t], [0, t]]
+    // Section bent round jambs and lintel: out = towards the viewer, up = away from the opening. It begins on the wall, 2 cm behind the frame.
     const w = o.w / 2, line = [[-w, 0], [-w, o.h], [w, o.h], [w, 0]]
     const P3 = (k, [a, b]) => {
       const [x, yy] = line[k], sx = k < 2 ? -1 : 1, top = k === 1 || k === 2
@@ -413,7 +425,8 @@ export function frontSteps(g, x, y, z, w, n, { rise = 0.16, run = 0.34, mat = M.
  * Portico along local X from 0 to len: columns at z = depth, wall line at z = 0 (not drawn), floor at y = 0.
  * L is a Local. column = proto name of height h. arches: arcade, otherwise an architrave. The tiled shed roof rises to the wall.
  */
-export function portico(L, name, { len, depth, bays, h, column, arches = true, rise = depth * 0.3, wall = M.brick, wallTint = 0xf0d3bc, roofing = true, far = 420, ends = [true, true], ceil = true, plinth = 0, tint, dado = true, tile = 60 } = {}) {
+export function portico(L, name, { len, depth, bays, h, column, arches = true, rise = depth * 0.3, wall = M.brick, wallTint = 0xf0d3bc, roofing = true, far = 420, ends = [true, true], ceil = true, plinth = 0, tint, dado = true, tile = 60, pics, doors } = {}) {
+  let places = []
   const w = len / bays, top = h + (arches ? w * 0.5 + 0.55 : 0.95), t = 0.62, ar = w / 2 - 0.36
   const spans = Array.from({ length: bays }, (_, i) => ({ x: (i + 0.5) * w, y: h, w: ar * 2, h: 0.02, arch: 1 }))
   for (let i = 0; i <= bays; i++) if ((i > 0 || ends[0]) && (i < bays || ends[1])) L.instance(column, i * w, plinth, depth, 0, tint ? { tint } : undefined)
@@ -433,7 +446,7 @@ export function portico(L, name, { len, depth, bays, h, column, arches = true, r
     })
   })
   if (dado) L.part(name + '-dado', { far: 90, shadow: false }, (g) => {
-    // Painted back wall: red dado with a marble line, pale fields framed in red and green.
+    if (dado === true) return void (places = wallFields(L.m, g, len, h, { seed: 1 + round(len) % 7, bay: w, pics, doors }))
     g.use(M.fresco, 0x9c4a3a).quad([0, 0.0, 0.012], [len, 0.0, 0.012], [len, 1.15, 0.012], [0, 1.15, 0.012])
     g.use(M.marble, 0xf0e9da).box(len / 2, 1.15, 0.01, len, 0.07, 0.06, { bevel: 0.01, skip: 'back left right' })
     for (let i = 0; i < bays; i++) {
@@ -442,12 +455,12 @@ export function portico(L, name, { len, depth, bays, h, column, arches = true, r
       g.use(M.fresco, i % 2 ? 0x7c2f28 : 0x4d6a52)
       for (const [x0, y0, x1, y1] of [[a, 1.4, b, 1.48], [a, t1 - 0.08, b, t1], [a, 1.48, a + 0.08, t1 - 0.08], [b - 0.08, 1.48, b, t1 - 0.08]]) g.quad([x0, y0, 0.014], [x1, y0, 0.014], [x1, y1, 0.014], [x0, y1, 0.014])
     }
-  })
+  }), hang(L, places)
   if (roofing) {
     const y = top + 0.1
     tiledRoof(L, name, 0, 0, len, depth + t / 2, y, rise, { kind: 'shed', tile, extra: (g) => {
       if (ceil) for (let i = 0, n = round(len / 1.1); i <= n; i++) {
-        g.use(M.timber, 0xa98b6e).at((len * i) / n, y - 0.1, (depth + t / 2) / 2, 0, () => g.box(0, 0, 0, 0.14, 0.16, hypot(depth, rise), { bevel: 0.01, skip: 'front back top' }), { pitch: atan2(rise, depth + t / 2) })
+        g.use(M.timber, 0xa98b6e).at((len * i) / n, y - 0.1, (depth + t / 2) / 2, 0, () => g.box(0, 0, 0, 0.14, 0.16, hypot(depth, rise), { bevel: len > 60 ? 0 : 0.01, skip: 'front back top' }), { pitch: atan2(rise, depth + t / 2) })
       }
     } })
   }
@@ -459,7 +472,8 @@ export function retaining(g, len, h, { t = 1.2, bay = 5.2, mat = M.bands, tint =
   const n = max(1, round(len / bay)), w = len / n
   const deep = arcade && h > 3.2
   const o = deep ? Array.from({ length: n }, (_, i) => ({ x: (i + 0.5) * w, y: -h + 0.05, w: w - 1.5, h: max(0.4, h - 1.3 - (w - 1.5) / 2), arch: 1, back: false, depth: 0.5 })) : []
-  g.use(mat, tint).wall(len, -h - foot, h + foot, t, o, { caps: true, seg: near ? 12 : 6, mats: { reveal: [M.brick, 0xe9c9b0] } })
+  // its top lies 3 cm under the paving of the terrace, which runs out over it
+  g.use(mat, tint).wall(len, -h - foot, h + foot - 0.03, t, o, { caps: true, seg: near ? 12 : 6, mats: { reveal: [M.brick, 0xe9c9b0] } })
   if (!near) return
   if (deep) archBands(g, o, { w: 0.42, sill: false })
   if (deep) {
@@ -515,7 +529,7 @@ export function terraceStair(g, x, y, z, w, H, { rise = 0.165, run = 0.36, landi
  * 2 at z0, 3 at x1. bays = [along x, along z]. Roofs and ceilings are mitred at the corners. gaps = doors in the back walls, { side: [[at, w, y?, h?]…] },
  * at = world x or z of the local frame. tile = distance up to which single tiles are drawn (0 = never).
  */
-export function cloister(L, name, { x0, z0, x1, z1, depth = 4.6, bays = [8, 8], h = 4, column, column2 = column, sides = [0, 1, 2, 3], arches = true, rise = depth * 0.28, wall = [M.brick, 0xf0d3bc], far = 420, dado = true, roofing = true, foot = 0, t = 0.62, tile = 60, gaps = {} } = {}) {
+export function cloister(L, name, { x0, z0, x1, z1, depth = 4.6, bays = [8, 8], h = 4, column, column2 = column, sides = [0, 1, 2, 3], arches = true, rise = depth * 0.28, wall = [M.brick, 0xf0d3bc], far = 420, dado = true, roofing = true, foot = 0, t = 0.62, tile = 60, gaps = {}, pics, vela } = {}) {
   const spec = [[x1, z1, PI, x1 - x0], [x0, z1, PI / 2, z1 - z0], [x0, z0, 0, x1 - x0], [x1, z0, -PI / 2, z1 - z0]]
   const S = spec.map(([ox, oz, yaw, len], i) => {
     const p = sides.includes((i + 3) % 4), q = sides.includes((i + 1) % 4), a = p ? depth : 0, b = q ? len - depth : len, n = bays[i % 2], w = (b - a) / n
@@ -538,8 +552,10 @@ export function cloister(L, name, { x0, z0, x1, z1, depth = 4.6, bays = [8, 8], 
     }
 
   })))
+  const places = [], frame = (i) => L.sub(name + i, S[i].ox, 0, S[i].oz, S[i].yaw)
   if (dado) L.part(name + '-dado', { far: 90, shadow: false }, (g) => each(g, ({ len }, i) => {
     const at = [(u) => x1 - u, (u) => z1 - u, (u) => u - x0, (u) => u - z0][i], doors = (gaps[i] ?? []).map(([u, w, y = 0, hh = 4.6]) => ({ a: at(u) - w / 2 - 0.42, b: at(u) + w / 2 + 0.42, y, h: y + hh + 0.5 })).sort((a, b) => a.a - b.a)
+    if (dado === true) return void places.push([i, wallFields(L.m, g, len, h, { doors, seed: i + 1 + round(len) % 5, pics })])
     let u0 = 0
     for (const d of [...doors.filter((v) => v.y < 1), { a: len, b: len }]) {
       if (d.a - u0 > 0.1) {
@@ -557,10 +573,26 @@ export function cloister(L, name, { x0, z0, x1, z1, depth = 4.6, bays = [8, 8], 
       for (const [r, e, f, d] of [[u, 1.4, v, 1.48], [u, y - 0.08, v, y], [u, 1.48, u + 0.08, y - 0.08], [v - 0.08, 1.48, v, y - 0.08]]) g.quad([r, e, 0.014], [f, e, 0.014], [f, d, 0.014], [r, d, 0.014])
     }
   }))
+  for (const [i, list] of places) hang(frame(i), list)
+  // Curtains on rods between some of the columns, drawn aside and tied. vela = [colours].
+  if (vela) for (const i of sides) {
+    const { a, w, n } = S[i], C = frame(i), half = Math.floor((w / 2 - 0.3) * 5) / 5, shut = (gaps[i] ?? []).map(([u]) => [x1 - u, z1 - u, u - x0, u - z0][i])
+    for (let k = 0; k < n; k++) {
+      const x = a + (k + 0.5) * w, c = vela[(k + i) % vela.length]
+      if ((k * 3 + i) % 5 > 1 || shut.some((u) => Math.abs(u - x) < w)) continue
+      const key = `velum-${half.toFixed(2)}-${h.toFixed(1)}-${c.toString(16)}`
+      if (!L.m.protos.has(key)) L.m.proto(key, [[18, 0], [60, 1], [170, 2]].map(([to, lod]) => ({ far: to, build: (g) => { for (const s of [-1, 1]) velum(g, s * half, s * 0.06, h - 0.12, { tint: c, mode: 'tied', tie: 0.44, lod, rod: false, seed: 4 + s, folds: 6 }); g.use(M.bronze, 0xc79a62).tube([[-half - 0.25, h - 0.08, 0], [half + 0.25, h - 0.08, 0]], 0.022, { seg: lod ? 4 : 8 }) } })), { shadow: 1 })
+      C.instance(key, x, foot, depth, 0)
+    }
+  }
   if (roofing) {
     const over = 0.45, D = depth + t / 2, slope = rise / D, E = D + over, y = top + 0.1, e = y - over * slope + 0.12, T = y + rise + 0.12
     const ends = ({ len, p, q }) => [p ? E : -0.1, q ? len - E : len + 0.1]
-    const tiles = (lod) => (g) => each(g, (o) => { const [A, B] = ends(o); if (o.p || o.q) tileSlope(g, [A, e, E], [B, e, E], [o.q ? o.len : B, T, 0], [o.p ? 0 : A, T, 0], lod, 0xffffff, lod ? (x) => x > 0 && x < B - A : null) })
+    const tiles = (lod) => (g) => each(g, (o) => { const [A, B] = ends(o); if (o.p || o.q) tileSlope(g, [A, e, E], [B, e, E], [o.q ? o.len : B, T, 0], [o.p ? 0 : A, T, 0], lod) })
+    // The hipped corners are the same all round: one piece, turned.
+    const c = E / round(E / 0.31), hip = (lod) => (g) => { tileSlope(g, [E, 0, E], [E + c, 0, E], [E + c, T - e, 0], [0, T - e, 0], lod, 0xffffff, (x) => x > 0); g.at(0, 0, 0, PI / 2, () => tileSlope(g, [-E - c, 0, E], [-E, 0, E], [0, T - e, 0], [-E - c, T - e, 0], lod, 0xffffff, (x) => x < c)) }, key = `hip-${E.toFixed(2)}-${(T - e).toFixed(2)}-${tile}`
+    if (!L.m.protos.has(key)) L.m.proto(key, [...(tile ? [{ far: tile, build: hip(2) }] : []), { far: 300, build: hip(1) }], { shadow: false })
+    for (const i of sides) if (S[i].p) L.sub(name + i, S[i].ox, 0, S[i].oz, S[i].yaw).instance(key, 0, e, 0, 0)
     for (const i of sides) { const o = S[i], [A, B] = ends(o); strips(L.sub(name + i, o.ox, 0, o.oz, o.yaw), [A, e, E], [B, e, E], E, T - e, { tile }) }
     L.part(name + '-wood', { far: 300 }, (g) => each(g, (o) => {
       const { len, p, q } = o, [A, B] = ends(o)
@@ -574,8 +606,6 @@ export function cloister(L, name, { x0, z0, x1, z1, depth = 4.6, bays = [8, 8], 
         g.use(M.timber, 0xa98b6e).at(x, y + rise * (1 - z / 2 / D) - 0.14, z / 2, 0, () => g.box(0, 0, 0, 0.14, 0.16, hypot(z, (rise * z) / D), { skip: 'front back top' }), { pitch: atan2(rise, D) })
       }
     }))
-    if (tile) L.part(name + '-corners', { far: tile }, tiles(2))
-    L.part(name + '-corners-mid', { near: tile, far: 300 }, tiles(1))
     L.part(name + '-flat', { near: 300 }, tiles(0))
   }
   return top + rise + 0.25
@@ -584,9 +614,11 @@ export function cloister(L, name, { x0, z0, x1, z1, depth = 4.6, bays = [8, 8], 
  * Walls round a court with doors: x0..x1 × z0..z1 = inner faces. doors [{ side: 0 +Z, 1 −X, 2 −Z, 3 +X, at, w, h, y }] as in cloister; sides = walls to build.
  * Returns the gaps for cloister.
  */
-export function yard(L, name, { x0, z0, x1, z1, h, foot = 1, t = 0.8, doors = [], sides = [0, 1, 2, 3], skin = [M.bands, 0xf0dcc8], inside = [M.plaster, 0xf2e6d2], far = 1200, leaves = true } = {}) {
+export function yard(L, name, { x0, z0, x1, z1, h, foot = 1, t = 0.8, doors = [], sides = [0, 1, 2, 3], skin = [M.bands, 0xf0dcc8], inside = [M.plaster, 0xffe6c0], far = 1200, leaves = true, fine = true } = {}) {
   const X0 = x0 - t, X1 = x1 + t, Z0 = z0 - t, Z1 = z1 + t, w = X1 - X0, d = Z1 - Z0
-  const spec = [[X0, Z1, 0, w, (u) => u - X0], [X0, Z0, -PI / 2, d, (u) => u - Z0], [X1, Z0, PI, w, (u) => X1 - u], [X1, Z1, PI / 2, d, (u) => Z1 - u]]
+  // The walls along Z stop at the inner face of the walls along X, so that each corner is built once.
+  const e0 = sides.includes(2) ? t : 0, e1 = sides.includes(0) ? t : 0, dz = d - e0 - e1
+  const spec = [[X0, Z1, 0, w, (u) => u - X0], [X0, Z0 + e0, -PI / 2, dz, (u) => u - Z0 - e0], [X1, Z0, PI, w, (u) => X1 - u], [X1, Z1 - e1, PI / 2, dz, (u) => Z1 - e1 - u]]
   const of = (i) => doors.filter((q) => q.side === i).map((q) => ({ x: spec[i][4](q.at), y: q.y ?? 0, w: q.w ?? 2.4, h: q.h ?? 4, door: true, open: q.open ?? 1.42 }))
   const each = (g, fn) => sides.forEach((i) => g.at(spec[i][0], 0, spec[i][1], spec[i][2], () => fn(spec[i][3], of(i), i)))
   L.part(name + '-walls', { far, solid: true }, (g) => each(g, (len, ds) => {
@@ -594,9 +626,9 @@ export function yard(L, name, { x0, z0, x1, z1, h, foot = 1, t = 0.8, doors = []
     for (const q of ds) g.use(M.marble, 0xe9e2d4).box(q.x, q.y - 0.3, -t / 2, q.w, 0.31, t + 0.2)
   }))
   L.part(name + '-trim', { far: 130 }, (g) => each(g, (len, ds) => {
-    sawtooth(g, [[0, 0], [len, 0]], h - 0.34, { closed: false })
+    sawtooth(g, [[0, 0], [len, 0]], h - 0.34, { closed: false, near: fine })
     const n = max(1, round(len / 5.2))
-    for (let k = 0; k <= n; k++) { const x = min(len - 0.36, max(0.36, (len * k) / n)); if (!ds.some((q) => Math.abs(q.x - x) < q.w / 2 + 0.7)) g.use(M.brick, 0xe9c9b0).box(x, -foot, 0.03, 0.7, h + foot - 0.45, 0.2, { skip: 'back bottom' }) }
+    for (let k = 0; k <= n; k++) { const x = min(len - 0.36, max(0.36, (len * k) / n)); if (!ds.some((q) => Math.abs(q.x - x) < q.w / 2 + 0.7)) g.use(M.brick, 0xe9c9b0).box(x, -foot, 0.03, 0.7, h + foot - 0.45, 0.2, { skip: 'back bottom', ...(fine ? {} : { bevel: 0 }) }) }
     for (const q of ds) {
       const o = { x: 0, w: q.w, h: q.h }
       g.at(q.x, q.y, 0, () => { doorFrame(g, o, 0.02, { t: 0.34 }); if (leaves) g.at(0, 0, -t * 0.5, () => P.doors(g, q.w, q.h, { open: q.open })) })

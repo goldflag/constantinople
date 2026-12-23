@@ -225,7 +225,7 @@ export function coffer(m, a, b, lost = false) {
 /** Slender column inlaid with amethyst, green glass and gold: pieces of two were found in the ruins. 2.6 m high, r 0.15. */
 export function inlaid(m) {
   const H = 2.6, r = 0.15, cap = 0.34, base = 0.17, top = H - cap
-  return L.need(m, 'ciborium-inlaid', (name) => m.proto(name, [0, 1, 2].map((l) => ({ far: [11, 40, 400][l], build: (g) => {
+  return L.need(m, 'ciborium-inlaid', (name) => m.proto(name, [0, 1, 2].map((l) => ({ far: [11, 40, 180][l], build: (g) => {
     const seg = [24, 12, 6][l]
     g.use(M.marble, 0xf2ede2).box(0, 0, 0, r * 2.7, base * 0.45, r * 2.7, { bevel: l ? 0 : 0.01 }).lathe([[r * 1.3, 0.4], [r * 1.36, 0.55], [r * 1.2, 0.7], [r * 1.22, 0.85], [r * 1.05, 1]].map(([a, b]) => [a, b * base]), { seg })
     g.use(l === 2 ? M.rosso : M.marble, l === 2 ? 0xb9a2c4 : 0xf3e6c6).lathe([[r, base * 0.9], [r * 0.97, top]], { seg })
@@ -240,7 +240,7 @@ export function inlaid(m) {
       }
     }
     for (const y of [base, top - 0.03]) g.use(M.gilt, 0xf0d9a8).lathe([[r * 1.02, 0], [r * 1.1, 0.012], [r * 1.02, 0.03]], { y, seg })
-    g.at(0, top, 0, () => P.capital(g, r * 0.92, cap, 'corinthian', M.marble, l === 2 ? 2 : 1))
+    g.at(0, top, 0, () => P.capital(g, r * 0.92, cap, 'polyeuktos', M.marble, l === 2 ? 2 : 1))
   } })), { shadow: 1, interior: true, solid: 'cylinder', solidScale: 0.85 }))
 }
 

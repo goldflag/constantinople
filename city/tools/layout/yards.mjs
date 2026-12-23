@@ -469,14 +469,14 @@ export class Dressing {
     }
     return n
   }
-  /** Flights of steps on paved ground wherever it is steep: rows of blocks along the contours, one every 20 cm of height. */
-  flights(rings) {
+  /** Flights of steps on paved ground wherever it is steep: rows of blocks along the contours, one every 20 cm of height. own: areas where a monument has its steps. */
+  flights(rings, own = []) {
     const { b, height, region } = this, rise = 0.2, e = 0.6
     const grad = (x, z) => [(height(x + e, z) - height(x - e, z)) / (2 * e), (height(x, z + e) - height(x, z - e)) / (2 * e)]
     let n = 0
     for (const ring of rings.filter((r) => !r.covered)) {
       const [x0, z0, x1, z1] = bounds(ring), done = new Map()
-      const ok = (x, z) => inside(ring, x, z) && region.street(x, z) > 0.2 && hypot(...grad(x, z)) > 0.26
+      const ok = (x, z) => inside(ring, x, z) && !own.some((p) => inside(p, x, z)) && region.street(x, z) > 0.2 && hypot(...grad(x, z)) > 0.26
       // Moves a point onto the contour of height h
       const snap = (x, z, h) => { for (let i = 0; i < 5; i++) { const g = grad(x, z), q = g[0] * g[0] + g[1] * g[1]; if (q < 0.01) return null; const t = max(-1, min(1, (h - height(x, z)) / q)); x += g[0] * t; z += g[1] * t } return abs(height(x, z) - h) < 0.04 ? [x, z] : null }
       for (let x = x0; x < x1; x += 1.5) for (let z = z0; z < z1; z += 1.5) {

@@ -2,28 +2,25 @@
 import { M } from '../../kit/materials.js'
 import { PI, abs, cos, lerp, random, sin, sqrt } from '../../kit/geom.js'
 import * as A from './arch.js'
+import { mortarWall } from './cistern-skin.js'
 
 /**
- * The four walls seen from inside: wet foot, hydraulic mortar up to the old high-water mark, bare brick above, springers for the vaults.
- * lineX, lineZ: positions of the walls and of the column lines between them. mortar: its height above the floor. top: where the wall ends.
+ * The four walls seen from inside: hydraulic mortar with the lines of the water up to the old high-water mark, bare brick above, springers for the vaults.
+ * lineX, lineZ: positions of the walls and of the column lines between them. mortar: its height above the floor. water: present depth. top: where the wall ends.
+ * panels: different pieces of wall that take turns; step, grain: size of the mesh, on the whole and at broken edges.
  */
-export function basin(m, { lineX, lineZ, floor, spring, top, mortar = 5.6, wet = 1.5, far = 170 }) {
+export function basin(m, { lineX, lineZ, floor, spring, top, mortar = 5.6, water = 0.7, far = 170, panels = 3, step = 0.6, grain = 0.17 }) {
   const [X0, X1] = [lineX[0], lineX.at(-1)], [Z0, Z1] = [lineZ[0], lineZ.at(-1)], nx = lineX.length - 1, nz = lineZ.length - 1
   const faces = [[[X0, Z1], [X1, Z1], nx], [[X1, Z1], [X1, Z0], nz], [[X1, Z0], [X0, Z0], nx], [[X0, Z0], [X0, Z1], nz]]
+  const PANEL = 22, o = { floor, top, mortar, water, step, grain }
+  for (let k = 0; k < panels; k++) m.proto('basin-' + k, [{ far: 40, build: (g) => mortarWall(g, PANEL, { ...o, seed: k * 7 + 1 }) }, { far, build: (g) => mortarWall(g, PANEL, { ...o, seed: k * 7 + 1, step: 1.4, fine: false }) }], { shadow: false })
+  let turn = 0
   faces.forEach(([a, b, n], f) => {
     // The visible face looks inwards: walk it with the room on the right-hand side.
     m.part('wall-' + f, { shadow: false, far }, (g) => {
-      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = -Math.atan2(a[1] - b[1], a[0] - b[0])
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = -Math.atan2(a[1] - b[1], a[0] - b[0]), k = Math.max(1, Math.round(L / PANEL))
+      for (let i = 0; i < k; i++) m.instance('basin-' + (turn++ % panels), lerp(b[0], a[0], i / k), 0, lerp(b[1], a[1], i / k), yaw, { scale: [L / k / PANEL, 1, 1] })
       g.at(b[0], 0, b[1], yaw, () => {
-        const bays = n * 2
-        for (let i = 0; i < bays; i++) {
-          const x0 = (L * i) / bays, x1 = (L * (i + 1)) / bays
-          const row = (y0, y1, mat, c0, ao) => g.use(mat, c0, 1, ao).quad([x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0])
-          const k = 0.9 + 0.1 * sin(i * 2.3)
-          row(floor, floor + wet, M.wetstone, 0xb4b09c, 0.75 * k)
-          row(floor + wet, floor + mortar, M.plasterWorn, 0xc2b09a, 0.85 * k)
-          row(floor + mortar, top, M.brick, 0xd8c8b8, 0.85 * k)
-        }
         g.use(M.brick, 0xd0bfae, 1, 0.8).sweep([[0, 0], [0.09, 0.05], [0.12, 0.1], [0.12, 0.16], [0, 0.17]], [[0, 0], [L, 0]], { y: spring - 0.17 })
         // springers for the vaults: flat brick piers against the wall
         for (let i = 1; i < n; i++) {
@@ -38,8 +35,21 @@ export function basin(m, { lineX, lineZ, floor, spring, top, mortar = 5.6, wet =
 
 /** Stone flight along the wall x = wall, rising towards −Z from `deck` at zFoot to `head` at zTop, with a brick wall under it and a parapet on the open side. */
 export function wallStair(m, { wall, x, w, head, deck, floor, zTop, zFoot, steps, rise, run }) {
+  // steps hollowed by feet, deeper towards the open side where one holds on
+  const profile = [[0.0, 0], [0, rise - 0.03], [-0.006, rise - 0.01], [-0.026, rise], [-run * 0.5, rise], [-run - 0.03, rise]], W = w + 0.05
+  for (const k of [0, 1]) m.proto('step-' + k, [{ far: 30, build: (g) => {
+    const worn = (u) => 0.022 * sin(PI * u) ** 2 * (0.75 + 0.5 * u) + 0.004 * sin(u * 23 + k * 2)
+    g.use(M.limestone, 0xc9bfac, 1, 0.8).surf(9, 5, (u, v) => {
+      const i = Math.min(4, Math.floor(v * 5)), f = v * 5 - i, [z, y] = [0, 1].map((c) => lerp(profile[i][c], profile[i + 1][c], f))
+      return [(u - 0.5) * W, y - (y > rise * 0.6 ? worn(u) * (1 - 0.55 * Math.min(1, -z / run)) : 0), z]
+    })
+  } }, { build: (g) => g.use(M.limestone, 0xc9bfac, 1, 0.8).quad([-W / 2, 0, 0], [W / 2, 0, 0], [W / 2, rise, 0], [-W / 2, rise, 0]).quad([-W / 2, rise, 0], [W / 2, rise, 0], [W / 2, rise, -run], [-W / 2, rise, -run]) }], { shadow: false })
+  for (let i = 0; i < steps; i++) { const c = 205 + ((i * 37) % 46); m.instance('step-' + ((i * 7) % 3 ? 0 : 1), x, deck + i * rise, zFoot - i * run, 0, { tint: (c << 16) | ((c - 2) << 8) | (c - 6) }) }
+  m.collide((g) => g.at(x, deck, zFoot, 0, () => {
+    const L = steps * run, H = steps * rise, a = run * 0.6
+    g.quad([-w / 2, 0, a], [w / 2, 0, a], [w / 2, H, a - L], [-w / 2, H, a - L]).quad([-w / 2, H, a - L], [w / 2, H, a - L], [w / 2, H, -L], [-w / 2, H, -L])
+  }))
   m.part('stair', { solid: false }, (g) => {
-    g.use(M.limestone, 0xd8cdb8, 1, 0.75).stairs(x, deck, zFoot, w, steps, rise, run)
     g.use(M.brick, 0xd8c8b8, 1, 0.8)
     const x1 = x + w / 2
     g.collidable(() => {
@@ -217,10 +227,10 @@ export function stairHouse(m, { house, head, wall, out, zTop, open, doorZ, footi
     for (const pz of [c + 0.28, d - 0.28]) for (const u of [-0.25, 0, 0.25]) g.box(mid + u, head + 1.2, pz, 0.025, 1.5, 0.025)
     // roof
     const o = 0.42, y = (px) => head + ridge + 0.1 - (Math.abs(px - mid) * (ridge - eave)) / (lx / 2), xl = a - o, xr = b + o, z0 = c - 0.3, z1 = d + 0.3
-    g.use(M.rooftile, 0xf2dccb).tiles([xr, y(xr), z1], [xr, y(xr), z0], [mid, y(mid), z0], [mid, y(mid), z1], { relief: 2 }).tiles([xl, y(xl), z0], [xl, y(xl), z1], [mid, y(mid), z1], [mid, y(mid), z0], { relief: 2 })
+    g.use(M.rooftile, 0xf2dccb).tiles([xr, y(xr), z1], [xr, y(xr), z0], [mid, y(mid), z0], [mid, y(mid), z1], { relief: 2, pitch: 0.32, course: 0.52 }).tiles([xl, y(xl), z0], [xl, y(xl), z1], [mid, y(mid), z1], [mid, y(mid), z0], { relief: 2, pitch: 0.32, course: 0.52 })
     g.use(M.rooftile, 0xe2ccbb).at(mid, y(mid) + 0.02, z0, 0, () => g.tube([[0, 0, 0], [0, 0, z1 - z0]], 0.11, { seg: 8 }))
     g.use(M.planks, 0xa89078, 0.8, 0.6)
-    const u = 0.07
+    const u = 0.11
     g.quad([mid, y(mid) - u, z1], [mid, y(mid) - u, z0], [xr, y(xr) - u, z0], [xr, y(xr) - u, z1]).quad([xl, y(xl) - u, z1], [xl, y(xl) - u, z0], [mid, y(mid) - u, z0], [mid, y(mid) - u, z1])
     g.use(M.timber, 0x9a8468, 0.85, 0.7)
     for (let k = 0; k <= 4; k++) { const pz = c + T + 0.3 + ((lz - 2 * T - 0.6) * k) / 4; A.beam(g, [a + 0.2, head + eave - 0.1, pz], [b - 0.2, head + eave - 0.1, pz], 0.16, 0.2); for (const s of [a + 0.1, b - 0.1]) A.beam(g, [s, y(s) - 0.24, pz], [mid, y(mid) - 0.24, pz], 0.1, 0.14) }

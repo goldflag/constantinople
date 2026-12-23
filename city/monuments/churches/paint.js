@@ -32,7 +32,7 @@ export function curve(pts, k = 4) {
 
 export class Painter {
   /** gold: material of gold grounds and haloes, or a colour (above 999) for fresco. */
-  constructor(g, { mat = M.mosaic, gold = M.goldmosaic, map = null, lift = 0.008, step = 0.0011, edge = map ? 0.3 : 1e9, tone = 1, q = 1 } = {}) {
+  constructor(g, { mat = M.mosaic, gold = M.goldmosaic, map = null, lift = map ? 0.03 : 0.008, step = 0.0011, edge = map ? 0.3 : 1e9, tone = 1, q = 1 } = {}) {
     Object.assign(this, { g, mat, gold, map, step, edge, tone, q, z: lift, tf: [1, 0, 0, 1, 0, 0] })
   }
   /** Nested picture: moved to x,y, scaled by s (sx may be negative to mirror), turned by a. */
@@ -366,7 +366,13 @@ export function border(c, L, y, h, style = 'rosette', { a = 0x35557f, b = 0xf0e4
     const x = (i + 0.5) * w, m = y + h / 2
     if (style === 'rosette') { for (let k = 0; k < 4; k++) c.oval(x + cos((k * PI) / 2) * h * 0.15, m + sin((k * PI) / 2) * h * 0.15, h * 0.13, h * 0.09, 0xe7c67a, { n: 8, a: (k * PI) / 2 }); c.oval(x, m, h * 0.07, h * 0.07, d, { n: 7 }) }
     else if (style === 'jewels') i % 2 ? c.oval(x, m, h * 0.2, h * 0.24, 0x4c7f6e, { n: 10 }) : c.poly([[x - w * 0.3, m], [x, m + h * 0.28], [x + w * 0.3, m], [x, m - h * 0.28]], 0xd6a244)
-    else c.line([[x - w / 2, m], [x - w / 4, m + (i % 2 ? 1 : -1) * h * 0.24], [x, m], [x + w / 4, m - (i % 2 ? 1 : -1) * h * 0.24], [x + w / 2, m]], h * 0.1, 0xe7c67a, { smooth: 2 }).oval(x, m + (i % 2 ? 0.17 : -0.17) * h, h * 0.09, h * 0.09, 0x4c7f6e, { n: 7 })
+    else { // vine: a stem in long waves, in every bend a curled leaf and a berry
+      const s = i % 2 ? 1 : -1, wave = []
+      for (let k = 0; k <= 6; k++) wave.push([x - w / 2 + (k * w) / 6, m + s * h * 0.2 * sin((k * PI) / 6)])
+      c.line(wave, h * 0.07, 0xe7c67a)
+      c.poly([[x - w * 0.16, m + s * h * 0.17], [x - w * 0.26, m - s * h * 0.02], [x - w * 0.08, m - s * h * 0.2], [x + w * 0.16, m - s * h * 0.17], [x + w * 0.04, m - s * h * 0.05]], 0x4c7f6e, { smooth: 2 })
+      c.oval(x + w * 0.2, m - s * h * 0.02, h * 0.055, h * 0.055, d, { n: 6 })
+    }
   }
   return c
 }

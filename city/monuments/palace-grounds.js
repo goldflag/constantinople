@@ -8,7 +8,8 @@ import { PI, abs, cos, max, round, sin } from '../kit/geom.js'
 import { Local, reach, rect } from './palace/lib.js'
 import { fountain, fountainWater, parterre, pavilion, pools } from './palace/garden.js'
 import { sites } from './palace/ground.js'
-import { Grounds, RANGE } from './palace/blocks.js'
+import { Grounds, RANGE, martyrs, pictures } from './palace/blocks.js'
+import { CRIMSON, BLUE, furnish } from './palace/court.js'
 import { writeFileSync } from 'node:fs'
 
 export default function build(m) {
@@ -58,20 +59,21 @@ export default function build(m) {
   // ---------------------------------------------------------------- galleries
   const c = (x, z) => { const [a, b] = C.p(x, z), dx = a - G.x, dz = b - G.z; return [dx * G.c - dz * G.s, dx * G.s + dz * G.c] }
   // Of the Forty Martyrs: from the court of the Magnaura to the terrace beside the great peristyle.
-  const y1 = B.way(G, [[-414.9, -118], [-318, -118], [-318, -137], [-190, -137], [-190, -118], [-35.8, -118]], -2.3, -4.5, -1)
+  const y1 = B.way(G, [[-414.9, -118], [-318, -118], [-318, -137], [-190, -137], [-190, -118], [-35.8, -118]], -2.3, -4.5, -1, [0, 1, 2].map((v) => martyrs(m, v)))
+  const court = pictures(m, ['peacock', 'urn', 'wreath', 'basket'])
   // From the court behind the Chalke to the upper door of the Magnaura.
-  B.way(G, [[-374.2, -44.8], [-374.2, -60.5], [-416.6, -60.8], [-419.5, -90.2]], 1.5, 0.4, -1)
+  B.way(G, [[-374.2, -44.8], [-374.2, -60.5], [-416.6, -60.8], [-419.5, -90.2]], 1.5, 0.4, -1, court)
   // Down to the forecourt of the New Church, and from there to the garden of the Pharos terrace.
-  B.way(G, [[-190, -139.8], c(-150, -70), c(-104.4, -70)], y1, C.y + 1 - G.y, 1)
-  B.way(C, [[-61.4, -46], [-66, -46], [-66, -70], [-89.1, -70]], 1.85, 1, 1)
+  B.way(G, [[-190, -139.8], c(-150, -70), c(-104.4, -70)], y1, C.y + 1 - G.y, 1, court)
+  B.way(C, [[-61.4, -46], [-66, -46], [-66, -70], [-89.1, -70]], 1.85, 1, 1, court)
   C.part('sill', { far: 300, solid: true }, (g) => g.use(M.marble, 0xe6decf).prism(rect(-61.6, -47.3, -60.1, -44.7), 0.4, 1.85))
   B.terrace(C, -104.5, -74.7, -89, -65.3, ...pave, 1)
   B.low(C.sub('', 0, 1, 0), [[-104.3, -65.4], [-89.2, -65.4]], null)
   for (const x of [-103, -90.5]) B.tree(C, 'cypress', x, -62.5, 12)
   // From the Onopodion to the palace door of the Kathisma.
   const K = G.sub('kathisma', 0, 0, 0)
-  K.part('floor', { far: 390, solid: true }, (g) => { g.use(M.marblefloor, 0xe6ddcd).prism(rect(5.2, 43.4, 15.9, 50.2), -0.6, 0.03).prism(rect(5.2, 51.2, 15.9, 55.5), -0.6, 0.78); for (let i = 1; i < 5; i++) g.use(M.marble, 0xe6decf).box(10.55, -0.4, 50.1 + i * 0.25 + 0.5, 10.7, 0.43 + i * 0.15, 1.0, { bevel: 0.012, skip: 'bottom' }) })
-  pavilion(K, 'way', 10.4, 49.45, 10.8, 11.9, 7.2, { open: [0, 1, 2, 3], arch: 7.0, spring: 3.0, foot: 0.8, rise: 1.7, far: 400 })
+  K.part('floor', { far: 390, solid: true }, (g) => { g.use(M.marblefloor, 0xe6ddcd).prism(rect(5.2, 43.4, 15.9, 50.2), -0.6, 0.17).prism(rect(5.2, 51.2, 15.9, 55.5), -0.6, 0.78); for (let i = 1; i < 5; i++) g.use(M.marble, 0xe6decf).box(10.55, -0.4, 50.1 + i * 0.25 + 0.5, 10.7, 0.43 + i * 0.15, 1.0, { bevel: 0.012, skip: 'bottom' }) })
+  pavilion(K, 'way', 10.4, 49.45, 10.8, 11.9, 7.2, { open: [0, 1, 2, 3], arch: 7.0, spring: 3.0, foot: 0.8, rise: 1.7, far: 400, tiles: 1 })
 
   // ---------------------------------------------------------------- gardens between the service courts and the gallery
   garden(G, -307, -128, -254, -80, { kind: ['apple', 'plum'], mid: 'fount', along: 2 })
@@ -85,6 +87,14 @@ export default function build(m) {
   B.solids.push([G.sub('', -255, yt, -166), 13, 13, 5, 10], [G.sub('', -255, yt, -164.6), 21, 8, 5, 6.4], [G.sub('', -255, yt, -158), 20, 6, 0, 5])
   for (const [x, k] of [[-298, 1], [-279, 0.8], [-231, 0.8], [-212, 1]]) B.one(G, 'pg-hall', x, yt, -167, 0, 12 * k, 21, 8.4 * k, 2.5 * k, { scale: [k, k, 1] })
   spring(G, -255, yt, -147.5)
+  for (let i = 0; i < 15; i++) { const a = PI / 2 + ((i + 0.5) * PI) / 15; G.instance('pg-sigma-col', -255 + 9.5 * sin(a), yt, -147 + 9.5 * cos(a), a) }
+  {
+    // Seats and lamps under the Sigma, laurels in tubs and vases on its terrace.
+    const out = { interior: false, near: 13, far: 80 }
+    for (const a of [-1.15, -0.72, 0.72, 1.15]) furnish(G, 'settle', -255 - 11.9 * sin(a), yt + 0.02, -147 - 11.9 * cos(a), a, { ...out, far: 55, cloth: abs(a) > 1 ? BLUE : CRIMSON })
+    for (const a of [-0.52, 0.52, -1.42, 1.42]) furnish(G, 'candelabrum', -255 - 11.9 * sin(a), yt + 0.02, -147 - 11.9 * cos(a), a, { ...out, far: 50, light: 1 })
+    for (const q of [-1, 1]) { for (const z of [-145, -150.5]) { furnish(G, 'tub', -255 + q * 16.2, yt, z, 0, out); const [a, b] = G.p(-255 + q * 16.2, z); B.trees.push(['laurel', round(a * 10) / 10, round(b * 10) / 10, 2.4, round((G.y + yt + 0.42) * 100) / 100]) } furnish(G, 'crater', -255 + q * 5.6, yt, -144.6, 0, out), furnish(G, 'drain', -255 + q * 8.6, yt, -145.4, 0, { ...out, far: 45, solid: false }) }
+  }
   for (const x of [-288.5, -269, -241, -221.5]) B.tree(G, 'cypress', x, -150, 11)
   garden(G, -312, -226, -212, -194, { kind: 'orange', mid: 'kiosk', along: 3, beds: 1 })
   garden(G, -312, -266, -214, -231, { kind: ['apple', 'plum', 'fig'], mid: 'fount', along: 3 })

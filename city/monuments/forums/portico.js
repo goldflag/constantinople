@@ -24,6 +24,7 @@ export function entablature(g, len, y, h, w, level, { stone = M.marble, tint = 0
     g.quad([0, y, w], [len, y, w], [len, y + a + f, w], [0, y + a + f, w])
     const o = w + c * 0.8
     g.quad([0, y + a + f, w], [len, y + a + f, w], [len, y + a + f + c * 0.45, o], [0, y + a + f + c * 0.45, o]).quad([0, y + a + f + c * 0.45, o], [len, y + a + f + c * 0.45, o], [len, y + h, o], [0, y + h, o])
+    g.quad([0, y + h, o], [len, y + h, o], [len, y + h, 0], [0, y + h, 0])
     return g.use(stone, tint, 0.8, 0.5).quad([0, y, -w], [len, y, -w], [len, y, w], [0, y, w])
   }
   g.use(stone, tint)
@@ -37,6 +38,8 @@ export function entablature(g, len, y, h, w, level, { stone = M.marble, tint = 0
     const n = round(len / 0.2)
     for (let i = 0; i < n; i++) g.box((len * (i + 0.5)) / n, y + a + f + c * 0.13, w + 0.1, (len / n) * 0.6, c * 0.24, 0.09, { skip: 'back top' })
   }
+  // closed on top: the parapets above stand back from its edge
+  g.quad([0, y + h, w + c * 0.94], [len, y + h, w + c * 0.94], [len, y + h, -w], [0, y + h, -w])
   // soffit with a sunk panel, inner face
   g.use(stone, tint, 0.92, 0.6)
   g.quad([0, y, -w], [len, y, -w], [len, y, w], [0, y, w])
@@ -59,11 +62,13 @@ export function joists(g, len, z0, z1, y, level, ao = 0.42) {
 export function terrace(g, len, y, z0, z1, level, { stone = M.marble, tint = 0xf0e8d9, h = 1.02 } = {}) {
   g.use(M.marblefloor, 0xd8c7ad).quad([0, y, z1], [len, y, z1], [len, y, z0], [0, y, z0])
   if (level > 1) {
-    g.use(stone, tint, 0.98).quad([0, y - 0.05, z1], [len, y - 0.05, z1], [len, y + h, z1], [0, y + h, z1]).quad([len, y, z1 - 0.2], [0, y, z1 - 0.2], [0, y + h, z1 - 0.2], [len, y + h, z1 - 0.2])
+    g.use(stone, tint, 0.98).quad([0, y - 0.1, z1], [len, y - 0.1, z1], [len, y + h, z1], [0, y + h, z1]).quad([len, y, z1 - 0.2], [0, y, z1 - 0.2], [0, y + h, z1 - 0.2], [len, y + h, z1 - 0.2])
     return g.quad([0, y + h, z1], [len, y + h, z1], [len, y + h, z1 - 0.2], [0, y + h, z1 - 0.2])
   }
   g.use(stone, tint)
   const post = 0.34
+  // course of stone under the parapet, down to the cornice
+  g.box(len / 2, y - 0.1, z1 - 0.17, len, 0.1, 0.34, { bevel: 0, skip: 'left right top bottom' })
   g.box(0, y, z1 - 0.12, post, h * 1.02, 0.34, { bevel: level ? 0 : 0.02 })
   g.box(len / 2, y, z1 - 0.12, len - post, h * 0.9, 0.12, { bevel: 0, skip: 'left right bottom' })
   if (!level) for (const x of [0.27, 0.73]) g.box(len * x, y + 0.16, z1 - 0.12, len * 0.36, h * 0.56, 0.17, { bevel: 0.03 })
@@ -375,7 +380,7 @@ export function basket(g, x, y, z, r, h, level, fill = null) {
   const q = g.rand
   for (let i = 0; i < 26; i++) {
     const a = i * 2.4, d = sqrt(i / 26) * (r * 0.86), c = 0.78 + 0.3 * q()
-    g.use(mat, tint, c).ball(x + sin(a) * d, y + h * 0.92 + (1 - (d / r) ** 2) * size * 1.3, z + cos(a) * d, size * (0.85 + q() * 0.3), { seg: 7, sy: 0.85 })
+    g.use(mat, tint, c).ball(x + sin(a) * d, y + h * 0.92 + (1 - (d / r) ** 2) * size * 1.3, z + cos(a) * d, size * (0.85 + q() * 0.3), { seg: 8, sy: 0.85 })
   }
   return g
 }
@@ -404,6 +409,9 @@ function registerShops(m, n) {
         g.quad([0, 0, 0], [x - w / 2, 0, 0], [x - w / 2, H1 - 0.1, 0], [0, H1 - 0.1, 0]).quad([x + w / 2, 0, 0], [L, 0, 0], [L, H1 - 0.1, 0], [x + w / 2, H1 - 0.1, 0]).quad([x - w / 2, h + 0.3, 0], [x + w / 2, h + 0.3, 0], [x + w / 2, H1 - 0.1, 0], [x - w / 2, H1 - 0.1, 0])
         if (shut) return
         g.use(M.plaster, 0x6a5a48, 1, 0.22).quad([x - w / 2, 0, -1.2], [x + w / 2, 0, -1.2], [x + w / 2, h + 0.3, -1.2], [x - w / 2, h + 0.3, -1.2])
+        // sides and ceiling, or one would look past the back at an angle
+        const p = x - w / 2, q = x + w / 2, t = h + 0.3
+        g.quad([p, 0, 0], [p, 0, -1.2], [p, t, -1.2], [p, t, 0]).quad([q, 0, -1.2], [q, 0, 0], [q, t, 0], [q, t, -1.2]).quad([p, t, -1.2], [q, t, -1.2], [q, t, 0], [p, t, 0])
       }
     })
     if (level > 1) return
@@ -436,7 +444,7 @@ function registerShops(m, n) {
       if (!level) for (const s of [-0.42, 0, 0.42]) g.use(M.timber, 0x8f7458, 0.85, 0.4).box(x + s * len, y - 0.16, z - 0.06, 0.05, 0.16, 0.2)
     }
   }
-  const kinds = [[M.terracotta, 0xc8d070, 0.035], [M.terracotta, 0x5a2a3a, 0.028], [M.terracotta, 0xe86038, 0.042], [M.gravel, 0xf0d8a0, 0.01], [M.terracotta, 0x6a7a3a, 0.018], [M.gravel, 0xc89858, 0.01], [M.terracotta, 0xd89850, 0.05], [M.terracotta, 0xf0e8d0, 0.03]]
+  const kinds = [[M.terracotta, 0xc4c25a, 0.035], [M.terracotta, 0x5a2a3a, 0.028], [M.terracotta, 0xb0442e, 0.042], [M.gravel, 0xf0d8a0, 0.01], [M.terracotta, 0x6a7a3a, 0.018], [M.gravel, 0xc89858, 0.01], [M.terracotta, 0xd89850, 0.05], [M.terracotta, 0xf0e8d0, 0.03]]
   const loaf = (g, level, r, x, yy, z) => g.use(M.terracotta, r.pick([0xe8b070, 0xd89a58, 0xf0c080]), r.range(0.85, 1), 0.75).lathe(level ? [[0.12, 0], [0.1, 0.06], [0, 0.075]] : [[0.1, 0], [0.128, 0.02], [0.12, 0.05], [0.08, 0.072], [0.03, 0.066], [0, 0.058]], { x, y: yy, z, seg: level ? 7 : 14, crease: 2 })
   const shops = {
     pottery: (g, level) => {

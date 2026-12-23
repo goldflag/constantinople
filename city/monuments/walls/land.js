@@ -5,7 +5,7 @@ import { PI, abs, max, min, random } from '../../kit/geom.js'
 import { D } from './ground.js'
 import { G, innerRoad, innerWall, moatFloor, outerWorks } from './theodosian.js'
 import { GATE, gate, gateLeaves } from './gates.js'
-import { GATE_HALF, wallGate } from './single.js'
+import { GATE_HALF, joint, wallGate } from './single.js'
 import { MERLON, casemate, loophole, merlons, plants, postern, stairFlight } from './parts.js'
 import { bays } from './bays.js'
 import { register, tower } from './towers.js'
@@ -156,8 +156,21 @@ export function landWall(m, run, T, { from = 0, to = run.length, details = () =>
     pools = moatFloor(m, run, spans, { seed })
   }
   const made = gates.map((g, i) => ({ g, stair: heads.get(g), ...gate(m, run, g, 'gate' + i, { seed: seed + 60 + i, ditch: g.s > run.ditch[0] && g.s < run.ditch[1], bridge: g.bridge !== false, ...details(g) }) }))
+  // Joints between the straight gates and the curved wall
+  const join = (id, g, half, yaw, y, foot) => {
+    const [x, z] = run.point(g.s), n = [Math.sin(yaw), Math.cos(yaw)]
+    m.part(id, { far: 1500 }, (b) => {
+      for (const side of [-1, 1]) {
+        const e = run.ends.find((e) => abs(e.s - g.s - side * half) < 0.02)
+        if (e) joint(b, { c: [x - side * half * n[1], z + side * half * n[0]], n, y }, { ...e, y: run.W(e.s) }, side, { t: D.half, pt: G.pt, par: G.parapet, kerb: G.kerb, rows: bandRows(foot, G.parapet), back: bandRows(foot, 0) })
+      }
+    })
+  }
+  gates.forEach((g, i) => join('gate-joint' + i, g, GATE.half, details(g)?.axis ?? run.yaw(g.s), run.P(g.s) + D.height, -D.height - 1.6))
+  doors.forEach((g, i) => join('door-joint' + i, g, GATE_HALF, run.yaw(g.s), run.W(g.s), run.city(g.s) - run.W(g.s) - 2.4))
   if (!bare) {
     planting(m, run, range, G2, rnd)
+    for (const g of gates) for (const s of [-1, 1]) planting(m, run, [min(g.s + s * 4.4, g.s + s * (GATE.block + 1)) - 1, max(g.s + s * 4.4, g.s + s * (GATE.block + 1)) + 1], [[g.s - 4.3, g.s + 4.3]], rnd)
     for (const [s, f] of [[range[0], 1], [range[1], -1]]) closing(m, run, s, f)
   }
   return { pools, gates: made, towers: list, stairs, golden }
@@ -183,21 +196,28 @@ function closing(m, run, s, f) {
   m.collide((g) => place(g, () => { g.box(-X, Q - 2, (a + b) / 2, th, P - Q + 6, b - a).box(-X, Q - 2, (b + dS) / 2, th, 4.6, dS - b); g.box(-X, min(K, Q) - 4, (dS + dC) / 2, th, 6, dC - dS) }))
 }
 /** Weeds along the feet of the walls, on ledges and in the terraces; ivy on a few neglected stretches of the scarp and outer wall. */
-function planting(m, run, [a, b], gaps, rnd) {
+export function planting(m, run, [a, b], gaps, rnd, outer = true) {
   const lines = [
     [(s) => D.half + 0.5, run.P, 1.7], [(s) => run.dO(s) - G.ot - 0.4, run.P, 2.4], [(s) => run.dO(s) + G.ot + 0.35, run.Q, 1.6], [(s) => run.dS(s) - G.bt - 0.35, run.Q, 1.9],
     [(s) => run.dC(s) + 0.9, run.K, 1.8], [(s) => D.half - G.pt - 0.18, run.W, 7],
-  ]
+  ].filter((_, i) => outer || (i > 1 && i < 5))
   for (const [d, y, step] of lines)
     for (let s = a + 1; s < b - 1; s += step * (0.4 + rnd() * 1.2)) {
       if (!free(s, gaps, 1) || noise2(s / 9, step, 5) < 0.36) continue
       const [x, z] = run.point(s, d(s) + (rnd() - 0.4) * 0.5), k = rnd.range(0.55, 1.25)
       m.instance(rnd.chance(0.6) ? 'tuft-dry' : 'tuft-green', x, y(s) + 0.02, z, rnd() * 6.28, { scale: [k, k * rnd.range(0.7, 1.2), k], tint: rnd.pick([0xffffff, 0xf0e6cc, 0xe0dcc0]) })
     }
+  // Chips of stone and brick below the walls and on the path beyond the moat
+  for (const [d, y, step] of [[(s) => D.half + 1, run.P, 8], [(s) => run.dO(s) + G.ot + 0.8, run.Q, 7], [(s) => run.dC(s) + 2 + 5 * noise2(s / 5, 3.3, 9), (s) => run.K(s) + 0.03, 9]].slice(outer ? 0 : 1))
+    for (let s = a + rnd() * step; s < b; s += step * (0.4 + rnd() * 1.2)) {
+      if (!free(s, gaps, 1.4)) continue
+      const [x, z] = run.point(s, d(s)), k = rnd.range(0.7, 1.4)
+      m.instance('bits', x, y(s) + 0.03, z, run.yaw(s) + rnd.range(-0.4, 0.4), { scale: k, tint: rnd.pick([0xffffff, 0xeee4d4, 0xdcd4c8]) })
+    }
   // Scattered over the terraces
   for (let s = a; s < b; s += 1.15) {
     if (!free(s, gaps, 1)) continue
-    const f = rnd(), [d, y] = f < 0.4 ? [rnd.range(3.5, run.dO(s) - 2.2), run.P(s)] : f < 0.75 ? [rnd.range(run.dO(s) + 2.4, run.dS(s) - 1.4), run.Q(s)] : [rnd.range(run.dC(s) + 3, run.dC(s) + 7), run.K(s) - 0.04]
+    const f = outer ? rnd() : rnd.range(0.4, 1), [d, y] = f < 0.4 ? [rnd.range(3.5, run.dO(s) - 2.2), run.P(s)] : f < 0.75 ? [rnd.range(run.dO(s) + 2.4, run.dS(s) - 1.4), run.Q(s)] : [rnd.range(run.dC(s) + 3, run.dC(s) + 7), run.K(s) - 0.04]
     const [x, z] = run.point(s, d), k = rnd.range(0.5, 1.1)
     m.instance(rnd.chance(0.75) ? 'tuft-dry' : 'tuft-green', x, y + 0.01, z, rnd() * 6.28, { scale: k })
   }

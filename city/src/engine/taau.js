@@ -1,6 +1,6 @@
-// three.js r188, examples/jsm/tsl/display/TAAUNode.js (MIT licence, three.js authors), with one change: see "Changed for this project".
+// three.js r188, examples/jsm/tsl/display/TAAUNode.js (MIT licence, three.js authors), with changes: see "Changed for this project".
 import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
-import { float, Fn, texture, uniform, uv, vec2, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat } from 'three/tsl';
+import { bool, float, Fn, If, texture, uniform, uv, vec2, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
 import { haltonSequence } from 'three/addons/math/Halton.js';
 import { Reprojection } from 'three/addons/utils/Reprojection.js';
@@ -34,6 +34,21 @@ let _rendererState;
  * @augments Node
  * @three_import import { taau } from 'three/addons/tsl/display/TAAUNode.js';
  */
+// Changed for this project: the history of walking figures, which moves by a fraction of a pixel every frame, is read with a Catmull-Rom filter in nine
+// bilinear taps (five of them matter), because plain bilinear reading blurs it a little more each time. At rest it is read as before.
+const sampleSharp = ( tex, at, here ) => {
+
+	const size = vec2( tex.size() ), p = at.mul( size ), c = p.sub( 0.5 ).floor().add( 0.5 ).toConst(), f = p.sub( c ).toConst();
+	const w0 = f.mul( f.mul( f.mul( - 0.5 ).add( 1 ) ).sub( 0.5 ) ), w1 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 ), w2 = f.mul( f.mul( f.mul( - 1.5 ).add( 2 ) ).add( 0.5 ) ), w3 = f.mul( f ).mul( f.mul( 0.5 ).sub( 0.5 ) );
+	const w12 = w1.add( w2 ).toConst(), t0 = c.sub( 1 ).div( size ).toConst(), t12 = c.add( w2.div( w12 ) ).div( size ).toConst(), t3 = c.add( 2 ).div( size ).toConst(), a = w0.toConst(), b = w3.toConst();
+	const tap = ( x, y ) => tex.sample( vec2( x, y ) ).rgb;
+	const sum = tap( t12.x, t12.y ).mul( w12.x.mul( w12.y ) ).add( tap( t12.x, t0.y ).mul( w12.x.mul( a.y ) ) ).add( tap( t0.x, t12.y ).mul( a.x.mul( w12.y ) ) ).add( tap( t3.x, t12.y ).mul( b.x.mul( w12.y ) ) ).add( tap( t12.x, t3.y ).mul( w12.x.mul( b.y ) ) );
+	const weight = w12.x.mul( w12.y ).add( w12.x.mul( a.y ) ).add( a.x.mul( w12.y ) ).add( b.x.mul( w12.y ) ).add( w12.x.mul( b.y ) );
+	const moved = at.sub( here ).mul( size ).abs(), still = moved.x.max( moved.y ).lessThan( 0.02 );
+	return vec4( still.select( tex.sample( at ).rgb, sum.div( weight ).max( 0 ) ), 1 );
+
+};
+
 class TAAUNode extends Node {
 
 	static get type() {
@@ -99,6 +114,13 @@ class TAAUNode extends Node {
 		 * @type {Camera}
 		 */
 		this.camera = camera;
+
+		/**
+		 * Changed for this project: a texture whose alpha is below 0 where a figure is seen and below -0.9 where it walks (see `restlessOut`), or null.
+		 * Where a figure has just left or arrived, the history belongs to something else. Depth alone does not tell, because
+		 * the ground behind a person at 15 m is hardly farther away. Pictures without walking figures are the same with and without it.
+		 */
+		this.figureNode = null;
 
 		/**
 		 * When the difference between the current and previous depth goes above this threshold,
@@ -228,6 +250,7 @@ class TAAUNode extends Node {
 		 * @type {UniformNode<vec2>}
 		 */
 		this._cameraNearFar = uniform( new Vector2() );
+		this._cut = uniform( 0 ); // 1 in the first picture after a jump of the camera
 
 		/**
 		 * A texture node for the history.
@@ -345,6 +368,12 @@ class TAAUNode extends Node {
 		const { renderer } = frame;
 
 		this._cameraNearFar.value.set( this.camera.near, this.camera.far );
+
+		// Changed for this project: after a jump nothing of the old picture is of use
+		const now = this.camera.matrixWorld.elements, old = this._seenFrom ??= now.slice();
+		const turned = now[ 8 ] * old[ 8 ] + now[ 9 ] * old[ 9 ] + now[ 10 ] * old[ 10 ];
+		this._cut.value = Math.hypot( now[ 12 ] - old[ 12 ], now[ 13 ] - old[ 13 ], now[ 14 ] - old[ 14 ] ) > 3 || turned < 0.8 ? 1 : 0;
+		for ( let i = 0; i < 16; i ++ ) old[ i ] = now[ i ];
 
 		// the output dimensions are derived from the renderer's drawing buffer
 
@@ -488,7 +517,15 @@ class TAAUNode extends Node {
 			const isValidUV = historyUV.greaterThanEqual( 0 ).all().and( historyUV.lessThanEqual( 1 ).all() );
 			const isEdge = farthestDepth.sub( closestDepth ).greaterThan( this.edgeDepthDiff );
 			const isDisocclusion = closestDepth.sub( previousDepth ).greaterThan( this.depthThreshold );
-			const hasValidHistory = isValidUV.and( isEdge.or( isDisocclusion.not() ) );
+			let hasValidHistory = isValidUV.and( isEdge.or( isDisocclusion.not() ) );
+
+			// Changed for this project: the alpha of the history says how much has been gathered since the pixel was first seen
+			// (1 = enough), negative on walking figures. Whatever is new begins at 0: see the weights below. Only walking figures begin anew,
+			// the outline of a standing one would flicker, because the jitter shows now the figure and now what is behind it.
+			const figure = this.figureNode ? this.figureNode.load( ivec2( closestPositionTexel ) ).a.toConst() : float( 0 ).toConst(), isAnyFigure = figure.lessThan( 0 ), isFigure = figure.lessThan( - 0.9 ).toConst();
+			const mark = historyNode.load( ivec2( historyUV.mul( vec2( historyNode.size() ) ) ).clamp( ivec2( 0 ), ivec2( historyNode.size() ).sub( 1 ) ) ).a.toConst();
+			hasValidHistory = hasValidHistory.and( mark.lessThan( 0 ).equal( isFigure ) ).and( this._cut.lessThan( 0.5 ) );
+			const age = hasValidHistory.select( mark.abs(), float( 0 ) ).toConst();
 
 			// 9-tap Lanczos2 reconstruction and moment accumulation.
 
@@ -562,7 +599,15 @@ class TAAUNode extends Node {
 			const minColor = mean.sub( variance );
 			const maxColor = mean.add( variance );
 
-			const historyColor = safeHalfFloat( historyNode.sample( historyUV ) );
+			let historyColor = safeHalfFloat( historyNode.sample( historyUV ) );
+			if ( this.figureNode ) {
+
+				// On every figure, also on a head that slowly turns. Not over the whole picture: leaves and railings would shimmer when the camera moves
+				const seen = historyColor.rgb.toVar();
+				If( isAnyFigure, () => { seen.assign( safeHalfFloat( sampleSharp( historyNode, historyUV, uvNode ) ).rgb ); } );
+				historyColor = vec4( seen, 1 );
+
+			}
 			const clippedHistoryColor = clipAABB( mean.clamp( minColor, maxColor ), historyColor, minColor, maxColor );
 
 			// Current weight. Under TAAU a single input frame covers less of
@@ -594,8 +639,14 @@ class TAAUNode extends Node {
 
 			const currentWeight = sampleWeight.mul( this.currentFrameWeight ).toVar();
 			currentWeight.assign( hasValidHistory.select( currentWeight.add( motionFactor ).saturate(), 1 ) );
-
-			return flickerReduction( currentColor, lockedHistoryColor, currentWeight );
+			// Changed for this project: the even average of all frames since the pixel was first seen, until there are enough of them
+			// for the usual slow blend. Otherwise the noise of the first frame stays for seconds. Only where the picture stands still:
+			// under a moving camera it would make leaves and railings shimmer.
+			const moved = uvNode.sub( historyUV ).mul( inputSizeF ).length();
+			const calm = isFigure.select( float( 1 ), moved.smoothstep( 0.02, 0.25 ).oneMinus() );
+			currentWeight.assign( age.lessThan( 0.99 ).select( currentWeight.max( calm.div( age.mul( 32 ).add( 1 ) ) ), currentWeight ) );
+			const older = age.add( 1 / 32 ).min( 1 );
+			return vec4( flickerReduction( currentColor, lockedHistoryColor, currentWeight ).rgb, isFigure.select( older.negate(), older ) );
 
 		} );
 
@@ -607,7 +658,7 @@ class TAAUNode extends Node {
 		this._resolveMaterial.fragmentNode = resolve();
 
 		this._seedMaterial.contextNode = sharedContext;
-		this._seedMaterial.fragmentNode = this.beautyNode.sample( uv() );
+		this._seedMaterial.fragmentNode = vec4( this.beautyNode.sample( uv() ).rgb, 0 );
 
 		return this._textureNode;
 

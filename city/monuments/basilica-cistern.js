@@ -10,11 +10,13 @@ import { PI, floor, lerp, random, sin } from '../kit/geom.js'
 import * as A from './forums/arch.js'
 import * as S from './forums/sculpt.js'
 import { basin, boat, landing, walkway, wallStair, wellhead } from './forums/cistern.js'
+import { cloud, limeDrops, repaint, sheet, span, tideRows, vaultSkin, vaultTone, wetColumn } from './forums/cistern-skin.js'
 import { flight, stoa, stoaCourt } from './forums/stoa.js'
 import { turned } from './forums/turn.js'
+import { statue } from './forums/figures.js'
 
 const DX = 4.76, DZ = 4.97, NX = 28, NZ = 12, LX = 138, LZ = 64.6 // clear size
-export const FLOOR = -13.4, WATER = -12.72, SPRING = -4.35, RISE = 2.25
+export const FLOOR = -13.4, WATER = -13.0, SPRING = -4.35, RISE = 2.25
 const X0 = -LX / 2, Z0 = -LZ / 2
 const cx = (i) => (i - (NX - 1) / 2) * DX, cz = (j) => (j - (NZ - 1) / 2) * DZ
 const DECK = -11.95
@@ -37,65 +39,79 @@ export default function build(model) {
   const lineX = [X0, ...Array.from({ length: NX }, (_, i) => cx(i)), -X0], lineZ = [Z0, ...Array.from({ length: NZ }, (_, j) => cz(j)), -Z0]
   const wells = new Set()
   for (const [i, j] of [[4, 4], [5, 9], [9, 3], [9, 7], [13, 10], [14, 4], [18, 7], [19, 3], [22, 9], [23, 5], [25, 3], [26, 8]]) wells.add(i + ',' + j)
-  const lod = (well) => [
-    { far: 26, build: (g) => A.vault(g, DX, DZ, RISE, { seg: 8, well, ao: 0.85, tint: 0xe6d8c8 }) },
-    { far: 170, build: (g) => A.vault(g, DX, DZ, RISE, { seg: 4, well, ao: 0.85, tint: 0xe6d8c8 }) },
-  ]
-  m.proto('vault', lod(0), { shadow: false })
-  m.proto('vault-well', lod(WELL), { shadow: false })
+  // Bays with their own damp, lime and remains of mortar that shows the boards of the centring
+  const VAULTS = 5
+  const bay = (well, seed) => [0, 1].map((level) => ({ far: [26, 170][level], build: (g) => {
+    const from = g.b.pos.length / 3
+    A.vault(g, DX, DZ, RISE, { seg: level ? 4 : 8, well, ao: 0.85, tint: 0xd9dad0 })
+    repaint(g, from, vaultTone(DX, DZ, seed))
+    if (!level) vaultSkin(g, DX, DZ, RISE, { seed, well, share: 0.14 + 0.08 * (seed % 4), tint: 0xbdb4a6 })
+  } }))
+  for (let k = 0; k < VAULTS; k++) m.proto('vault-' + k, bay(0, k + 1), { shadow: false })
+  m.proto('vault-well', bay(WELL, 9), { shadow: false })
+  for (const k of [0, 1]) m.proto('lime-' + k, [{ far: 30, build: (g) => limeDrops(g, k) }], { shadow: false })
   for (let i = 0; i <= NX; i++)
     for (let j = 0; j <= NZ; j++) {
       if (isShaft(i, j)) continue
       const x = (lineX[i] + lineX[i + 1]) / 2, z = (lineZ[j] + lineZ[j + 1]) / 2
-      const c = rand.range(0.86, 1), tint = (floor(255 * c) << 16) | (floor(255 * c * rand.range(0.96, 1)) << 8) | floor(255 * c * rand.range(0.92, 1))
-      m.instance(wells.has(i + ',' + j) ? 'vault-well' : 'vault', x, SPRING, z, 0, { scale: [((lineX[i + 1] - lineX[i]) / DX) * 1.013, 1, ((lineZ[j + 1] - lineZ[j]) / DZ) * 1.013], tint })
+      const c = rand.range(0.78, 1), tint = (floor(255 * c) << 16) | (floor(255 * c * rand.range(0.95, 1)) << 8) | floor(255 * c * rand.range(0.9, 1)), well = wells.has(i + ',' + j)
+      m.instance(well ? 'vault-well' : 'vault-' + rand.int(VAULTS), x, SPRING, z, rand.int(2) * PI, { scale: [((lineX[i + 1] - lineX[i]) / DX) * 1.013, 1, ((lineZ[j + 1] - lineZ[j]) / DZ) * 1.013], tint })
     }
-  // ---------------------------------------------------------------- columns: reused shafts, wet at the foot, with tide marks
-  const wet = (mat, tint) => [[0.075, M.wetstone, 0xb9b7a4], [0.09, mat, 0xddd4c2], [0.24, mat, 0xc4bcab], [0.248, mat, 0xdcd3c3], [0.4, mat, 0xccc4b4], [1, mat, tint]]
-  const common = { h: H, r: 0.36, last: 170, shadow: false, ao: 0.9, stoneTint: 0xd8d0c0, reach: [11, 32, 75], base: 0.42 }
-  const shafts = [[M.marble, 0xd9d2c4], [M.proconnesian, 0xd2ccc0], [M.limestone, 0xc4b8a4], [M.rosso, 0xc9b8ac]]
-  const kinds = [['corinthian', 0.95], ['doric', 0.62], ['doric', 0.62], ['impost', 0.75]]
-  const names = []
-  for (const [s, [mat, tint]] of shafts.entries()) {
-    const [kind, cap] = kinds[s]
-    A.column(m, 'column-' + s, { ...common, shaft: mat, kind, cap, impost: 0.42, zones: wet(mat, tint) })
-    names.push('column-' + s)
-  }
-  A.column(m, 'column-4', { ...common, shaft: M.proconnesian, kind: 'corinthian', cap: 0.95, impost: 0.42, zones: wet(M.proconnesian, 0xcac3b5) })
-  names.push('column-4')
-  A.column(m, 'column-tears', { ...common, kind: 'corinthian', cap: 0.95, impost: 0.42, r: 0.4, pattern: A.peacock(17, 7, 0.075, { mat: M.wetstone, tint: 0xd8d6bc, ao: 0.9 }) })
+  // ---------------------------------------------------------------- columns: reused shafts, stained by the water. Shafts and stones (base, capital, impost) are pieces of their own.
+  const cuts = (level) => tideRows(6.4, WATER - FLOOR, level < 2).map((h) => h).filter((h) => h > 0.42)
+  const aged = (seed, moss = 1) => ({ cuts, paint: wetColumn({ water: WATER - FLOOR, seed, moss, h: H }) })
+  const common = { h: H, r: 0.36, last: 170, shadow: false, ao: 0.9, stoneTint: 0xded6c8, reach: [11, 32, 75], base: 0.42 }
+  const shafts = [[M.marble, 0xded6c8], [M.marble, 0xc9c6c0], [M.marble, 0xd9cbb8], [M.proconnesian, 0xd8d4cc], [M.proconnesian, 0xc4c2be], [M.limestone, 0xd6cfc4], [M.limestone, 0xc2bdb6]]
+  shafts.forEach(([mat, tint], s) => A.column(m, 'shaft-' + s, { ...common, shaft: mat, tint, cap: 0.95, impost: 0.42, only: 'shaft', ...aged(s + 1) }))
+  const kinds = { corinthian: [0.95, 0.42], doric: [0.72, 0.65], cistern: [0.95, 0.42] }
+  for (const [kind, [cap, impost]] of Object.entries(kinds)) A.column(m, 'stone-' + kind, { ...common, kind, cap, impost, only: 'stone', solid: null, ...aged(17) })
+  A.column(m, 'column-tears', { ...common, kind: 'corinthian', cap: 0.95, impost: 0.42, r: 0.4, taper: 0.06, pattern: A.peacock(17, 7, 0.075, { mat: M.marble, tint: 0xa8a894, ao: 0.9 }), paint: wetColumn({ water: WATER - FLOOR, seed: 5, h: H }) })
   const med = S.medusa()
   const foot = (turn) => (g, level) => {
-    g.use(M.marble, 0xcfc9b8, 1, 0.9)
-    const c = [0.02, 0.05, 0.1, 0.2][level]
+    g.use(M.limestone, 0xe6e4da, 1, 0.95)
+    const from = g.b.pos.length / 3
+    const c = [0.022, 0.05, 0.1, 0.2][level]
     // sideways or upside down, as they were set to make up the height
     if (turn === 2) g.at(0, 0.62, -0.05, 0, () => S.sculpt(g, med, [-0.75, -0.6, -0.65], [0.75, 0.68, 0.75], c), { roll: PI })
     else g.at(0, 0.6, -0.05, 0, () => S.sculpt(g, med, [-0.75, -0.6, -0.65], [0.75, 0.68, 0.75], c), { roll: PI / 2 })
-    g.use(M.marble, 0xc9c2b2, 1, 0.9).box(0, 1.14, 0, 1.0, 0.16, 1.0, { bevel: level ? 0 : 0.02 })
+    // hollows between locks and round the eyes hold dirt and shade
+    const back = turn === 2 ? (x, y, z) => [-x, 0.62 - y, z + 0.05] : (x, y, z) => [y - 0.6, -x, z + 0.05], turned = turn === 2 ? (x, y, z) => [-x, -y, z] : (x, y, z) => [y, -x, z]
+    if (level < 2) repaint(g, from, (x, y, z, ...n) => {
+      const p = back(x, y, z), q = turned(...n)
+      let k = 1
+      for (const [h, w] of [[0.02, 0.2], [0.05, 0.3], [0.11, 0.3], [0.2, 0.2]]) k -= w * Math.min(1, Math.max(0, 1 - med(p[0] + q[0] * h, p[1] + q[1] * h, p[2] + q[2] * h) / h))
+      k = k ** 1.5
+      return [0.3 + 0.7 * k, 0.28 + 0.72 * k, 0.24 + 0.76 * k, 0.45 + 0.55 * k]
+    })
+    g.use(M.limestone, 0xc9c2b2, 1, 0.9).box(0, 1.14, 0, 1.0, 0.16, 1.0, { bevel: level ? 0 : 0.02 })
   }
-  for (const k of [1, 2]) A.column(m, 'column-medusa-' + k, { ...common, shaft: M.marble, kind: 'corinthian', cap: 0.95, impost: 0.42, base: 1.3, foot: foot(k), zones: [[0.02, M.marble, 0xddd4c2], [0.2, M.marble, 0xc4bcab], [1, M.marble, 0xcfc8ba]] })
-  const special = { [`${NX - 1},0`]: ['column-medusa-1', PI * 0.9], [`${NX - 2},0`]: ['column-medusa-2', PI * 0.9 - PI], '11,5': ['column-tears', 0] }
-  special[`${NX - 1},0`][1] = -0.35
-  special[`${NX - 2},0`][1] = -0.2
+  for (const k of [1, 2]) A.column(m, 'column-medusa-' + k, { ...common, shaft: M.marble, kind: 'corinthian', cap: 0.95, impost: 0.42, base: 1.3, foot: foot(k), tint: 0xb6ae9f, stoneTint: 0xc8c0b2, ...aged(20 + k, 0.45) })
+  // Both heads look at the low stage between them
+  const special = { [`${NX - 1},0`]: ['column-medusa-1', -0.42], [`${NX - 2},0`]: ['column-medusa-2', 0.34], '11,5': ['column-tears', 0] }
   for (let i = 0; i < NX; i++)
     for (let j = 0; j < NZ; j++) {
       const s = special[`${i},${j}`]
       const v = floor(rand.range(205, 256)), tint = (v << 16) | (floor(v * rand.range(0.95, 1)) << 8) | floor(v * rand.range(0.88, 1))
       if (s) m.instance(s[0], cx(i), FLOOR, cz(j), s[1])
       else {
-        // about a third Corinthian, the rest plain
-        const n = rand.chance(0.34) ? rand.pick(['column-0', 'column-4']) : rand.pick(['column-1', 'column-1', 'column-1', 'column-2', 'column-2', 'column-2', 'column-2', 'column-3'])
-        m.instance(n, cx(i), FLOOR, cz(j), rand.int(4) * (PI / 2) + rand.range(-0.03, 0.03), { tint })
+        // 98 of the 336 capitals are Corinthian, some unfinished, the rest plain
+        const yaw = rand.int(4) * (PI / 2) + rand.range(-0.03, 0.03), kind = rand.chance(0.3) ? 'corinthian' : rand.chance(0.22) ? 'cistern' : 'doric'
+        m.instance('shaft-' + rand.pick([0, 0, 1, 1, 2, 2, 3, 4, 5, 6]), cx(i), FLOOR, cz(j), rand.range(-PI, PI), { tint }).instance('stone-' + kind, cx(i), FLOOR, cz(j), yaw, { tint })
+        if (rand.chance(0.12)) m.instance('lime-' + rand.int(2), cx(i) + DX * 0.5 * rand.range(-0.2, 1), SPRING + RISE * 0.985, cz(j) + DZ / 2, rand.range(0, 6))
       }
     }
   // ---------------------------------------------------------------- floor, walls, water
   const S0 = SPRING + RISE + 0.4
   for (let k = 0; k < 4; k++)
-    m.part('floor-' + k, { solid: true, shadow: false, far: 170 }, (g) => {
+    m.part('floor-' + k, { shadow: false, far: 170 }, (g) => {
       const a = X0 + (LX * k) / 4
-      for (let i = 0; i < 6; i++) g.use(M.wetstone, 0xc9c4b2, 1, 0.8).quad([a + (LX / 24) * i, FLOOR, -Z0], [a + (LX / 24) * (i + 1), FLOOR, -Z0], [a + (LX / 24) * (i + 1), FLOOR, Z0], [a + (LX / 24) * i, FLOOR, Z0])
+      // brick paving under the silt that settles in still water, thinner along the walk where the cleaners wade
+      const xs = span(a, a + LX / 4, 28), zs = span(-Z0, Z0, 52)
+      g.use(M.dirt, 0x8e938c, 1, 0.85)
+      sheet(g, xs, zs, (x, z) => [x, FLOOR, z], { nor: () => [0, 1, 0], uv: (x, z) => [x, -z], tone: (x, z) => { const k = 0.55 + 0.75 * cloud(x * 0.31, z * 0.31, 4); return [k, k, k * 0.94, 1] } })
     })
-  const faces = basin(m, { lineX, lineZ, floor: FLOOR, spring: SPRING, top: S0 })
+  m.collide((g) => g.quad([X0, FLOOR, -Z0], [-X0, FLOOR, -Z0], [-X0, FLOOR, Z0], [X0, FLOOR, Z0]))
+  const faces = basin(m, { lineX, lineZ, floor: FLOOR, spring: SPRING, top: S0, water: WATER - FLOOR })
   m.part('shell', { far: 170 }, (g) => { // casts shadows: nothing else stops the sun below ground
     g.use(M.rubble)
     const a = -X0 + 1.4, b = -Z0 + T
@@ -108,7 +124,7 @@ export default function build(model) {
   })
   m.part('water', { shadow: false, far: 170 }, (g) => g.use(M.wetstone, 0x55615a, 1, 1).quad([X0, WATER - 0.02, -Z0], [-X0, WATER - 0.02, -Z0], [-X0, WATER - 0.02, Z0], [X0, WATER - 0.02, Z0]))
   m.zone('water:cistern', [[X0, Z0], [-X0, Z0], [-X0, -Z0], [X0, -Z0]], FLOOR, WATER)
-  m.extra('water', [{ poly: [[X0, Z0], [-X0, Z0], [-X0, -Z0], [X0, -Z0]].map((p) => m.point?.(...p) ?? p), y: WATER, ripple: 0.35, drips: true }])
+  m.extra('water', [{ poly: [[X0, Z0], [-X0, Z0], [-X0, -Z0], [X0, -Z0]].map((p) => m.point?.(...p) ?? p), y: WATER, tint: 0xa9ab98, ripple: 0.3, murk: 0.3, drips: true, dark: [0.0011, 0.0007, 0.0004] }])
   m.zone('Basilica cistern', [[X0, Z0], [-X0, Z0], [-X0, -Z0], [X0, -Z0]], FLOOR - 1, S0)
 
   // ---------------------------------------------------------------- the way down: straight flight along the west wall
@@ -134,7 +150,9 @@ export default function build(model) {
   // ---------------------------------------------------------------- landing stage, plank walk, boat
   walkway(m, DX, DECK - FLOOR)
   // The walk runs between the column rows: from the stage at the foot of the stair east along the middle aisle, then north to the Medusa corner.
-  const zMid = (cz(5) + cz(6)) / 2, xEast = (cx(NX - 2) + cx(NX - 1)) / 2, zNorth = cz(0) + 2.3
+  const zMid = (cz(5) + cz(6)) / 2, xEast = (cx(NX - 2) + cx(NX - 1)) / 2, zNorth = cz(0) + 4.75
+  // Steps down to a low stage in front of the two heads, a hand above the water
+  const LOW = FLOOR + 0.62, zLow = zNorth - 1.4, pit = { x0: xEast - 2.1, x1: xEast + 2.1, z0: zLow - 1.75, z1: zLow }
   const walk = [[X0 + 3.6, zMid], [xEast, zMid], [xEast, zNorth]]
   const spans = []
   for (let k = 0; k + 1 < walk.length; k++) {
@@ -150,19 +168,33 @@ export default function build(model) {
   }
   const stage = { x0: X0 + 0.05, x1: X0 + 4.4, z0: zFoot, z1: zMid + 1.6 }
   landing(m, stage, DECK, FLOOR)
+  landing(m, pit, LOW, FLOOR)
+  m.part('steps-low', { shadow: false }, (g) => g.at(xEast, LOW, zLow, PI, () => {
+    const n = 5, rise = (DECK - LOW) / n
+    for (let i = 1; i < n; i++) g.use(M.planks, 0xffffff, 0.62 + 0.05 * (i % 3), 0.85).box(0, i * rise - 0.05, -(i - 0.5) * 0.28, 1.5, 0.05, 0.3, { bevel: 0.006 })
+    g.use(M.timber, 0xa08c76, 0.8, 0.8)
+    for (const s of [-0.62, 0.62]) A.beam(g, [s, -0.3, 0.1], [s, DECK - LOW - 0.33, -1.42], 0.07, 0.24)
+  }))
   m.collide((g) => {
     g.box((stage.x0 + stage.x1) / 2, DECK - 0.2, (stage.z0 + stage.z1) / 2, stage.x1 - stage.x0, 0.2, stage.z1 - stage.z0)
     for (const [a, b, yaw, L] of spans) g.at(a[0], DECK, a[1], yaw, () => {
-      g.box(L / 2, -0.2, 0, L + 1.7, 0.2, 1.7)
+      const end = a[0] === b[0] ? 0 : 0.85 // the second span ends at the steps
+      g.box((L + end - 0.85) / 2, -0.2, 0, L + end + 0.85, 0.2, 1.7)
     })
     // keep people on the boards: low walls just outside the edges, left open where pieces join
-    const fence = (x0, z0, x1, z1) => g.quad([x0, DECK - 0.3, z0], [x1, DECK - 0.3, z1], [x1, DECK + 1.1, z1], [x0, DECK + 1.1, z0])
+    const fence = (x0, z0, x1, z1, y = DECK) => g.quad([x0, y - 0.3, z0], [x1, y - 0.3, z1], [x1, DECK + 1.1, z1], [x0, DECK + 1.1, z0])
+    g.box(xEast, LOW - 0.2, (pit.z0 + pit.z1) / 2, 4.2, 0.2, pit.z1 - pit.z0).at(xEast, LOW, zLow, PI, () => g.stairs(0, 0, 0, 1.5, 5, (DECK - LOW) / 5, 0.28))
+    for (const s of [-1, 1]) {
+      fence(xEast + s * 0.78, zNorth, xEast + s * 0.78, pit.z1, LOW)
+      fence(xEast + s * 0.78, pit.z1, xEast + s * 2.1, pit.z1, LOW)
+      fence(xEast + s * 2.1, pit.z1, xEast + s * 2.1, pit.z0, LOW)
+    }
+    fence(pit.x0, pit.z0, pit.x1, pit.z0, LOW)
     const e = 0.86, [p, q, t] = walk
     fence(stage.x1, zMid - e, q[0] - e, q[1] - e)
     fence(stage.x1, zMid + e, q[0] + e, q[1] + e)
-    fence(q[0] - e, q[1] - e, t[0] - e, t[1] - e)
-    fence(q[0] + e, q[1] + e, t[0] + e, t[1] - e)
-    fence(t[0] - e, t[1] - e, t[0] + e, t[1] - e)
+    fence(q[0] - e, q[1] - e, t[0] - e, t[1])
+    fence(q[0] + e, q[1] + e, t[0] + e, t[1])
     fence(stage.x1, stage.z0, stage.x1, zMid - e)
     fence(stage.x1, zMid + e, stage.x1, stage.z1)
     fence(stage.x0, stage.z1, stage.x1, stage.z1)
@@ -171,18 +203,19 @@ export default function build(model) {
   boat(m, stage.x1 + 1.15, WATER - 0.12, stage.z0 + 2.2)
   // ---------------------------------------------------------------- lamps on the columns beside the walk
   A.bracketLamp(m, 'lamp')
-  const lamp = (x, z, yaw, power = 78) => {
+  const lamp = (x, z, yaw, power = 52) => {
     m.instance('lamp', x, DECK + 2.15, z, yaw)
     m.lamp(x + sin(yaw) * 0.34, DECK + 2.1, z + Math.cos(yaw) * 0.34, power)
   }
   for (let i = 0; i < NX - 2; i += 2) i % 4 ? lamp(cx(i), cz(6) - 0.33, PI) : lamp(cx(i), cz(5) + 0.33, 0)
   for (const j of [4, 2, 0]) lamp(cx(NX - 2) + 0.33, cz(j), PI / 2)
   // a few left burning deeper in, for the men who clear the silt
-  for (const [i, j] of [[3, 2], [8, 1], [12, 3], [17, 1], [22, 3], [2, 9], [6, 10], [10, 8], [15, 10], [20, 8], [25, 10], [24, 1]]) lamp(cx(i), cz(j) + (j < 6 ? 0.33 : -0.33), j < 6 ? 0 : PI, 88)
-  lamp(cx(NX - 1) - 0.33, cz(1), -PI / 2, 45)
+  for (const [i, j] of [[3, 2], [8, 1], [12, 3], [17, 1], [22, 3], [2, 9], [6, 10], [10, 8], [15, 10], [20, 8], [25, 10], [24, 1]]) lamp(cx(i), cz(j) + (j < 6 ? 0.33 : -0.33), j < 6 ? 0 : PI, 46)
+  lamp(cx(NX - 1) - 0.33, cz(1), -PI / 2, 24)
+  lamp(-X0 - 0.03, zMid, -PI / 2, 40)
   // Low lamps on the two short shafts show the Medusa heads below them.
-  for (const i of [NX - 1, NX - 2]) { m.instance('lamp', cx(i), DECK + 0.75, cz(0) + 0.3, 0); m.lamp(cx(i), DECK + 0.68, cz(0) + 0.72, 70) }
-  lamp(X0 + 0.02, zFoot + 1.4, PI / 2, 45)
+  for (const i of [NX - 1, NX - 2]) { m.instance('lamp', cx(i), DECK + 0.75, cz(0) + 0.3, 0); m.lamp(cx(i), DECK + 0.68, cz(0) + 0.8, 5) }
+  lamp(X0 + 0.02, zFoot + 1.4, PI / 2, 24)
   // ---------------------------------------------------------------- top slab and court (the stoas are added by court())
   const holes = [[[shaft.x0, zTop + 0.03], [xs + W / 2 + 0.42, zTop + 0.03], [xs + W / 2 + 0.42, zTop + 12.4], [shaft.x0, zTop + 12.4]]]
   const wellAt = []
@@ -234,9 +267,8 @@ export default function build(model) {
     for (const x of [a - 0.1, b + 0.1]) g.lathe([[0.16, 0], [0.16, 0.9], [0.12, 0.96], [0.15, 1.05], [0.11, 1.2], [0, 1.25]], { x, z: c - 0.05, seg: 12 })
   }))
   // ---------------------------------------------------------------- statues of the court, one of them the seated-ruler type
-  const toga = S.figure({ dress: 'toga', right: { elbow: [0.42, 1.2, 0.05], hand: [0.5, 1.35, 0.32] }, seed: 4 }), robe = S.figure({ dress: 'robe', seed: 9 })
-  S.statue(m, 'st-toga', toga, { mat: M.marble, tint: 0xefe6d8, cell: 0.028 })
-  S.statue(m, 'st-robe', robe, { mat: M.bronze, tint: 0xc8b48c, cell: 0.028 })
+  statue(m, 'st-toga', 'sage', { mat: M.marble, tint: 0xefe6d8 })
+  statue(m, 'st-robe', 'orator', { tint: 0xc8b48c })
   m.proto('base', [{ far: 60, build: (g) => S.pedestal(g, 0.95, 1.5, 0.95, { mat: M.marble, tint: 0xeee5d6 }) }, { build: (g) => g.use(M.marble, 0xeee5d6).box(0, 0, 0, 0.95, 1.5, 0.95) }], { solid: 'box' })
   for (let i = 0; i < 10; i++) for (const s of [0, 1]) {
     const x = C.x0 + 14 + i * 11, z = s ? C.z1 - 3.4 : C.z0 + 3.4, yaw = s ? PI : 0
@@ -250,7 +282,7 @@ export default function build(model) {
   m.volume([X0 - 1, FLOOR + 0.05, Z0 - 1], [-X0 + 1, FLOOR + 0.05 + 8 * 1.4, -Z0 + 1], 1.4)
   m.zone('Basilica court', [[E[0], E[2]], [E[1], E[2]], [E[1], E[3]], [E[0], E[3]]], -1.5, 20)
   m.stop('basilica', { title: 'Stoa Basilica', x: C.x0 + 6, y: YC, z: 6, yaw: PI / 2 - 0.2, note: 'Law courts, booksellers and teachers used the four stoas of this court, which lies over the cistern.' })
-  m.stop('cistern', { title: 'Basilica cistern', x: walk[0][0] + 6, y: DECK, z: zMid, yaw: PI / 2, note: 'Built by Justinian after 532 to store water for the palace quarter. The vaults rest on 336 columns, most of them reused from older buildings.' })
-  m.stop('medusa', { title: 'Medusa heads', x: t2(walk), y: DECK, z: zNorth + 0.5, yaw: 0, pitch: -0.34, note: 'Two carved Medusa blocks from an earlier monument were turned over and used as bases to make short shafts reach the vaults.' })
+  m.stop('cistern', { title: 'Basilica cistern', x: walk[0][0] + 10, y: DECK, z: zMid, yaw: PI / 2, note: 'Built by Justinian after 532 to store water for the palace quarter. The vaults rest on 336 columns, most of them reused from older buildings.' })
+  m.stop('medusa', { title: 'Medusa heads', x: t2(walk), y: LOW, z: pit.z1 - 0.25, yaw: 0, pitch: -0.3, note: 'Two carved Medusa blocks from an earlier monument were turned over and used as bases to make short shafts reach the vaults.' })
 }
 const t2 = (w) => w[2][0]

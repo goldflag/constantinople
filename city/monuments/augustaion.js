@@ -14,7 +14,9 @@ import * as P from '../kit/parts.js'
 import { Q, bay, bayCollider, corner } from './imperial/portico.js'
 import { J, justinian } from './imperial/justinian-column.js'
 import { props } from './imperial/props.js'
-import { OLD, WHITE, gable, hipped, lods, noise2, onWall, statue, tufts, vary, wallOn } from './imperial/stone.js'
+import { Local } from './palace/lib.js'
+import { hang, wallFields } from './palace/murals.js'
+import { OLD, WHITE, brokenSlab, gable, hipped, lods, noise2, onWall, statue, tufts, vary, wallOn } from './imperial/stone.js'
 
 const X = 26.4, E = -33, W = 46.4, COL = [-11.9, 36]
 const side = { n: 24, L: (W - Q.depth - E) / 24 }, end = { n: 14, L: (2 * (X - Q.depth)) / 14 }
@@ -105,7 +107,12 @@ function paving(g, level) {
       const x = (p + q) / 2, z = (s + t) / 2
       if (skip(x, z)) return
       const k = 0.9 + 0.2 * N(x * 0.12, z * 0.12), dy = r() < 0.08 ? -0.022 * r() : (r() - 0.5) * 0.004, e = 0.004, tilt = (r() - 0.5) * 0.008
-      if (r() < 0.012) { g.use(M.gravel, 0xc8baa4).quad([p, -0.02, t], [q, -0.02, t], [q, -0.02, s], [p, -0.02, s]); return }
+      if (r() < 0.012) {
+        // Lost slab: mortar bed, and what is left of the slab with a broken edge.
+        g.use(M.gravel, 0xf0e6d4).quad([p, -0.02, t], [q, -0.02, t], [q, -0.02, s], [p, -0.02, s])
+        g.use(mat, vary(r, tint, 0.07, 0.03), k), brokenSlab(g, r, p + e, q - e, s + e, t - e, dy, -0.02)
+        return
+      }
       g.use(mat, vary(r, tint, 0.07, 0.03), k).quad([p + e, dy, t - e], [q - e, dy + tilt, t - e], [q - e, dy + tilt, s + e], [p + e, dy, s + e])
     }
     for (let k = 0; k < 4; k++) slab(lerp(a, b, k / 4), lerp(a, b, (k + 1) / 4), c, c + w, M.proconnesian, 0xb9b4a9)
@@ -144,10 +151,19 @@ export default function build(m) {
   lods(m, 'flanks', [[60, (g) => flanks(g, 0)], [480, (g) => flanks(g, 1)], [1e9, (g) => {
     for (const s of [-1, 1]) { const w = X - HW, x = s * (HW + w / 2), z = (E - 41.6) / 2, d = E + 41.6; g.use(M.bands, 0xf4eadb).box(x, -1.8, z, w, 11.4, d, { skip: 'bottom' }), hipped(g, x, 9.65, z, w, d, 2.4, { relief: 0, o: 0.3 }) }
   }]])
-  P.column(m, 'senate-column', { h: 9.4, r: 0.62, shaft: M.marble, tint: 0xf4eee2, kind: 'corinthian', stone: M.marble })
+  P.column(m, 'senate-column', { h: 9.4, r: 0.62, shaft: M.marble, tint: 0xf4eee2, kind: 'fine', stone: M.marble })
   m.protos.get('senate-column').lods[2].far = 600
   for (const x of [-8.28, -2.75, 2.75, 8.28]) m.instance('senate-column', x, FL, -28.65)
   for (const s of [-1, 1]) m.instance('senate-column', s * 8.28, FL, -31.6)
+
+  // Faded painting over the marble of the back walls: framed fields, garlands and a frieze.
+  {
+    const A = new Local(m, 'augpaint'), iz = Q.wall + 0.004, places = []
+    const openings = (list, n, L, turn) => list.map((i) => (turn ? n - 1 - i : i) * L + L / 2).map((c) => ({ a: c - 1.5, b: c + 1.5, y: 0, h: 5.1 }))
+    const walls = [[-X + iz, E + side.n * side.L, PI / 2, side, openings(openN, side.n, side.L, true)], [X - iz, E, -PI / 2, side, openings(openS, side.n, side.L, false)], [X - Q.depth, W - iz, PI, end, openings(openW, end.n, end.L, true)]]
+    m.part('paintings', { far: 70, shadow: false }, (g) => walls.forEach(([x, z, yaw, s, doors], i) => g.at(x, Q.floor, z, yaw, () => places.push(wallFields(m, g, s.n * s.L, 6.3, { dado: false, y0: 2.95, gap: 0.42, bay: s.L, doors, seed: i + 2, pics: ['wreath', 'urn', 'peacock', 'basket', 'wreath', 'goose'] })))))
+    walls.forEach(([x, z, yaw], i) => hang(A.sub('w' + i, x, Q.floor, z, yaw), places[i]))
+  }
 
   lods(m, 'paving', [[120, (g) => paving(g, 0)], [1e9, (g) => paving(g, 1)]], { shadow: false })
   justinian(m, ...COL)

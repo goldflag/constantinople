@@ -89,7 +89,7 @@ function quarter(region, { convents = 0, seed = 5, hamlets = true, map = false, 
   d.streetLife(net.lanes, net.squares, geo.harbours.map((h) => h.poly))
   d.steps(net.lanes)
   if (map) {
-    if (world.paved.length) say('crossing', d.flights(world.paved) + ' step blocks'), d.market(world.crossing)
+    if (world.paved.length) say('crossing', d.flights(world.paved, world.built.flights) + ' step blocks'), d.market(world.crossing)
     // Graveyards by the roads outside the gates
     const graves = L.gates.map((g) => g.at ?? g).filter((g) => Array.isArray(g) || g.x !== undefined).map((g) => (Array.isArray(g) ? g : [g.x, g.z]))
     const spots = []

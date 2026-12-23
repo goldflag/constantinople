@@ -1,6 +1,7 @@
 // Finished sculpture meshes (sculpture/*.bin, made by sculpture.mjs) and a function that draws them into a Geom.
 import { readFileSync } from 'node:fs'
 import { abs } from '../../kit/geom.js'
+import { drawMesh } from '../../kit/carving.js'
 
 const cache = new Map()
 /** { min, max, lods: [{ pos, nor, ao, idx }] }, feet on y = 0, facing +Z, in metres at life size. */
@@ -11,14 +12,16 @@ export function sculpture(name) {
   const s = { ...h, lods: h.lods.map((l) => {
     const q = new Uint16Array(b, base + l.pos, l.n * 4), pos = new Float32Array(l.n * 3)
     for (let i = 0; i < l.n; i++) for (let c = 0; c < 3; c++) pos[i * 3 + c] = h.min[c] + (q[i * 4 + c] / 65535) * (h.max[c] - h.min[c])
-    return { pos, nor: new Int8Array(b, base + l.nor, l.n * 4), idx: l.n < 65536 ? new Uint16Array(b, base + l.idx, l.tris * 3) : new Uint32Array(b, base + l.idx, l.tris * 3) }
+    return { n: l.n, pos, uv: l.uv === undefined ? null : Float32Array.from(new Uint16Array(b, base + l.uv, l.n * 2), (v) => v / 65535), nor: new Int8Array(b, base + l.nor, l.n * 4), idx: l.n < 65536 ? new Uint16Array(b, base + l.idx, l.tris * 3) : new Uint32Array(b, base + l.idx, l.tris * 3) }
   }) }
   cache.set(name, s)
   return s
 }
-/** Draw one level in the current frame and material. Texture coordinates by box projection, occlusion from the scan. */
+/** Draw one level in the current frame and material. Texture coordinates by box projection, open sky from the file. */
 export function drawSculpture(g, name, level = 0) {
-  const s = sculpture(name), l = s.lods[Math.min(level, s.lods.length - 1)], made = new Map(), wear = g.wear
+  const s = sculpture(name)
+  if (s.sheet !== undefined) return drawMesh(g, s, level, [1, 1, 1]) // carved by tools/carve, fine relief in a sheet
+  const l = s.lods[Math.min(level, s.lods.length - 1)], made = new Map(), wear = g.wear
   const { pos, nor, idx } = l
   for (let t = 0; t < idx.length; t += 3) {
     const k = [idx[t], idx[t + 1], idx[t + 2]], n = [0, 1, 2].map((c) => nor[k[0] * 4 + c] + nor[k[1] * 4 + c] + nor[k[2] * 4 + c]).map(abs)

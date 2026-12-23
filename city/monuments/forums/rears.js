@@ -37,9 +37,12 @@ export function rears(m, n, { L, D, S, H2 }) {
   /** Slope falling to the street (seen from there only above the terrace). */
   const front = (g, level, z0, y0, z1, y1) => A.tiled(g.use(M.rooftile, 0xf0dccc), [0, y0, z0], [L, y0, z0], [L, y1, z1], [0, y1, z1], { relief: level < 2 ? 1 : 0 })
   /** Flat roof with a parapet towards the yard. */
+  /** End faces of a parapet that stands on the rear wall, t thick: open where the next bay is lower. */
+  const ends = (g, z, y, par, t = 0.24) => { const o = [[z, y - 0.1], [z + t, y - 0.1], [z + t, y + par], [z, y + par]]; g.shape(o, [], (z, y) => [0, y, z]).shape(o, [], (z, y) => [L, y, z], true) }
   const flat = (g, level, y, par, stone) => {
     g.use(M.marblefloor, 0xcdbba0).quad([0, y, -D], [L, y, -D], [L, y, B + 0.2], [0, y, B + 0.2])
     g.use(...stone, 0.9).quad([L, y, B + 0.24], [0, y, B + 0.24], [0, y + par, B + 0.24], [L, y + par, B + 0.24])
+    if (level < 3) ends(g, B, y, par)
     g.use(M.limestone, 0xd8ccb8)
     if (level < 2) out(g, () => { for (const [a, b] of [[0, 0.36], [0.36, 0.7], [0.7, 1]]) g.box((L * (a + b)) / 2, y + par, -0.12, L * (b - a) - 0.008, 0.08, 0.36, { bevel: level ? 0 : 0.012 }) })
     else g.quad([0, y + par, B + 0.24], [L, y + par, B + 0.24], [L, y + par, B], [0, y + par, B])
@@ -145,6 +148,7 @@ export function rears(m, n, { L, D, S, H2 }) {
     g.use(M.plasterWorn, 0xe2ceac).quad([L, y1 - 0.2, zw], [0, y1 - 0.2, zw], [0, H2 + 0.45, zw], [L, H2 + 0.45, zw])
     g.use(M.marblefloor, 0xcdbba0).quad([0, H2, -D], [L, H2, -D], [L, H2, zw + 0.2], [0, H2, zw + 0.2])
     g.use(M.plaster, 0xc4b498, 0.9).quad([L, H2, zw + 0.24], [0, H2, zw + 0.24], [0, H2 + 0.45, zw + 0.24], [L, H2 + 0.45, zw + 0.24])
+    if (level < 3) ends(g, zw, H2, 0.45)
     g.use(M.limestone, 0xd8ccb8).quad([0, H2 + 0.45, zw + 0.24], [L, H2 + 0.45, zw + 0.24], [L, H2 + 0.45, zw], [0, H2 + 0.45, zw])
     sides(g, M.brick, 0xdccbb8, [[B, at(B)], [zw, at(zw)], [zw, H2], [-D, H2]])
     holes(g, level, [[0.7, 4.5, 'v'], [0.28, 2.7, 'v']])

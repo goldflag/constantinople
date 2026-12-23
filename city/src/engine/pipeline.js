@@ -7,7 +7,7 @@ import {
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { taau } from './taau.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
-import { aerial, ambientOut, noise, normalOut, restlessOut, sunAt, u, underRoof } from './shading.js'
+import { aerial, ambientOut, noise, normalOut, restlessOut, shadeOut, sunAt, u, underRoof } from './shading.js'
 import { velocityOut } from './archmat.js'
 
 export async function createRenderer(canvas) {
@@ -24,6 +24,9 @@ export async function createRenderer(canvas) {
   return renderer
 }
 
+/** Are there people and animals? ?no=life leaves them out, and so does ?only=… unless ?people=1 asks for them. Walking figures also need more from the temporal filter. */
+export const PEOPLE = ((q) => !(q.get('no') ?? '').split(',').includes('life') && (q.get('people') ?? (q.has('only') || q.has('basin') ? '0' : '1')) === '1')(new URLSearchParams(globalThis.location?.search ?? ''))
+
 export class Pipeline {
   constructor(renderer, scene, camera, debug = null) {
     Object.assign(this, { renderer, scene, camera, scale: 0.75, frame: 0 })
@@ -34,7 +37,7 @@ export class Pipeline {
     this.inside = smoothstep(0.0002, 0.002, this.dust) // rooms are printed softer and lighter than the street
     this.black = mix(float(0.055), float(0.014), this.inside) // what the film shows as black
     const view = (this.view = pass(scene, camera, { samples: 0, type: THREE.HalfFloatType }))
-    view.setMRT(mrt({ output, normal: normalOut, ambient: vec4(ambientOut, restlessOut), velocity: velocityOut }))
+    view.setMRT(mrt({ output, normal: normalOut, ambient: vec4(ambientOut, restlessOut.lessThan(0).select(restlessOut.min(shadeOut.negate()), max(restlessOut, shadeOut))), velocity: velocityOut }))
     view.getTexture('normal').type = THREE.UnsignedByteType
     const velocity = view.getTexture('velocity')
     velocity.format = THREE.RGFormat
@@ -110,7 +113,9 @@ export class Pipeline {
     })()
     this.composite = rtt(composed, 16, 16, { type: THREE.HalfFloatType, depthBuffer: false })
     const taa = (this.taa = taau(this.composite, depth, view.getTextureNode('velocity'), camera))
-    taa.currentFrameWeight = mix(0.025, 0.28, ambient.sample(uv()).a) // see restlessOut
+    const restless = ambient.sample(uv()).a // see restlessOut
+    taa.currentFrameWeight = mix(0.025, 0.28, PEOPLE ? restless.abs().min(1) : restless)
+    if (PEOPLE) taa.figureNode = ambient // figures write their restlessness with a minus
     const image = taa.getTextureNode()
     this.bloom = bloom(image, 0.055, 0.6, 0)
     // Exposure follows the average brightness of the frame like a camera left on automatic.

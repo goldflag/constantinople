@@ -3,13 +3,16 @@ import { PI, TAU, cos, random, sin } from '../../kit/geom.js'
 import * as L from '../churches/lib.js'
 import * as A from '../churches/paint.js'
 import * as K from './pieces.js'
+import * as Fit from '../churches/fittings.js'
 import { APSE } from './nave.js'
 import { LANE } from './crypt.js'
-import { B, BAYS, CEIL, EXZ, N, R, YS, ZE, ZS, ZW } from './dims.js'
+import { B, BAYS, CEIL, EXZ, G, IN, N, R, XS, YS, ZE, ZN, ZS, ZW, ZWo } from './dims.js'
+import { DOORS } from './aisles.js'
 const { M, P, put } = L
 
 export default function fittings(m) {
   floors(m)
+  goods(m)
   K.inlaid(m)
   L.candlestick(m)
   L.hangingLamp(m, 'glass-lamp', 1.3)
@@ -46,6 +49,34 @@ export default function fittings(m) {
     for (const [z, y] of [[9.6, 7.4], [EXZ[1], 8.4]]) { put(m, g, 'choros', 0, y, z, 0, { scale: [1.1, (CEIL - 0.5 - y) / 13.5, 1.1], solid: false }); L.lampAt(m, g, 0, y + 0.1, z, 18) }
     put(m, g, 'choros', 0, 7.6, -15.4, 0, { scale: [0.8, (CEIL - 0.5 - 7.6) / 13.5, 0.8], solid: false }); L.lampAt(m, g, 0, 7.7, -15.4, 14)
     for (const x of [-2.4, 2.4]) { put(m, g, 'candlestick', x, 0, -11.9, 0, { scale: 1.25 }); L.lampAt(m, g, x, 1.95, -11.9, 2) }
+  })
+}
+/** What a church in use holds, after inventories and pictures of the time: icons with their lights, book stands, benches, hangings, chests. */
+function goods(m) {
+  m.part('goods', { interior: true }, (g) => {
+    const set = (n, ...a) => put(m, g, n, ...a)
+    for (const s of [-1, 1]) {
+      set(Fit.icon(m, s > 0 ? 'christ' : 'mother'), s * 3.7, 0, ZS + 1.15)
+      set(Fit.tapers(m), s * 4.5, 0, ZS + 1.4)
+      set(Fit.lectern(m, 0x5e2140), s * 3.5, 0, -7.6, s * 0.3)
+      set(Fit.processional(m, s > 0), s * 1.7, YS, -18.6)
+      set(Fit.bench(m, 2.2), s * 8.15, 0, -9.7, (-s * PI) / 2)
+      set(Fit.icon(m, s > 0 ? 'mother' : 'christ', 0x2f4660), s * (N - 0.5), 0, BAYS[2], (-s * PI) / 2)
+      set(Fit.tapers(m), s * (N - 0.75), 0, BAYS[2] + 0.95)
+      // Benches along the outer walls, one in each second bay, on both floors.
+      BAYS.forEach((z, i) => { if ((i + (s > 0 ? 1 : 0)) % 2) set(Fit.wallBench(m, 2.4), s * (IN - 0.04), 0, z, (-s * PI) / 2); else if (i % 3 === 0) set(Fit.wallBench(m, 2.4), s * (IN - 0.04), G, z, (-s * PI) / 2) })
+      // Curtains in the doors to the narthex, benches and candles beside them.
+      for (const x of [-15.4, -9.6, 9.6]) set(Fit.wallBench(m, 2.4), s * x, 0, s > 0 ? ZWo + 0.05 : ZN - 0.05, s > 0 ? 0 : PI)
+      set(Fit.greatCandle(m), s * 2.3, 0, ZWo + 0.5)
+    }
+    DOORS.forEach(([x, w, h], i) => Fit.curtain(m, g, w - 0.1, h - 0.1, { tint: i ? 0x7d2f35 : 0x5e2140, open: i ? 1 : 2, x, z: ZWo - 0.16 }))
+    set(Fit.gospel(m), -0.4, YS + 0.15 + 1.06, -20.05, 0.25)
+    set(Fit.carpet(m, 1.5, 3.4), 0, YS + 0.012, -15.6); set(Fit.carpet(m, 1.4, 2.6, 0x2f4660, 0x7c2a2c), 0, 0.016, -11.2)
+    set(Fit.offering(m), -7.6, YS, -23.4, 0.2); set(Fit.ewer(m), -6.7, YS, -23.9); set(Fit.chest(m), 7.7, YS, -23.6, -0.1); set(Fit.reliquary(m), 7.6, YS, -20.9, -PI / 2)
+    set(Fit.icon(m, 'mother'), 3.6, 0, ZWo + 0.55); set(Fit.tapers(m), 4.05 - 1.1, 0, ZWo + 0.95)
+    // North aisle: store of the sexton; south gallery: books and reading desks.
+    set(Fit.chest(m), -20.6, 0, ZE + 0.6); set(Fit.chest(m), -22.4, 0, ZE + 0.62, 0.05); set(Fit.jars(m), -23.3, 0, ZE + 1.9, PI / 2); set(Fit.cleaning(m), -18.2, 0, ZE + 0.36)
+    set(Fit.bookcase(m), 21.6, G, ZE + 0.35); set(Fit.lectern(m, 0x2f4660), 21.4, G, ZE + 2.4, PI + 0.3); set(Fit.stool(m), 20.6, G, ZE + 3.3); set(Fit.carpet(m, 1.5, 2.6), 21.3, G + 0.012, ZE + 3, 0.08)
   })
 }
 /** Ten marble panels with Christ, the Virgin and apostles were found; their faces had been cut away under the iconoclasts. They stand on the beam. */
@@ -114,4 +145,4 @@ function floors(m) {
     for (const s of [-1, 1]) { const p = [s * 4.2, s * 8.6].sort((u, v) => u - v); L.opusField(g, p[0], -19.6, p[1], ZS - 0.7, YS + 0.004, { strip: 0.24, mats: [M.porphyry, M.marble, M.verde] }) }
   })
 }
-void [B, A]
+void [B, A, XS]

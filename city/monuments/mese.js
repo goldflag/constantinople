@@ -15,6 +15,9 @@ import * as S from './forums/sculpt.js'
 import { beam } from './forums/timber.js'
 import { arch, temple } from './forums/monument.js'
 import { Line, geo, ground, inside, sites, toLine, toWorld } from './forums/geo.js'
+import { statue } from './forums/figures.js'
+import { litterProtos, scatter } from './forums/litter.js'
+import { tidy } from './walls/parts.js'
 
 const { L, D } = O, KERB = 0.45
 /** Condition of a stretch: weights of the bay types, chance of a closed or walled bay, statues, goods. */
@@ -33,17 +36,20 @@ export default function build(m) {
   const lower = [['pro', M.proconnesian, 0xf0ebe2, 'corinthian'], ['mar', M.marble, 0xf0e9dd, 'composite'], ['ver', M.verde, 0xffffff, 'corinthian'], ['gra', M.limestone, 0xc8b8a8, 'corinthian']]
   const LOW = { h: 5.0, r: 0.3, last: 330, reach: [12, 38, 130] }, ARC = { h: 4.27, r: 0.29, impost: 0.3, cap: 0.55, last: 330, reach: [12, 38, 130] }
   for (const [n, mat, tint] of lower) A.column(m, 'low-' + n, { ...LOW, shaft: mat, tint, only: 'shaft' })
-  for (const kind of ['corinthian', 'composite']) A.column(m, 'low-dress-' + kind, { ...LOW, kind, only: 'stone', solid: null })
+  for (const kind of ['corinthian', 'fine', 'composite', 'windblown']) A.column(m, 'low-dress-' + kind, { ...LOW, kind, only: 'stone', solid: null })
   for (const kind of ['basket', 'impost']) A.column(m, 'arc-dress-' + kind, { ...ARC, kind, only: 'stone', solid: null })
   for (const [n, mat, tint] of [['pro', M.proconnesian, 0xf0ebe2], ['ver', M.verde, 0xffffff], ['gra', M.limestone, 0xc8b8a8]]) A.column(m, 'arc-' + n, { ...ARC, shaft: mat, tint, only: 'shaft' })
   A.column(m, 'up', { h: 3.45, r: 0.2, shaft: M.marble, tint: 0xf4eee4, kind: 'ionic', cap: 0.3, last: 330, reach: [10, 30, 110], solid: null })
   // terrace statues
-  const st = { reach: [12, 32, 90], cell: 0.031 }
-  S.statue(m, 'st-toga', S.figure({ dress: 'toga', right: { elbow: [-0.36, 1.32, 0.1], hand: [-0.42, 1.52, 0.3] }, head: { beard: 0.6 } }), { ...st, mat: M.marble, tint: 0xf4ecdf })
-  S.statue(m, 'st-lady', S.figure({ dress: 'chiton', seed: 1, head: { wreath: true } }), { ...st, mat: M.marble, tint: 0xf4ecdf })
-  S.statue(m, 'st-general', S.figure({ dress: 'cuirass', right: { elbow: [-0.42, 1.4, 0.05], hand: [-0.45, 1.62, 0.2] }, head: { wreath: true } }), { ...st, base: S.spear(-0.45, 0.2, 2.2) })
-  S.statue(m, 'st-robe', S.figure({ dress: 'robe', seed: 3, head: { beard: 1 } }), { ...st })
+  const st = { reach: [12, 34, 95], shadow: 2 }
+  statue(m, 'st-toga', 'orator', { ...st, mat: M.marble, tint: 0xf4ecdf })
+  statue(m, 'st-lady', 'lady', { ...st, mat: M.marble, tint: 0xf4ecdf })
+  statue(m, 'st-general', 'cuirass', { ...st, tint: 0xd0b888 })
+  statue(m, 'st-robe', 'sage', { ...st, tint: 0xc4ae84 })
+  // pedestal standing on the terrace in the line of the parapet
+  m.proto('st-plinth', [0, 1].map((l) => ({ far: [60, 330][l], build: (g) => g.use(M.marble, 0xf0e8d9).box(0, -1.05, 0, 0.94, 1.08, 0.5, { bevel: l ? 0 : 0.02, skip: 'bottom' }).box(0, 0.03, 0, 1.14, 0.13, 0.66, { bevel: l ? 0 : 0.025 }) })), { shadow: 1 })
   props(m)
+  litterProtos(m)
   m.proto('court-base', [{ far: 40, build: (g) => S.pedestal(g, 0.9, 1.25, 0.9, { mat: M.marble, tint: 0xeee5d6 }) }, { far: 330, build: (g) => g.use(M.marble, 0xeee5d6).box(0, 0, 0, 0.9, 1.25, 0.9) }], { solid: 'box' })
   const occupied = [], gaps = [], passages = []
 
@@ -53,11 +59,12 @@ export default function build(m) {
     const grade = grades[gradeOf(street.name)], line = new Line(street.points), W = street.width / 2, C = W - D // column line
     const others = geo.streets.filter((s) => s !== street)
     const short = street.name.replace(/^Mese, /, '').replace(/^Mese \(/, '').replace(/\)$/, '')
-    const level = (s) => { const q = line.at(s); return ground(q.x, q.z) + 0.05 }
+    const lie = bed(line, C - KERB + 0.02, (x, z) => blocks.some((b) => inside([x, z], b.footprint)))
     // ---------------------------------------------------------------- roadway
-    roadway(m, line, C - KERB + 0.02, level, short, rand)
+    roadway(m, line, C - KERB + 0.02, lie, short, rand)
     // ---------------------------------------------------------------- porticoes
     for (const side of [-1, 1]) {
+      const level = (s) => lie(s, side), H = C - KERB + 0.02, surface = (s, off) => lie(s, (side * off) / H) + BED + crown(off / H)
       const free = (s) => {
         for (const off of [C - 0.6, C + 2, W, W + 2.4, W + 4.6]) {
           const q = line.at(s, side * off), p = [q.x, q.z]
@@ -91,7 +98,7 @@ export default function build(m) {
         for (let k = 0; k < parts; k++) {
           const p0 = s0 + (len * k) / parts + (k ? gap / 2 : 0), p1 = s0 + (len * (k + 1)) / parts - (k < parts - 1 ? gap / 2 : 0)
           if (k) { const q = line.at(p0 - gap / 2, side * (W + O.S)); passages.push({ street: street.name, side, x: r1(q.x), z: r1(q.z), width: gap }) }
-          row(m, { line, side, C, W, s0: p0 + 0.6, s1: p1 - 0.6, level, grade, rand, occupied, backs: { rand: backRand, two: kinds.two, plain: kinds.plain, kind: null, left: 0, tint: 0xffffff } })
+          row(m, { line, side, C, W, s0: p0 + 0.6, s1: p1 - 0.6, level, surface, grade, rand, occupied, backs: { rand: backRand, two: kinds.two, plain: kinds.plain, kind: null, left: 0, tint: 0xffffff } })
         }
       }
     }
@@ -108,6 +115,7 @@ export default function build(m) {
     for (let q = 0; q <= l.length; q += 30) { const u = l.at(q, -s.width / 2 - 4.6), v = l.at(q, s.width / 2 + 4.6); a.push([u.x, u.z]); b.push([v.x, v.z]) }
     m.zone(/Makros/.test(s.name) ? 'Makros Embolos' : /Maurian/.test(s.name) ? 'Portico of Maurianos' : 'The Mese', [...a, ...b.reverse()].map(([x, z]) => [r1(x), r1(z)]))
   }
+  tidy(m)
 }
 const r1 = (x) => Math.round(x * 10) / 10
 const landmarkPlots = []
@@ -115,13 +123,33 @@ const landmarkPlots = []
 const shallow = [['theodosius-cistern', -13, -23, 13, 23], ['philoxenos-cistern', -5, -32.5, 28.7, -17]]
 const cisternPlots = () => shallow.map(([id, x0, z0, x1, z1]) => { const s = sites.find((s) => s.id === id); return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map((p) => toWorld(s, p).map(r1)) })
 
+/** Section of the road: offset from the centre (1 = foot of the steps), height, shade. Camber, wheel ruts, a gutter on each side. */
+const SECTION = [[-1, -0.02, 0.82], [-0.955, -0.02, 0.8], [-0.95, -0.065, 0.62], [-0.915, -0.07, 0.6], [-0.91, -0.015, 0.92], [-0.5, 0.03, 1], [-0.31, 0.04, 0.98], [-0.265, 0.012, 0.84], [-0.225, 0.045, 0.98], [-0.07, 0.055, 1.02], [0.055, 0.055, 1.02], [0.095, 0.022, 0.85], [0.135, 0.052, 1], [0.45, 0.034, 1],
+  [0.91, -0.015, 0.92], [0.915, -0.07, 0.6], [0.95, -0.065, 0.62], [0.955, -0.02, 0.8], [1, -0.02, 0.82]]
+const BED = 0.045
+/** Height of the cross-section at u. */
+const crown = (u) => { let e = 1; while (e < SECTION.length - 1 && SECTION[e][0] < u) e++; const [a, b] = [SECTION[e - 1], SECTION[e]]; return lerp(a[1], b[1], clamp((u - a[0]) / (b[0] - a[0]), 0, 1)) }
+/**
+ * Level of the road over the real ground: a line along the middle, tilted across with the slope and lifted wherever the ground would come through.
+ * Returns lie(s, u), the level at u (−1…1) across. taken(x, z): ground under another building, which has its own floor.
+ */
+function bed(line, half, taken) {
+  const step = 1.5, n = ceil(line.length / step) + 1, us = [-1, -0.95, -0.9, -0.7, -0.5, -0.25, 0, 0.25, 0.5, 0.7, 0.9, 0.95, 1], S = Array.from({ length: n }, (_, i) => min(line.length, i * step))
+  const height = (u) => { let e = 1; while (e < SECTION.length - 1 && SECTION[e][0] < u) e++; const [a, b] = [SECTION[e - 1], SECTION[e]]; return min(a[1], b[1]) }
+  const G = S.map((s) => us.map((u) => { const q = line.at(s, u * half); return taken(q.x, q.z) && u ? null : ground(q.x, q.z) })), H = us.map(height), mid = us.indexOf(0)
+  const spread = (a, r, f) => a.map((_, i) => f(a.slice(max(0, i - r), i + r + 1))), mean = (l) => l.reduce((t, v) => t + v, 0) / l.length
+  const base = spread(G.map((g) => g[mid]), 1, mean)
+  const tilt = spread(G.map((g) => { let a = 0, b = 0; for (let k = mid + 1; k < us.length; k++) { const p = g[k], q = g[us.length - 1 - k]; if (p !== null && q !== null) a += us[k] * (p - q), b += 2 * us[k] ** 2 } return b ? clamp(a / b, -0.7, 0.7) : 0 }), 3, mean)
+  // the highest need within 4.5 m, then rounded off over the same length: the road never sinks into the ground between two of its cross lines
+  const need = G.map((g, i) => clamp(max(...g.map((v, k) => (v === null ? -1 : v + 0.028 - (base[i] + tilt[i] * us[k] + 0.05 + BED + H[k])))), 0, 0.4))
+  const lift = spread(spread(need, 3, (l) => max(...l)), 2, mean)
+  return (s, u = 0) => { const q = clamp(s / step, 0, n - 1.001), i = floor(q), t = q - i, v = (a) => lerp(a[i], a[i + 1], t); return v(base) + v(lift) + v(tilt) * u + 0.05 }
+}
 /** Paved roadway with camber, wheel ruts and gutters, in parts of about 90 m. half = distance from the centre to the foot of the steps. */
-function roadway(m, line, half, level, name, rand) {
-  const n = max(1, round(line.length / 90)), k = half / 7.4
-  // offsets from the centre, height, shade
-  const cross = [[-1, -0.02, 0.82], [-0.955, -0.02, 0.8], [-0.95, -0.11, 0.62], [-0.915, -0.12, 0.6], [-0.91, -0.015, 0.92], [-0.5, 0.03, 1], [-0.31, 0.04, 0.98], [-0.265, 0.012, 0.84], [-0.225, 0.045, 0.98], [-0.07, 0.055, 1.02], [0.055, 0.055, 1.02], [0.095, 0.022, 0.85], [0.135, 0.052, 1], [0.45, 0.034, 1]]
-  cross.push(...[[0.91, -0.015, 0.92], [0.915, -0.12, 0.6], [0.95, -0.11, 0.62], [0.955, -0.02, 0.8], [1, -0.02, 0.82]])
-  const at = (s, u, h) => { const q = line.at(s, u * half); return [q.x, level(s) + 0.03 + h, q.z] }
+function roadway(m, line, half, lie, name, rand) {
+  const n = max(1, round(line.length / 90)), cross = SECTION
+  const at = (s, u, h) => { const q = line.at(s, u * half); return [q.x, lie(s, u) + BED + h, q.z] }
+  scatter(m, (s, u) => at(s, u, crown(u)), line.length, rand, half)
   for (let i = 0; i < n; i++) {
     const a = (line.length * i) / n, b = (line.length * (i + 1)) / n
     m.part(`road ${name} ${i}`, { far: 260, shadow: false }, (g) => {
@@ -152,7 +180,7 @@ function roadway(m, line, half, level, name, rand) {
 }
 
 /** One uninterrupted row of bays between s0 and s1 (along the centre line) on one side of the street. */
-function row(m, { line, side, C, W, s0, s1, level, grade, rand, occupied, backs }) {
+function row(m, { line, side, C, W, s0, s1, level, surface, grade, rand, occupied, backs }) {
   // Front line walked with the street on the right-hand side: forwards on the left of the street, backwards on the right.
   const front = []
   let last = null
@@ -172,7 +200,7 @@ function row(m, { line, side, C, W, s0, s1, level, grade, rand, occupied, backs 
   let prev = null
   while (i < n) {
     const stretch = min(n - i, max(4, 5 + rand.int(10))), end = n - i - stretch < 4 ? n : i + stretch
-    const style = { low: rand.pick(['low-pro', 'low-pro', 'low-mar', 'low-ver', 'low-gra']), kind: rand.pick(['corinthian', 'corinthian', 'composite']), arcKind: rand.pick(['impost', 'basket']), arc: rand.pick(['arc-pro', 'arc-pro', 'arc-ver', 'arc-gra']), tint: rand.pick([0xffffff, 0xffeedd, 0xf4e6d8, 0xf8ecd4, 0xffe2cc]), shop: rand.pick([0xffffff, 0xffeedd, 0xf0dcc8, 0xe8e0d0, 0xffd8c0]) }
+    const style = { low: rand.pick(['low-pro', 'low-pro', 'low-mar', 'low-ver', 'low-gra']), kind: rand.pick(['corinthian', 'fine', 'composite', 'corinthian', 'windblown']), arcKind: rand.pick(['impost', 'basket']), arc: rand.pick(['arc-pro', 'arc-pro', 'arc-ver', 'arc-gra']), tint: rand.pick([0xffffff, 0xffeedd, 0xf4e6d8, 0xf8ecd4, 0xffe2cc]), shop: rand.pick([0xffffff, 0xffeedd, 0xf0dcc8, 0xe8e0d0, 0xffd8c0]) }
     // terraces of equal level: a new one starts before the street has fallen or climbed 0.4 m
     let a = i
     while (a < end) {
@@ -181,7 +209,7 @@ function row(m, { line, side, C, W, s0, s1, level, grade, rand, occupied, backs 
       if (end - b <= 2 && end > b && road.slice(a, end + 1).every((h) => h - lo < 1.1 && hi - h < 1.1)) { b = end; for (let k = a; k <= end; k++) hi = max(hi, road[k]) }
       const y = max(hi + 0.36, above(pts, a, b) + 0.05)
       prev?.finish(y)
-      prev = { y, type, finish: terraceRow(m, { pts, a, b, y, type, style, grade, rand, road, prev, first: a === 0, lastBay: b === n, C, backs }) }
+      prev = { y, type, finish: terraceRow(m, { pts, a, b, y, type, style, grade, rand, road, prev, first: a === 0, lastBay: b === n, C, backs, surface }) }
       a = b
     }
     i = end
@@ -209,7 +237,7 @@ const TREAD = 0.3
 const reachOf = (d, wall = 0.05) => (abs(d) < 0.03 ? 0 : wall + TREAD * (risers(d)[0] - 1))
 
 /** Places the bays a…b, all with the floor at y. Returns a function that completes the last bay once the level of the next terrace is known. */
-function terraceRow(m, { pts, a, b, y, type, style, grade, rand, road, prev, first, lastBay, C, backs }) {
+function terraceRow(m, { pts, a, b, y, type, style, grade, rand, road, prev, first, lastBay, C, backs, surface }) {
   const plain = type === 'plain'
   const yawOf = (i) => -atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0])
   let finish = () => {}
@@ -232,6 +260,7 @@ function terraceRow(m, { pts, a, b, y, type, style, grade, rand, road, prev, fir
     // steps down to the street
     const low = min(road[i], road[i + 1]), mid = (road[i] + road[i + 1]) / 2, down = y - low, steps = clamp(ceil((down - 0.04) / 0.18) - 1, 1, O.MAXSTEPS)
     put('steps-' + steps, 0, 0, KERB)
+    if (i % 9 === 4) { const z = KERB + 0.3 * steps + 0.34, e = (j) => surface(pts[j][2], C - z), h = (e(i) + e(i + 1)) / 2; put('street-drain', len / 2, h - y, z, { scale: 1, yaw: PI / 2, pitch: -atan2(e(i + 1) - e(i), len) }) }
     // columns at the start of every bay
     const post = (j, w) => {
       const P0 = pts[j], c = (n, dy) => m.instance(n, P0[0], y + dy, P0[1], w, { tint: 0xffffff })
@@ -245,7 +274,7 @@ function terraceRow(m, { pts, a, b, y, type, style, grade, rand, road, prev, fir
     if (i === a && !prev && first) m.instance(plain ? 'end-plain' : 'end', p[0] - 0.05 * cos(yaw), y, p[1] + 0.05 * sin(yaw), yaw)
     if (i === b - 1 && lastBay) { const o = plain ? 0.4 : 0.58; m.instance(plain ? 'end-plain' : 'end', q[0] + o * cos(yaw), y, q[1] - o * sin(yaw), yaw) }
     // statues on the terrace, above the columns
-    if (grade.statues && type === 'marble' && i % grade.statues === 2) m.instance(rand.pick(['st-toga', 'st-lady', 'st-general', 'st-robe']), p[0] + 0.2 * sin(yaw), y + O.TOP + 0.02, p[1] + 0.2 * cos(yaw), yaw, { scale: 1.12 })
+    if (grade.statues && type === 'marble' && i % grade.statues === 2) m.instance(rand.pick(['st-toga', 'st-lady', 'st-general', 'st-robe']), p[0] + 0.2 * sin(yaw), y + O.TOP + 0.16, p[1] + 0.2 * cos(yaw), yaw, { scale: 1.12 }).instance('st-plinth', p[0] + 0.2 * sin(yaw), y + O.TOP, p[1] + 0.2 * cos(yaw), yaw)
     if (gap) { m.collide((g) => g.at(p[0], y, p[1], yaw, () => g.quad([0, 0, 0.45], [len, 0, 0.45], [len, 0, -D - O.S], [0, 0, -D - O.S]))); continue }
     // awnings, benches and goods in the walk; nothing stands on or in front of steps
     if (rand.chance(grade.awning)) put('awning-' + rand.int(3), 0, plain ? -0.55 : 0, 0)

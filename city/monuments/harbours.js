@@ -11,9 +11,10 @@ import { M } from '../kit/materials.js'
 import { PI, cos, hypot, lerp, max, random, sin } from '../kit/geom.js'
 import { geo, ground, heading, seaRun } from './walls/place.js'
 import { riprap } from './walls/shore.js'
-import { plants } from './walls/parts.js'
+import { plants, tidy } from './walls/parts.js'
 import { bandRows, face } from './walls/masonry.js'
-import { arcade, harbourProtos, hullOnStocks, lighthouse, offset, quay, wallFace } from './walls/quays.js'
+import { BOLLARDS, arcade, bar, harbourProtos, hullOnStocks, lighthouse, offset, quay, wallFace } from './walls/quays.js'
+import { goodsProtos } from './walls/goods.js'
 import { layout } from './wharf.js'
 
 /** How far two berths reach into each other (separating axes); negative when they are apart. */
@@ -26,6 +27,7 @@ function overlap(p, q) {
 export default function build(m) {
   const H = ground(), all = geo().harbours, find = (re) => all.find((h) => re.test(h.name)), berths = []
   harbourProtos(m)
+  goodsProtos(m)
   riprap(m)
   const sign = (P) => (P.reduce((t, a, i) => { const b = P[(i + 1) % P.length]; return t + a[0] * b[1] - b[0] * a[1] }, 0) > 0 ? 1 : -1) // normal (dz, −dx)·s points out of the basin
   const ring = (P, a, b) => { const out = []; for (let i = a; ; i = (i + 1) % P.length) { out.push(P[i]); if (i === b) return out } }
@@ -38,8 +40,7 @@ export default function build(m) {
         const free = H(ex, ez) < -0.9 && H(x - nx * len * 0.5, z - nz * len * 0.5) < -0.6
         if (jetties && free && l > 40) {
           m.instance('jetty', x, y - 0.12, z, Math.atan2(-nx, -nz))
-          const posts = m.protos.get('bollard') // none in the way onto the jetty
-          posts.instances = posts.instances.filter((o) => hypot(o.m[3] - x, o.m[11] - z) > 2.2)
+          for (const k of BOLLARDS) { const posts = m.protos.get(k); posts.instances = posts.instances.filter((o) => hypot(o.m[3] - x, o.m[11] - z) > 2.2) } // none in the way onto the jetty
           m.collide((g) => { const w = 1.7, p = (u, v) => [x - nx * u + nz * v, y - 0.1, z - nz * u - nx * v]; g.quad(p(0, -w), p(len, -w), p(len, w), p(0, w)) })
           for (const e of [-1, 1]) berths.push({ harbour: name, x: +(x - nx * 13 + nz * e * 5).toFixed(1), z: +(z - nz * 13 - nx * e * 5).toFixed(1), yaw: +Math.atan2(nx, nz).toFixed(3), length: 20, beam: 6 })
         } else if (l > 22) {
@@ -52,6 +53,23 @@ export default function build(m) {
   }
   const stones = (line, d, s, rnd) => { for (let i = 0; i + 1 < line.length; i++) { const a = line[i], b = line[i + 1], l = hypot(b[0] - a[0], b[1] - a[1]), nx = (s * (b[1] - a[1])) / l, nz = (-s * (b[0] - a[0])) / l; for (let t = 2.6; t < l; t += 5.4) m.instance('riprap' + rnd.int(3), a[0] + ((b[0] - a[0]) * t) / l + nx * d, -0.1, a[1] + ((b[1] - a[1]) * t) / l + nz * d, Math.atan2(nx, nz)) } }
   const rnd = random(77)
+  /**
+   * Gear and cargo along the rear of a quay, `gap` metres apart: nets hung out to dry, anchors, jars, sacks, timber. d: how far from the harbour line.
+   * off: [segment, from, to] stretches in metres that stay empty.
+   */
+  const gear = (q, line, y, { d = 4.6, gap = 9, seed = 1, kinds = ['g-nets', 'g-jars-few', 'net-heap', 'g-anchors', 'g-sacks', 'net-heap', 'g-nets', 'boards', 'g-jars-few', 'g-barrels', 'g-stone'], off = [], skip = 0.3 } = {}) => {
+    const r = random(seed * 91), DEPTH = { 'g-nets': 0.5, 'g-boat': 1.2 }
+    for (let i = 0; i + 1 < line.length; i++) {
+      const l = hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]), [nx, nz] = q.nor(i)
+      for (let u = 5 + r() * 5; u < l - 5; u += gap * r.range(0.75, 1.6)) {
+        if (r() < skip || off.some(([k, a, b]) => k === i && u > a && u < b)) continue
+        const kind = r.pick(kinds), e = d + r.range(-0.4, 0.4) + (DEPTH[kind] ?? 0), [x, z] = q.at(i, u / l, e)
+        m.instance(kind, x, y - 0.01, z, Math.atan2(-nx, -nz) + r.range(-0.16, 0.16) + (r() < 0.5 ? PI : 0))
+      }
+      // Coils of rope beside the bollards
+      for (let j = 0, k = max(1, Math.floor(l / 10.5)); j < k; j++) if (r() < 0.45) { const [x, z] = q.at(i, (j + 0.5) / k, (q.d0 ?? -3) + 2.05); m.instance('coil', x + r.range(-0.5, 0.5), y, z + r.range(-0.5, 0.5), r() * 6, { tint: r.pick([0xffffff, 0xd8ccb4]) }) }
+    }
+  }
 
   // ---------------------------------------------------------------- Kontoskalion
   {
@@ -62,6 +80,8 @@ export default function build(m) {
     front('Kontoskalion', w, mole, s, { y: 2.05, jetties: false, d0: -1.6, every: 40 })
     stones(mole, 15.4, s, rnd)
     const [x, z] = w.at(0, 0.09, 6.2)
+    gear(q, line, 1.75, { seed: 3 })
+    gear(w, mole, 2.05, { seed: 8, d: 9.7, gap: 13, off: [[0, 0, 16], [0, 34, 56], [1, 8, 36], [1, 42, 66], [2, 26, 50]] })
     lighthouse(m, x, 2.05, z, Math.atan2(mole[0][0] - mole[1][0], mole[0][1] - mole[1][1]) + PI / 2, { id: 'lighthouse', h: 15.5 })
     for (const [i, t] of [[0, 0.62], [1, 0.3], [1, 0.72], [2, 0.5]]) { const [a, b] = w.at(i, t, 8.6), [u, v] = w.nor(i); m.instance('shed', a, 2.05, b, Math.atan2(-u, -v)) }
     const eye = w.at(0, 0.42, 1.2)
@@ -72,6 +92,7 @@ export default function build(m) {
     const P = find(/Julian/).poly, s = sign(P), line = ring(P, 1, 11)
     const q = quay(m, 'sophia', line, { s, seed: 5 })
     front('Harbour of Sophia', q, line, s)
+    gear(q, line, 1.75, { seed: 6 })
     const a = P[12], b = P[0], l = hypot(b[0] - a[0], b[1] - a[1]), at = (u) => [lerp(a[0], b[0], u / l), lerp(a[1], b[1], u / l)]
     arcade(m, 'sophia-east', at(-4), at(l / 2 - 14), { seed: 1 })
     arcade(m, 'sophia-west', at(l / 2 + 14), at(l + 4), { seed: 4 })
@@ -91,13 +112,14 @@ export default function build(m) {
     berths.push({ harbour: 'Boukoleon', x: -330, z: 712, yaw: 1.35, length: 32, beam: 7 })
   }
   // ---------------------------------------------------------------- Neorion with the arsenal
-  neorion(m, find(/Neorion/).poly, { sign, ring, front, stones, rnd, H, berths })
+  neorion(m, find(/Neorion/).poly, { sign, ring, front, gear, stones, rnd, H, berths })
   // ---------------------------------------------------------------- Harbour of Theodosius, mostly silted
   {
     plants(m)
     const P = find(/Theodosius/).poly, s = sign(P), line = ring(P, 13, 16)
     const q = quay(m, 'theodosius', line, { s, seed: 9, ends: [true, true] })
     front('Harbour of Theodosius', q, line, s, { every: 30 })
+    gear(q, line, 1.75, { seed: 13, kinds: ['g-nets', 'net-heap', 'net-heap', 'g-boat', 'g-anchors', 'g-jars-few', 'g-sacks'] })
     // Mud banks with reeds where the Lycus brought its silt
     const inner = [[-2560, 420, 62, 34, 0.5], [-2592, 372, 46, 26, 1.2], [-2520, 330, 54, 24, 0.2], [-2455, 300, 44, 22, -0.3], [-2500, 392, 38, 18, 0.9]]
     m.part('mud', {}, (g) => inner.forEach(([x, z, a, b, w], i) => g.use(M.soil, 0xa8997c, 0.9).at(x, 0, z, w, () => g.surf(26, 5, (u, v) => { const t = u * 2 * PI, k = v * (1 + 0.16 * sin(t * 3 + i) + 0.09 * sin(t * 7 + i * 2)); return [cos(t) * a * k * 0.5, 0.42 - 2.6 * v ** 3, sin(t) * b * k * 0.5] }, { flip: false }))))
@@ -154,6 +176,7 @@ export default function build(m) {
     m.zone(title, offset([P.at(-1), ...P, P[0]], 9, s).slice(1, -1))
   }
   writeFileSync(new URL('../public/data/berths.json', import.meta.url), JSON.stringify(berths.filter((b, i) => !berths.slice(0, i).some((o) => overlap(o, b) > 0.4))))
+  tidy(m)
 }
 /**
  * Landing at the foot of a mole with a flight up to its deck (y = 3). Frame: origin at the end of the mole, +X along the mole.
@@ -190,10 +213,11 @@ function reeds(m) {
 
 // ---------------------------------------------------------------- the arsenal
 
-function neorion(m, P, { sign, ring, front, stones, rnd, H, berths }) {
+function neorion(m, P, { sign, ring, front, gear, stones, rnd, H, berths }) {
   const s = sign(P), quayA = ring(P, 0, 4), quayB = ring(P, 5, 6), mid = [P[4], P[5]]
   const q = quay(m, 'neorion', quayA, { s, seed: 12 })
   front('Neorion', q, quayA, s, { every: 30 })
+  gear(q, quayA, 1.75, { seed: 17, kinds: ['g-anchors', 'boards', 'g-stone', 'g-barrels', 'logs', 'g-anchors'], gap: 12, off: [[0, 12, 40], [1, 20, 44], [2, 8, 40]] })
   quay(m, 'neorion-w', [...quayB, P[7]].slice(0, 2), { s, seed: 16 })
   const west = [P[6], P[7]], east = [P[9], P[0]]
   quay(m, 'neorion-mole-w', west, { s, d0: -8.6, d1: 4.4, y: 2.05, double: true, ends: [false, true], seed: 41, wall: false })
@@ -208,7 +232,7 @@ function neorion(m, P, { sign, ring, front, stones, rnd, H, berths }) {
   // Slipways on the short side below the wall: local +Z runs down into the basin.
   const l = hypot(mid[1][0] - mid[0][0], mid[1][1] - mid[0][1]), nx = (s * (mid[1][1] - mid[0][1])) / l, nz = (-s * (mid[1][0] - mid[0][0])) / l, yaw = Math.atan2(-nx, -nz)
   const O = [(mid[0][0] + mid[1][0]) / 2 + nx * 9, (mid[0][1] + mid[1][1]) / 2 + nz * 9], Y0 = max(1.9, H(...O) + 0.1), LEN = 40, W = 15.2, drop = Y0 + 1.2, fall = (z) => Y0 - drop * Math.max(0, (z - 6) / (LEN - 6)), tilt = Math.atan(drop / (LEN - 6))
-  const here = (g, fn) => g.at(O[0], 0, O[1], yaw, fn)
+  const here = (g, fn) => g.at(O[0], 0, O[1], yaw, fn), smoothAt = (z) => max(0, Math.min(1, (z - 18) / 12))
   const bed = (L) => (g) => here(g, () => {
     for (const x of [-1, 1]) {
       const c = [[x * W, -5, 0], [x * W, -5, LEN], [x * W, fall(LEN), LEN], [x * W, Y0, 6], [x * W, Y0, 0]]
@@ -223,8 +247,8 @@ function neorion(m, P, { sign, ring, front, stones, rnd, H, berths }) {
     // Greased sleepers and rails of two slips
     for (const c of [-7.4, 7.4]) {
       g.use(M.timber, 0x7d6a54, 0.8)
-      for (let z = 6.6; z < LEN - 2; z += L ? 2.6 : 1.3) g.at(c, fall(z), z, 0, () => g.box(0, -0.05, 0, 5, 0.22, 0.3, { bevel: 0 }), { pitch: tilt })
-      for (const x of [-0.9, 0.9]) g.at(c + x, (fall(6) + fall(LEN)) / 2 + 0.17, (6 + LEN) / 2, 0, () => g.box(0, 0, 0, 0.26, 0.2, LEN - 7, { bevel: 0 }), { pitch: tilt })
+      for (let z = 6.6; z < LEN - 2; z += L ? 2.6 : 1.3) { const o = rnd.range(-0.12, 0.12); g.use(M.timber, rnd.pick([0x8f7b63, 0x7d6a54, 0xa08a70, 0x6f5e4b]), lerp(0.95, 0.6, smoothAt(z))); g.at(c + o, fall(z), z, rnd.range(-0.02, 0.02), () => bar(g, [-2.5, 0.06, 0], [2.5, 0.06, 0], 0.3, 0.22, { bevel: L ? 0 : 0.02 }), { pitch: tilt }) }
+      for (const x of [-0.9, 0.9]) for (let i = 0; i < 6; i++) { const z0 = lerp(6.5, LEN - 0.5, i / 6), z1 = lerp(6.5, LEN - 0.5, (i + 1) / 6) - 0.02; g.use(M.timber, i % 2 ? 0x8a755c : 0x9a846a, lerp(0.95, 0.62, smoothAt((z0 + z1) / 2))); bar(g, [c + x, fall(z0) + 0.27, z0], [c + x, fall(z1) + 0.27, z1], 0.26, 0.2, { bevel: L ? 0 : 0.02 }) }
     }
   })
   m.part('slips-near', { far: 110 }, bed(0))
@@ -241,8 +265,8 @@ function neorion(m, P, { sign, ring, front, stones, rnd, H, berths }) {
     for (const x of [-11.2, -12.6]) for (let z = 8; z < 28; z += 4) g.tube([[x, fall(z) - 0.1, z], [x, fall(z) + 4.2, z]], 0.07, { seg: 6 })
     for (const y of [1.7, 3.2]) { for (let z = 8; z < 28; z += 4) g.tube([[-11, fall(z) + y, z], [-12.8, fall(z) + y, z]], 0.05, { seg: 5 }); for (const x of [-11.4, -11.9, -12.4]) g.use(M.planks, 0xbfa582).at(x, (fall(8) + fall(24)) / 2 + y + 0.07, 16, 0, () => g.box(0, 0, 0, 0.4, 0.05, 17.5), { pitch: tilt }) }
     // Trestles, sawpit frame with a half-cut trunk, steaming kettle for pitch
-    for (const z of [2.2, 3.6]) g.use(M.timber, 0xa58f73).box(0, Y0 + 0.75, z, 1.5, 0.16, 0.18).tube([[-0.6, Y0, z - 0.3], [-0.5, Y0 + 0.8, z]], 0.05).tube([[0.6, Y0, z + 0.3], [0.5, Y0 + 0.8, z]], 0.05).tube([[-0.6, Y0, z + 0.3], [-0.5, Y0 + 0.8, z]], 0.05).tube([[0.6, Y0, z - 0.3], [0.5, Y0 + 0.8, z]], 0.05)
-    g.use(M.timber, 0xc4aa84).at(0, Y0 + 1.05, 0.2, PI / 2, () => g.box(-2.8, -0.14, 0, 5.4, 0.3, 0.32, { bevel: 0.03 }))
+    for (const z of [2.2, 3.6]) g.use(M.timber, 0xa58f73).tube([[-0.75, Y0 + 0.83, z], [0.75, Y0 + 0.83, z]], 0.09).tube([[-0.6, Y0, z - 0.3], [-0.5, Y0 + 0.8, z]], 0.05).tube([[0.6, Y0, z + 0.3], [0.5, Y0 + 0.8, z]], 0.05).tube([[-0.6, Y0, z + 0.3], [-0.5, Y0 + 0.8, z]], 0.05).tube([[0.6, Y0, z - 0.3], [0.5, Y0 + 0.8, z]], 0.05)
+    g.use(M.timber, 0xc4aa84).at(0, Y0 + 1.05, 0.2, PI / 2, () => bar(g, [-5.5, 0.01, 0], [-0.1, 0.01, 0], 0.32, 0.3, { bevel: 0.03 }))
     g.use(M.iron, 0x3c332b).lathe([[0, 0.42], [0.42, 0.5], [0.52, 0.95], [0.5, 0.95], [0.38, 0.54], [0, 0.48]], { x: 2.6, y: Y0, z: 2.4, seg: 16 })
     g.use(M.rubble, 0xb8ab98).box(2.25, Y0, 2.4, 0.3, 0.45, 0.9).box(2.95, Y0, 2.4, 0.3, 0.45, 0.9)
   }))
@@ -251,8 +275,8 @@ function neorion(m, P, { sign, ring, front, stones, rnd, H, berths }) {
     const w = 10.4, z0 = 3, z1 = 27, h = 6.2, c = 7.4
     for (let i = 0; i < 7; i++) for (const x of [-1, 1]) { const z = lerp(z0, z1, i / 6), y = fall(z); g.use(M.ashlar, 0xe0d6c5).box(c + (x * w) / 2, y - 0.4, z, 0.95, Y0 + h - y + 0.4, 0.95, { bevel: L ? 0 : 0.03 }) }
     g.use(M.timber, 0x957f66)
-    for (const x of [-1, 1]) g.box(c + (x * w) / 2, Y0 + h, (z0 + z1) / 2, 0.4, 0.4, z1 - z0 + 1.2)
-    if (L < 2) for (let i = 0; i < 7; i++) { const z = lerp(z0, z1, i / 6); g.box(c, Y0 + h + 0.05, z, w + 0.8, 0.34, 0.3); for (const x of [-1, 1]) g.tube([[c + (x * w) / 2, Y0 + h + 0.4, z], [c, Y0 + h + 3, z]], 0.13, { seg: L ? 4 : 7 }); g.tube([[c, Y0 + h + 0.3, z], [c, Y0 + h + 3, z]], 0.11, { seg: L ? 4 : 7 }) }
+    for (const x of [-1, 1]) for (let i = 0; i < 6; i++) bar(g, [c + (x * w) / 2, Y0 + h + 0.2, lerp(z0 - 0.6, z1 + 0.6, i / 6)], [c + (x * w) / 2, Y0 + h + 0.2, lerp(z0 - 0.6, z1 + 0.6, (i + 1) / 6)], 0.4, 0.4)
+    if (L < 2) for (let i = 0; i < 7; i++) { const z = lerp(z0, z1, i / 6); bar(g, [c - w / 2 - 0.4, Y0 + h + 0.22, z], [c + w / 2 + 0.4, Y0 + h + 0.22, z], 0.3, 0.34); for (const x of [-1, 1]) g.tube([[c + (x * w) / 2, Y0 + h + 0.4, z], [c, Y0 + h + 3, z]], 0.13, { seg: L ? 4 : 7 }); g.tube([[c, Y0 + h + 0.3, z], [c, Y0 + h + 3, z]], 0.11, { seg: L ? 4 : 7 }) }
     for (const x of [-1, 1]) { const e = c + x * (w / 2 + 0.8), q = [[e, Y0 + h + 0.1, z0 - 0.8], [e, Y0 + h + 0.1, z1 + 0.8], [c, Y0 + h + 3.2, z1 + 0.8], [c, Y0 + h + 3.2, z0 - 0.8]]; g.use(M.rooftile, 0xecdccb).quad(...(x > 0 ? [...q].reverse() : q)); const u = q.map(([a, b, d]) => [a, b - 0.12, d]); g.use(M.planks, 0x86725b, 0.6, 0.45).quad(...(x > 0 ? u : [...u].reverse())) }
     if (L < 2) g.use(M.rooftile, 0xe0cfbc).box(c, Y0 + h + 3.15, (z0 + z1) / 2, 0.4, 0.16, z1 - z0 + 1.6, { bevel: L ? 0 : 0.05 })
   })

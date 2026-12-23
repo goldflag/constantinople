@@ -1,4 +1,7 @@
 // Everything is synthesized: wind, surf near the shore, gulls, swallows, footsteps, and the echo of large rooms.
+/** Others who make noise, called with the Sound at every update (the streets: src/world/crowd-sound.js). */
+export const others = new Set()
+
 export class Sound {
   constructor() {
     this.volume = 0.6
@@ -109,5 +112,6 @@ export class Sound {
       this.next = t + 5 + Math.random() * 16
       if (shelter < 0.6) this.gull(0.25 + 0.75 * Math.exp(-Math.max(0, sea) / 500))
     }
+    for (const f of others) f(this)
   }
 }

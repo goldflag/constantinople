@@ -1,7 +1,8 @@
 // Single walls (sea walls, Blachernae): straight spans between towers and gates, as they were built. Every span is a row of
 // instanced wall segments that shear with the slope, so many kilometres stay small and no joint opens at a bend.
 import { M } from '../../kit/materials.js'
-import { PI, abs, ceil, cos, floor, hypot, lerp, max, min, random, sin, smooth } from '../../kit/geom.js'
+import { noise2 } from './path.js'
+import { PI, abs, ceil, clamp, cos, floor, hypot, lerp, max, min, random, sin, smooth } from '../../kit/geom.js'
 import * as P from '../../kit/parts.js'
 import { BRICKS, RING, STONE, bandRows, face, outline, reveal, weather } from './masonry.js'
 import { merlon } from './towers.js'
@@ -104,6 +105,8 @@ export function wallGate(m, name, { h = 8.6, t = 1.5, deep = 2.4, w = 3.2, dh = 
     const F = { x: 0, y: foot, w: w + 0.9, h: deep + dh, arch: 1 }, B = { x: 0, y: foot, w: wi, h: deep + hi, arch: 1 }
     g.at(0, 0, t, 0, () => face(g, { x0: -HALF, x1: HALF, rows: bandRows(foot, PAR, { tint, ...rows }), holes: [F], cols, ledge: !L, arcs, tone: tone(3) }))
     g.at(0, 0, -t, PI, () => face(g, { x0: -HALF, x1: HALF, rows: bandRows(foot, 0, { tint, ...rows }), holes: [B], cols, ledge: !L, arcs, tone: tone(4) }))
+    // Foundation of the threshold. The opening goes down to the foot of the wall, and the ground may fall away in front of it.
+    g.use(M.ashlar, tint, 0.92).box(0, foot, 0, w + 1.36, deep, 2 * t + 1.6, { skip: 'bottom', bevel: L ? 0 : 0.02 })
     g.at(0, -h, t, 0, () => {
       doorcase(g, w, dh, { L, arch: true, depth: 0.85 })
       if (L < 2) g.use(M.brick, 0xf3dccb).arch(0, dh, RING, w / 2 + 0.55, 0.42, 0.045, { seg: L ? 8 : 22 })
@@ -206,7 +209,7 @@ export function cells(a, b, mid = []) {
   return out
 }
 /** Row of segments along a Run at offset d and height y. bend: half thickness, so that neighbours still touch on the outside of a curve. */
-export function chain(m, run, sa, sb, { prefix, count, d = () => 0, y, mid = [], seed = 1, bend = 1.4, tints = TINTS }) {
+export function chain(m, run, sa, sb, { prefix, count, d = () => 0, y, mid = [], seed = 1, bend = 1.4 }) {
   const list = cells(sa, sb, mid).map(([s0, s1, kind]) => {
     const p = run.point(s0, d(s0)), r = run.point(s1, d(s1)), l = hypot(r[0] - p[0], r[1] - p[1])
     return { s0, s1, kind, p, r, l, x: (p[0] - r[0]) / l, z: (p[1] - r[1]) / l }
@@ -215,10 +218,41 @@ export function chain(m, run, sa, sb, { prefix, count, d = () => 0, y, mid = [],
   list.forEach((c, i) => {
     const { s0, s1, p, r, l, x, z } = c, q = random(Math.round(s0 * 7) * 13 + seed * 101), n = run.normal((s0 + s1) / 2), f = -z * n[0] + x * n[1] < 0 ? -1 : 1
     const e0 = joint(list[i - 1], c), e1 = joint(c, list[i + 1]), kind = m.protos.has(prefix + c.kind) ? c.kind : '', k = (l + e0 + e1) / (kind === '-short' ? LEN / 2 : LEN), off = (e0 - e1) / 2
-    m.protos.get(prefix + (kind || q.int(count))).instances.push({ m: [x * k, 0, -f * z, (p[0] + r[0]) / 2 + x * off, (y(s0) - y(s1)) / (kind === '-short' ? LEN / 2 : LEN), 1, 0, (y(s0) + y(s1)) / 2, z * k, 0, f * x, (p[1] + r[1]) / 2 + z * off], tint: q.pick(tints) })
+    m.protos.get(prefix + (kind || q.int(count))).instances.push({ m: [x * k, 0, -f * z, (p[0] + r[0]) / 2 + x * off, (y(s0) - y(s1)) / (kind === '-short' ? LEN / 2 : LEN), 1, 0, (y(s0) + y(s1)) / 2, z * k, 0, f * x, (p[1] + r[1]) / 2 + z * off], tint: drift(s0, 0) })
+    c.n = [-f * z, f * x]
   })
+  // Where the row really ends, with the direction its last segment faces
+  const a = list[0], b = list[list.length - 1]
+  return a ? [{ s: a.s0, c: a.p, n: a.n }, { s: b.s1, c: b.r, n: b.n }] : []
 }
-const TINTS = [0xffffff, 0xf6f0e4, 0xeee6d8, 0xfffaf0, 0xf2eadc, 0xe9e0d0]
+/**
+ * Masonry between a straight gate block and the end of a wall that follows the curve: the two turn and shift against each other, and one would
+ * see through the open joint. A, B: { c: [x, z] on the middle line, n: outward normal, y: walk level } of gate and wall. side 1: the wall lies
+ * towards larger stations, −1 towards smaller ones. rows are measured from the walk.
+ */
+export function joint(g, A, B, side, { t, rows, back = rows, pt = PT, par = PAR, kerb = KERB }) {
+  const at = (q, d) => [q.c[0] + q.n[0] * d, q.c[1] + q.n[1] * d]
+  // Seen from outside larger stations lie on the left, from the city on the right.
+  const strip = (d, out, rr) => {
+    const [P, Q] = (side > 0) === out ? [B, A] : [A, B], p = at(P, d), q = at(Q, d), l = hypot(q[0] - p[0], q[1] - p[1])
+    if (l < 3e-3) return
+    const N = [-(q[1] - p[1]) / l, 0, (q[0] - p[0]) / l]
+    face(g, { x0: 0, x1: l, rows: rr, map: (x, y, o) => [lerp(p[0], q[0], x / l) + N[0] * o, y + lerp(P.y, Q.y, x / l), lerp(p[1], q[1], x / l) + N[2] * o], nor: () => N, u0: p[0] + p[1] })
+  }
+  const lid = (d0, d1, h, mat, tint) => {
+    const q = [at(A, d0), at(B, d0), at(B, d1), at(A, d1)], k = [A, B, B, A].map((o, i) => [q[i][0], o.y + h, q[i][1]])
+    if (side < 0) k.reverse()
+    let area = 0
+    q.forEach(([x, z], i) => { const [u, v] = q[(i + 1) % 4]; area += x * v - u * z })
+    // Where the two overlap there is no joint to cover.
+    if ((side > 0 ? area : -area) > 1e-3) g.use(mat, tint).quad(...k)
+  }
+  strip(t, true, rows), strip(-t, false, back)
+  strip(t - pt, false, [{ a: 0, b: par, mat: M.rubble, tint: 0xeae1d2, out: 0 }]), strip(-t + 0.42, true, [{ a: 0, b: kerb, mat: M.rubble, tint: 0xe6ddcd, out: 0 }])
+  lid(-t, t - pt, 0, M.paving, 0xddd3c2), lid(t - pt, t, par, M.limestone, 0xddd4c4), lid(-t, -t + 0.42, kerb, M.limestone, 0xd8cfbe)
+}
+/** Tone of a piece at x, z. It drifts slowly along the wall: a jump from one piece to the next would show as a vertical line. */
+const drift = (x, z) => { const t = clamp(0.5 + 1.5 * (0.7 * noise2(x / 95, z / 95, 6) + 0.3 * noise2(x / 38, z / 38, 7) - 0.5), 0, 1), c = (a, b) => Math.round(lerp(a, b, t)); return (c(0xea, 0xff) << 16) | (c(0xe1, 0xfb) << 8) | c(0xd2, 0xf2) }
 /**
  * Lays a wall through nodes [{ x, z, y (walk), tower?: { name, T, scale, tint }, gate?: true }…], walked with the outside on the left.
  * A span whose first node has `gate` = { name, G } carries a gate in its middle. stairs: [{ i, at, flight }] on span i, metres from its start.
@@ -237,7 +271,6 @@ export function lay(m, set, nodes, { stairs = [], skip = () => false, pick = nul
     const c = S.at((s0 + s1) / 2), k = (s1 - s0) / len, [dx, dz] = S.dir
     m.protos.get(name).instances.push({ m: [-dx * k, 0, S.nor[0], c[0], -S.slope * (s1 - s0) / len, 1, 0, S.y((s0 + s1) / 2), -dz * k, 0, S.nor[1], c[1]], tint })
   }
-  const tints = [0xffffff, 0xf6f0e4, 0xeee6d8, 0xfffaf0, 0xf2eadc]
   // At bends both spans run on until their faces meet, in front or behind the tower.
   const reach = (A, B) => (A && B ? t * Math.tan(min(1.4, abs(Math.atan2(A.dir[0] * B.dir[1] - A.dir[1] * B.dir[0], A.dir[0] * B.dir[0] + A.dir[1] * B.dir[1]))) / 2) : 0)
   spans.forEach((S, i) => {
@@ -263,7 +296,7 @@ export function lay(m, set, nodes, { stairs = [], skip = () => false, pick = nul
       holes.push([c - HALF, c + HALF])
     }
     for (const [a, b] of ranges) {
-      cells(a, b, here.map((q) => q.at + q.flight.land / 2)).forEach(([s0, s1, kind], k) => put(set.prefix + (kind || (pick ? pick(S.i, k, rnd) : rnd.int(set.count))), S, s0, s1, rnd.pick(tints), kind === '-short' ? LEN / 2 : LEN))
+      cells(a, b, here.map((q) => q.at + q.flight.land / 2)).forEach(([s0, s1, kind], k) => put(set.prefix + (kind || (pick ? pick(S.i, k, rnd) : rnd.int(set.count))), S, s0, s1, (rnd(), drift(...S.at(s0))), kind === '-short' ? LEN / 2 : LEN))
     }
     for (const q of here) {
       const f = q.flight, s = f.s > 0 ? q.at + f.land : q.at, [x, z] = S.at(s, -t), y = S.y(s)

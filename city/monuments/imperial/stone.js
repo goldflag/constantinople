@@ -156,6 +156,12 @@ export function patch(g, r, x, z, rx, rz, y, { n = 18, rough = 0.35 } = {}) {
   })
   g.poly(ring)
 }
+/** What is left of a floor slab x0…x1 × z0…z1 whose +z side has broken away: jagged edge, splinters on the bed at `low`. Set the material before. */
+export function brokenSlab(g, r, x0, x1, z0, z1, y, low, left = r.range(0.25, 0.7)) {
+  const n = 7, cut = Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return [lerp(x0, x1, u), lerp(z0, z1, clamp(left + (r() - 0.5) * 0.34 + (u - 0.5) * 0.3, 0.05, 0.94))] })
+  for (let i = 0; i < n; i++) { const [a, b] = [cut[i], cut[i + 1]]; g.quad([a[0], y, a[1]], [b[0], y, b[1]], [b[0], y, z0], [a[0], y, z0]).quad([a[0], low, a[1]], [b[0], low, b[1]], [b[0], y, b[1]], [a[0], y, a[1]]) }
+  for (let i = 0; i < 4; i++) { const u = r.range(x0 + 0.15, x1 - 0.15), v = r.range(lerp(z0, z1, 0.76), z1 - 0.1), w = r.range(0.05, 0.13); g.poly(Array.from({ length: 5 }, (_, j) => { const a = (j * TAU) / 5 + u * 9, l = w * (0.7 + 0.5 * r()); return [u + l * sin(a), low + 0.012, v + l * cos(a)] })) }
+}
 /** Courses of separate blocks filling w × h on the XY plane at z = 0, thickness t behind it. For plinths and quoins seen close up. */
 export function ashlar(g, r, w, h, { x = 0, y = 0, course = 0.5, block = 1.1, t = 0.3, mat = M.limestone, tint = STONE, bevel = 0.014, gap = 0.006, rough = 0.012 } = {}) {
   const rows = max(1, round(h / course)), H = h / rows

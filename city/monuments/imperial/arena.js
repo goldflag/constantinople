@@ -3,7 +3,7 @@ import { M } from '../../kit/materials.js'
 import { PI, abs, hypot, lerp, max, min, random, round, sin, smooth, sqrt } from '../../kit/geom.js'
 import { S, seatRows } from './cavea.js'
 import { E } from './euripus.js'
-import { lods, noise2, patch, sheet, tufts, vary } from './stone.js'
+import { lods, noise2, sheet, tufts } from './stone.js'
 
 const N = noise2(8)
 const half = (z) => (z <= S.z1 ? S.arena : sqrt(max(0, S.arena ** 2 - (z - S.z1) ** 2)))
@@ -93,24 +93,35 @@ export function arena(m) {
   const cuts = [-207, -110, -20, 60, 125, Z1]
   for (let k = 0; k < cuts.length - 1; k++) {
     const here = (z) => z >= cuts[k] - 1.3 && z <= cuts[k + 1] + 1.3
-    m.part('ruts-' + k, { shadow: false, far: 95 }, (g) => { g.use(M.sand); races.forEach((l, i) => { for (const s of [-1, 1]) mark(g, l, s * GAUGE, RUT, 0.004 + i * 0.00025, here) }) })
+    m.part('ruts-' + k, { shadow: false, far: 95 }, (g) => { g.use(M.sand); races.forEach((l, i) => { for (const s of [-1, 1]) mark(g, l, s * GAUGE, RUT, 0.004 + i * 0.0011, here) }) })
   }
   m.part('ruts-far', { shadow: false, near: 95, far: 620 }, (g) => { g.use(M.sand); races.forEach((l, i) => { const p = l.filter((_, k) => k % 3 === 0 || k === l.length - 1); if (i % 3 !== 2) mark(g, p, 0, [[-1.15, 0, 1], [-0.7, 0, 0.93], [0.7, 0, 0.93], [1.15, 0, 1]], 0.03 + i * 0.001) }) })
   hoofs(m)
   rake(m)
   // ragged grass along the podium, where nobody drives
+  // One ragged strip on each side, as wide as the growth is thick there; its edge has the colour of the sand, so that it runs out.
   m.part('verge', { shadow: false, far: 330 }, (g) => {
-    const r = random(61)
-    for (let i = 0; i < 260; i++) {
-      const t = r(), far = r() < 0.72, s = r() < 0.5 ? -1 : 1
-      let x, z
-      if (far) { z = lerp(-196, S.z1 + S.arena - 4, t); x = s * max(0, half(z) - 0.1 - r() * r() * 1.5) } else { z = lerp(E.n, E.s, t); x = s * (E.half + 0.15 + r() * r() * 0.5) }
-      const q = N(z * 0.03, s * 7 + far * 3)
-      if (q < 0.42) continue
-      const w = far ? r.range(0.4, 1.5) : r.range(0.2, 0.5), y = trackHeight(x, z) + 0.03 + i * 0.00008
-      g.use(M.drygrass, vary(r, far ? 0xd9cba8 : 0xcfc2a4, 0.12, 0.05))
-      patch(g, r, x, z, min(w, far ? 1.6 : 0.5), r.range(1, 3.8), y, { n: 16, rough: 0.5 })
+    const strip = (z0, z1, step, at, wide, dir) => {
+      const n = round((z1 - z0) / step), rgb = g.rgb
+      for (const s of [-1, 1]) {
+        let last = null
+        for (let i = 0; i <= n; i++) {
+          const z = lerp(z0, z1, i / n), q = smooth(0.4, 0.62, N(z * 0.03, s * 7 + wide)), w = wide * q * (0.35 + 0.75 * N(z * 0.42, s * 3) + 0.5 * (N(z * 1.7, s * 9) - 0.5)), e = at(z)
+          if (w < 0.06) { last = null; continue }
+          const row = [[0, 0.86], [0.55, 0.9 + 0.12 * N(z * 0.8, s)], [1, 1.02]].map(([u, k], j) => {
+            const x = s * (e + dir * w * u), c = sand(x, z), t = j === 2 ? 0.92 : 0.45
+            g.rgb = [217, 203, 168].map((v, b) => max(0, min(255, round(k * lerp(v, c[b], t)))))
+            return g.vertex([x, trackHeight(x, z) + 0.026 - 0.018 * u, z], [0, 1, 0], x, -z)
+          })
+          if (last) for (let k = 0; k < 2; k++) for (const f of [[last[k], row[k], row[k + 1]], [last[k], row[k + 1], last[k + 1]]]) g.face(...(s > 0 === dir < 0 ? f : [...f].reverse()))
+          last = row
+        }
+      }
+      g.rgb = rgb
     }
+    g.use(M.drygrass)
+    strip(-196, S.z1 + S.arena - 5, 0.55, (z) => half(z) - 0.02, 1.9, -1)
+    strip(E.n, E.s, 0.55, () => E.half + 0.02, 0.55, 1)
   })
   tufts(m, 'tuft-dry', { h: 0.3, seed: 4, mat: M.drygrass, tint: 0xfff2cf })
   tufts(m, 'tuft-green', { h: 0.24, seed: 9, mat: M.grass, tint: 0xf4f6d8 })

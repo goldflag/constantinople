@@ -230,7 +230,7 @@ function apse(m) {
     c.at(0, 2.3, 3.5, () => A.jewelCross(c))
     const arch = new A.Painter(g, { map: (u, v) => { const t = PI / 2 - u / (r + 0.4); return [(r + v) * cos(t), h + (r + v) * sin(t), ZE + 0.012] }, edge: 0.4 })
     arch.at((-PI * (r + 0.4)) / 2, 0, 1, () => A.border(arch, PI * (r + 0.4), 0.05, 0.62, 'scroll'))
-    for (const s of [-1, 1]) { const flat = new A.Painter(g, { map: (u, v) => [u, v, ZE + 0.012] }); tree(flat, s * 7.3, HU + 1.6, 1.0, 5) }
+    for (const s of [-1, 1]) { const flat = new A.Painter(g, { map: (u, v) => [u, v, ZE + 0.012], lift: 0.008 }); tree(flat, s * 7.3, HU + 1.6, 1.0, 5) }
     for (const s of [-1, 1]) g.at(s > 0 ? r : -N, 0, ZE, () => { L.revet(g, N - r, 0, HU + 1.4, [], { seed: 40 + s, rows: [{ h: 3.84, w: 0.9, mats: [M.verde] }, { h: 0.3, w: 1.2, mats: [M.porphyry] }, { h: 3.1, w: 0.9, mats: [M.proconnesian] }, { h: 0.3, w: 1.2, mats: [M.porphyry] }, { h: 2.6, w: 0.9, mats: [M.rosso] }, { h: 0.3, w: 1.2, mats: [M.porphyry] }, { h: 3.6, w: 0.9, mats: [M.proconnesian] }] }) })
     // Soffit between the wall and the conch.
     g.use(...GOLD).barrel(0, h, (ZE + z) / 2, r, ZE - z + 0.04, { seg: 32 })

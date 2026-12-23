@@ -12,6 +12,7 @@ import { writeFileSync } from 'node:fs'
 import { landWall, protos } from './walls/land.js'
 import { blachernae } from './walls/blachernae.js'
 import { heading, wallRun } from './walls/place.js'
+import { tidy } from './walls/parts.js'
 
 export const GOLDEN = 34 // half width of the stretch built by golden-gate.js
 const TEXT = {
@@ -35,6 +36,7 @@ export default function build(m) {
   // Surfaces of the wet moat compartments, for the water of the app: [{ y, poly: [[x, z]…] }…].
   writeFileSync(new URL('../public/data/moat-water.json', import.meta.url), JSON.stringify(out.pools))
   stops(m, run, out)
+  tidy(m)
 }
 function stops(m, run, out) {
   const stop = (id, title, s, d, y, to, pitch, note) => {

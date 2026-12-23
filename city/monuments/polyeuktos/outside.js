@@ -11,7 +11,7 @@ const X = 25.8, Z0 = -28.4, Z1 = 24.4
 /** Substructure, 4.2 m high, with shallow arches; two doors lead under the church. */
 export function platform(m, doors) {
   L.shell(m, 'platform', { end: 1600 }, (g) => {
-    const wall = (l, list, openings = []) => { g.use(...MASON); L.facade(m, g, { len: l, y: -0.4, h: T + 0.4, t: 1.2, openings, mats: { back: [M.rubble, 0xe2d3bd] }, bays: list.map((x) => ({ x, w: 3.2, y: -0.4, h: 1.7, steps: 1, windows: [] })) }) }
+    const wall = (l, list, openings = []) => { g.use(...MASON); L.facade(m, g, { len: l, ends: false, y: -0.4, h: T + 0.4, t: 1.2, openings, mats: { back: [M.rubble, 0xe2d3bd] }, bays: list.map((x) => ({ x, w: 3.2, y: -0.4, h: 1.7, steps: 1, windows: [] })) }) }
     for (const [s, q, a, b] of [['n', -X, Z0, Z1], ['s', X, Z0, Z1], ['e', Z0, -X, X], ['w', Z1, -X, X]]) L.face(g, s, q, a, b, (l) => {
       const n = 7, step = l / n
       if (s === 'w') { const o = doors.map((x) => ({ x: x + l / 2, y: -0.4, w: 1.5, h: 2.35, arch: 1 })); wall(l, [3.4, 7.6, 12.2, l - 12.2, l - 7.6, l - 3.4], o); for (const d of o) { L.voussoirs(g, d, { w: 0.36, hood: true }); g.at(d.x, -0.4, 0, () => L.leaves(m, g, 1.5, 2.35, -0.9, 1.45)) } }

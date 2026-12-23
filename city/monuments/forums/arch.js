@@ -2,15 +2,22 @@
 import { M } from '../../kit/materials.js'
 import { PI, TAU, abs, atan2, clamp, cos, floor, hypot, lerp, max, min, pow, random, round, sin, smooth, sqrt } from '../../kit/geom.js'
 import * as P from '../../kit/parts.js'
+import * as C from '../../kit/columns.js'
 
 /**
  * Column proto with four levels. only: 'shaft' or 'stone' (base and capital), to share capitals between shafts of different marbles. Like P.column, plus:
  * zones: [[y, material, tint]…] bands of the shaft from the foot up (y = upper limit as a fraction of the shaft),
- * pattern(g, r, y0, h, level): draws the shaft itself, foot(g, level): draws something else instead of the base (height `base`).
+ * cuts(level): heights of extra rings on the shaft, paint(g, from, level): colours the finished vertices again (stains),
+ * pattern(g, r, y0, h, level): draws the shaft itself (give its `taper` as well: 1 - taper is the radius at the top, in r), foot(g, level): draws something else instead of the base (height `base`).
  */
-export function column(m, name, { h, r, shaft = M.marble, tint = 0xffffff, kind = 'corinthian', stone = M.marble, stoneTint = 0xf2ede2, cap = r * 2.5, base = r * 1.05, impost = 0, pedestal = 0,
-  reach = [13, 42, 150], last = 1e9, shadow = 2, solid = 'cylinder', zones = null, pattern = null, foot = null, ao = 1, interior = false, taper = 0.14, solidScale = 0.8, flutes = 0, only = null } = {}) {
+export function column(m, name, { h, r, shaft = M.marble, tint = 0xffffff, kind = 'corinthian', stone = M.marble, stoneTint = 0xf2ede2, cap = r * (kind === 'ionic' ? 1.5 : 2.5), base = r * 1.05, impost = 0, pedestal = 0,
+  reach = [13, 42, 150], last = 1e9, shadow = 2, solid = 'cylinder', zones = null, pattern = null, foot = null, ao = 1, interior = false, taper = 0.14, solidScale = 0.8, flutes = 0, only = null, cuts = null, paint = null } = {}) {
   const build = (level) => (g) => {
+    const from = g.b.pos.length / 3
+    draw(level)(g)
+    paint?.(g, from, level)
+  }
+  const draw = (level) => (g) => {
     const seg = [32, 14, 8, 4][level], y0 = pedestal + base, sh = h - y0 - cap - impost
     const start = level === 3 ? PI / 4 : 0
     g.use(stone, stoneTint, 1, ao)
@@ -21,62 +28,38 @@ export function column(m, name, { h, r, shaft = M.marble, tint = 0xffffff, kind 
       } else g.box(0, 0, 0, r * 2.9, pedestal, r * 2.9, { skip: 'bottom top' })
     }
     if (only === 'shaft') {} else if (foot) g.at(0, pedestal, 0, () => foot(g, level))
-    else if (level < 2) {
-      g.at(0, pedestal, 0, () => {
-        g.box(0, 0, 0, r * 2.75, base * 0.34, r * 2.75, { bevel: level ? 0 : 0.012, skip: 'bottom' })
-        g.lathe((level ? [[1.34, 0.34], [1.36, 0.55], [1.12, 0.75], [1.1, 1]]
-          : [[1.26, 0.34], [1.35, 0.38], [1.38, 0.46], [1.35, 0.54], [1.24, 0.58], [1.24, 0.61], [1.14, 0.66], [1.13, 0.72], [1.2, 0.78], [1.2, 0.8], [1.25, 0.84], [1.25, 0.9], [1.16, 0.95], [1.09, 1]]).map(([a, b]) => [a * r, b * base]), { seg })
-      })
-    } else g.box(0, pedestal, 0, r * 2.5, base, r * 2.5, { skip: 'bottom top' })
+    else g.at(0, pedestal, 0, () => C.base(g, r, base, level, { seg: max(6, seg) }))
     // shaft
     const rad = (t) => r * (1 - taper * pow(t, 1.8))
     const list = zones ?? [[1, shaft, tint]]
-    if (only === 'stone') {} else if (pattern) pattern(g, r, y0, sh, level)
+    if (only === 'stone') {} else if (pattern) {
+      pattern(g, r, y0, sh, level)
+      const y = y0 + sh, n = r * (1 - taper) * 1.02 // ring under the capital, closing the top of the shaft
+      if (level < 2) g.use(stone, stoneTint, 1, ao).lathe([[n * 0.7, y - r * 0.16], [n, y - r * 0.16], [n * 1.06, y - r * 0.12], [n * 1.06, y - r * 0.05], [n, y], [n * 0.5, y]], { seg })
+    }
     else {
       let t0 = 0
       for (const [t1, mat, c] of list) {
         g.use(mat, c, 1, ao)
-        const p = [], n = level > 1 ? 1 : max(1, round((level ? 3 : 10) * (t1 - t0)))
-        for (let i = 0; i <= n; i++) {
-          const t = lerp(t0, t1, i / n)
-          p.push([rad(t), y0 + sh * t])
-        }
-        if (!level && t0 === 0) {
-          p.unshift([r * 1.09, y0], [r * 1.09, y0 + r * 0.09])
-          p[2][1] = y0 + r * 0.2
-        }
-        if (!level && t1 === 1) {
-          const t = y0 + sh, k = 1 - taper
-          p[p.length - 1][1] = t - r * 0.28
-          p.push([r * k, t - r * 0.2], [r * (k + 0.09), t - r * 0.16], [r * (k + 0.09), t - r * 0.03], [r * (k + 0.04), t])
-        }
-        if (flutes && !level) g.surf(flutes * 6, 8, (u, v) => {
-          const f = (u * flutes) % 1, t = lerp(t0, t1, v), q = rad(t) * (1 - 0.07 * sqrt(max(0, 1 - pow(abs(f - 0.5) * 2.3, 2))))
-          return [q * sin(u * TAU), y0 + sh * t, q * cos(u * TAU)]
-        })
-        else g.lathe(p, { seg, crease: 0.9, start })
+        // One band of the shaft, or all of it: foot and neck only where the shaft begins and ends.
+        const a = y0 + sh * t0, b = y0 + sh * t1, first = t0 === 0, end = t1 === 1, k = level > 1 ? 1 : max(1, round((level ? 3 : 10) * (t1 - t0)))
+        const whole = C.shaft(r, y0, y0 + sh, level, { taper, n: 1 }), lo = first ? (level ? y0 : y0 + r * 0.26) : a, hi = end ? (level ? y0 + sh : y0 + sh - r * 0.34) : b
+        const rings = Array.from({ length: k + 1 }, (_, i) => lerp(lo, hi, i / k)), more = cuts?.(level) ?? []
+        const body = [...rings.filter((y) => !more.some((c) => abs(c - y) < 0.02) || y === lo || y === hi), ...more.filter((y) => y > lo + 0.02 && y < hi - 0.02)].sort((p, q) => p - q).map((y) => [rad((y - y0) / sh), y])
+        const below = first ? whole.filter(([, y]) => y < lo - 1e-6 || (level && y === y0)).slice(0, level ? 1 : undefined) : [], above = end ? (level ? whole.slice(-1) : whole.filter(([, y]) => y > hi + 1e-6)) : []
+        if (flutes && !level) {
+          if (first) g.lathe([...below, body[0]], { seg, crease: 0.9, start })
+          if (end) g.lathe([body.at(-1), ...above], { seg, crease: 0.9, start })
+          g.surf(flutes * 6, 8, (u, v) => C.ringPoint(u, C.fluted(u, rad((lerp(lo, hi, v) - y0) / sh), flutes), lerp(lo, hi, v)))
+        } else g.lathe([...below, ...body, ...above], { seg, crease: 0.9, start })
         t0 = t1
       }
     }
     if (only === 'shaft') return
-    const c = r * (1 - taper) * 1.02
-    g.at(0, y0 + sh, 0, () => {
-      if (level < 2) {
-        P.capital(g, c, cap, kind, stone, level)
-      } else {
-        g.use(stone, stoneTint, 0.94, ao)
-        g.lathe([[c, 0], [c * 1.12, cap * 0.45], [c * 1.45, cap * 0.86]], { seg, start })
-        g.box(0, cap * 0.86, 0, c * 2.75, cap * 0.14, c * 2.75, { skip: impost ? 'top' : '' })
-      }
-    })
-    if (impost) {
-      g.use(stone, stoneTint, 1, ao)
-      const a = r * 1.22, b = r * 1.75
-      g.at(0, h - impost, 0, () => {
-        for (let k = 0; k < 4; k++) g.at(0, 0, 0, (k * PI) / 2, () => g.quad([-a, 0, a], [a, 0, a], [b, impost * 0.72, b], [-b, impost * 0.72, b]))
-        g.box(0, impost * 0.72, 0, b * 2.02, impost * 0.28, b * 2.02, { bevel: level ? 0 : 0.01, skip: level > 1 ? 'top bottom' : '' })
-      })
-    }
+    const c = r * (1 - taper) * (pattern ? 0.96 : 1.02)
+    const low = kind === 'ionic' && impost ? min(cap, r * 0.95) : cap, top = h - y0 - sh - low // only one block over an ionic cushion
+    g.at(0, y0 + sh, 0, () => P.capital(g, c, low, kind, stone, level))
+    if (impost) g.at(0, h - top, 0, () => P.imposed(g.use(stone, stoneTint, 1, ao), r, top, level, kind === 'cistern' || impost < r * 0.3))
   }
   return m.proto(name, [{ far: reach[0], build: build(0) }, { far: reach[1], build: build(1) }, { far: reach[2], build: build(2) }, { far: last, build: build(3) }], { shadow, solid, solidScale, interior })
 }
@@ -85,7 +68,7 @@ export function column(m, name, { h, r, shaft = M.marble, tint = 0xffffff, kind 
 export const peacock = (rows, cols, depth = 0.06, { mat = M.marble, tint = 0xf2ede2, taper = 0.06, ao = 1 } = {}) => (g, r, y0, h, level) => {
   g.use(mat, tint, 1, ao)
   if (level > 1) return g.lathe([[r, y0], [r * (1 - taper), y0 + h]], { seg: level === 3 ? 6 : 10 })
-  const nu = cols * (level ? 8 : 16), nv = rows * (level ? 8 : 18)
+  const nu = cols * (level ? 7 : 12), nv = rows * (level ? 6 : 12)
   g.surf(nu, nv, (u, v) => {
     const row = v * rows, i = floor(min(row, rows - 1e-6)), f = row - i
     const a = ((u * cols + (i % 2) * 0.5) % 1) - 0.5, y = f - 0.36

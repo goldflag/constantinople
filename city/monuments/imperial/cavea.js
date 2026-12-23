@@ -6,6 +6,7 @@ import { M } from '../../kit/materials.js'
 import { PI, abs, cos, lerp, max, random, sin } from '../../kit/geom.js'
 import * as P from '../../kit/parts.js'
 import { OLD, STONE, WHITE, vary } from './stone.js'
+import { noise2 as noise } from '../forums/masonry.js'
 
 export const S = {
   arena: 40, podium: 2.7, front: 41.9, tread: 0.64, rise: 0.4, lower: 12, upper: 9,
@@ -29,23 +30,55 @@ const curved = (on, step, fn) => (g) => (on ? bend(g, step, fn) : fn(g))
 
 // ------------------------------------------------------------------ seats
 
+/**
+ * Place of a seat block broken out for building stone, a…b along x: what is left of it at both ends with rough breaks, the core of rubble and mortar
+ * under it, stones shaken loose, weeds that found the earth. The marble of the stumps is the material set before.
+ */
+function robbed(g, r, a, b, z, y, seed) {
+  const top = 0.392, [mat, tint] = seatStone(r), tone = vary(r, tint, 0.09, 0.03), w = b - a, N = (p, q, s) => noise(p, q, s) - 0.5
+  for (const s of [1, -1]) { // s = 1: stump at a, −1: at b
+    const e = s > 0 ? a + 0.004 : b - 0.004, l = Math.min(w * 0.3, r.range(0.06, 0.4)), slant = r.range(-0.25, 0.3)
+    // u: depth from the front edge to the back, v: height; the break leans out at the foot and runs ragged
+    const X = (u, v) => e + s * max(0.02, l + slant * (u - 0.5) + 0.12 * (1 - v) + 0.2 * N(u * 2.3, v * 1.7, seed + s) + 0.09 * N(u * 6.1, v * 5.2, seed + s + 3))
+    const Y = (u, v) => y + v * top, Z = (u) => z + 0.02 + u * (T + 0.02), side = s > 0
+    g.use(mat, tone, 0.9, 0.9).surf(4, 3, (u, v) => { const k = side ? 1 - u : u; return [X(k, v), Y(k, v), Z(k)] })
+    g.use(mat, tone).surf(3, 5, (u, v) => { const k = side ? u : 1 - u; return [lerp(e, X(1 - v, 1), k), y + top, Z(1 - v)] })
+    g.surf(3, 4, (u, v) => { const k = side ? 1 - u : u; return [lerp(e, X(0, v), k), Y(0, v), Z(0)] })
+  }
+  const bed = (u, v) => y + 0.02 + 0.2 * v * v + 0.13 * N(u * w * 3.1, v * 2.1, seed + 9) + 0.07 * N(u * w * 8, v * 6, seed + 11)
+  g.use(M.rubble, vary(r, 0xa89a82), 0.9, 0.85).surf(max(4, Math.round(w * 5)), 4, (u, v) => [lerp(b, a, u), max(y + 0.004, bed(1 - u, v)), z + 0.05 + v * (T - 0.02)])
+  for (let i = 0, n = 5 + Math.round(w * 4); i < n; i++) {
+    const u = r.range(0.12, 0.88), v = r() * 0.85, k = r.range(0.035, 0.1) * (i % 4 ? 1 : 1.5)
+    g.use(i % 4 === 1 ? M.brick : i % 4 === 2 ? M.proconnesian : M.limestone, vary(r, i % 4 === 1 ? 0xc8ab98 : 0xbcae98, 0.2, 0.05), 1, 0.9)
+    g.at(lerp(a, b, u), bed(u, v) - k * 0.25, z + 0.06 + v * (T - 0.1), r() * 6.3, () => { const q = () => r.range(0.7, 1.2) * k, c = [[-q(), 0, q()], [q(), 0, q()], [q(), 0, -q()], [-q(), 0, -q()]], h = q(), t = c.map(([x, , f]) => [x * r.range(0.5, 0.85), h * r.range(0.8, 1.2), f * r.range(0.5, 0.85)]); g.quad(...t); for (let j = 0; j < 4; j++) g.quad(c[j], c[(j + 1) % 4], t[(j + 1) % 4], t[j]) }, { pitch: r.range(-0.3, 0.3), roll: r.range(-0.3, 0.3) })
+  }
+  for (let c = 0; c < 2 + w; c++) { // tufts
+    const u = r.range(0.1, 0.9), v = r.range(0.2, 0.95), x = lerp(a, b, u), f = z + 0.05 + v * (T - 0.02), foot = bed(u, v) - 0.01, h = r.range(0.1, 0.3), m = r() < 0.4 ? [M.grass, 0xdfe0a8] : [M.drygrass, 0xefe2bc]
+    for (let i = 0; i < 8; i++) {
+      const t = r() * 6.3, l = h * r.range(0.5, 1.1), d = l * r.range(0.15, 0.7), q = 0.0045, px = x + 0.05 * (r() - 0.5), pz = f + 0.05 * (r() - 0.5)
+      g.use(m[0], vary(r, m[1], 0.2, 0.06), 1, 0.9)
+      const o = [[px - q * cos(t), foot, pz + q * sin(t)], [px + q * cos(t), foot, pz - q * sin(t)], [px + d * sin(t), foot + l, pz + d * cos(t)]].map((p) => g.vertex(p, [0, 0.95, -0.3], p[0], p[1]))
+      g.face(...o), g.face(o[0], o[2], o[1])
+    }
+  }
+}
+
 function seatsFine(g, L, seed, { vom = false, gate = false, worn = 0.12, real = false } = {}) {
   const r = random(seed), sw = S.stair, slot = [L / 2 + 0.05, L / 2 + 1.45] // slot: mouth of a vomitorium
-  // Dark core just below the stones, seen in the joints.
-  g.use(M.rubble, 0x6a6052)
-  for (const [z, y] of seatRows) if (!(vom && y >= S.wallY && y < 9.7)) g.quad([L, y - 0.05, z + 0.12], [sw, y - 0.05, z + 0.12], [sw, y + 0.33, z + 0.12], [L, y + 0.33, z + 0.12]).quad([sw, y + 0.33, z + T + 0.13], [L, y + 0.33, z + T + 0.13], [L, y + 0.33, z + 0.12], [sw, y + 0.33, z + 0.12])
+  const open = [] // places of robbed stones: [y, a, b]
   const row = (z, y, a0, b0) => {
     let a = a0
     while (a < b0 - 0.02) {
       let b = a + r.range(1.0, 2.3)
       if (b0 - b < 0.7) b = b0
       const [mat, tint] = seatStone(r), dz = (r() - 0.5) * 0.014, dy = (r() - 0.5) * 0.01, q = r()
-      if (q < 0.022) {
+      if (q < 0.017) {
         // stone robbed: rubble and earth
-        g.use(M.rubble, vary(r, 0xb8a98e)).surf(6, 3, (u, v) => [lerp(b, a, u), y + 0.03 + v * 0.2 + 0.05 * sin(u * 9 + v * 5), z + 0.06 + v * (T - 0.05)])
+        robbed(g, random(Math.round((seed + a * 7 + y) * 97)), a, b, z, y, seed + a * 7 + y)
+        open.push([y, a, b])
       } else {
         g.use(mat, vary(r, tint, 0.09, 0.03))
-        if (q < 0.022 + worn) {
+        if (q < 0.017 + worn) {
           // chipped nosing: flat fractures in one or two places
           const n = 10, bite = new Array(n + 1).fill(0)
           for (let c = 0; c < 2; c++) { const k = 1 + r.int(n - 2), d = r.range(0.025, 0.085); bite[k] = d; bite[k + 1] = d * r.range(0.4, 1); if (r() < 0.4 && k > 1) bite[k - 1] = d * 0.5 }
@@ -53,16 +86,15 @@ function seatsFine(g, L, seed, { vom = false, gate = false, worn = 0.12, real = 
             const e = max(0, 1 - abs(j - 4) / 2.2) * bite[i]
             return [lerp(b - 0.004, a + 0.004, (i + (i && i < n ? sin(i * 7.3 + seed) * 0.3 : 0)) / n), y + dy + seat[j][1] - e * 0.55, z + dz - seat[j][0] + e]
           }
-          for (let i = 0; i < n; i++) for (let j = 0; j < seat.length - 1; j++) if (bite[i] || bite[i + 1] || j === 0) {
-            if (!bite[i] && !bite[i + 1]) continue
-            g.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1))
-          }
+          // only the nosing breaks: the face below it and the seat behind are drawn whole
           for (let i = 0; i < n; ) {
-            if (bite[i] || bite[i + 1]) { i++; continue }
+            if (bite[i] || bite[i + 1]) { for (let j = 2; j < 6; j++) g.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)); i++; continue }
             let e = i + 1
             while (e < n && !bite[e] && !bite[e + 1]) e++
-            g.sweep(seat, [[at(i, 0)[0], z + dz], [at(e, 0)[0], z + dz]], { y: y + dy, caps: false }), (i = e)
+            for (let j = 2; j < 6; j++) g.quad(at(i, j), at(e, j), at(e, j + 1), at(i, j + 1))
+            i = e
           }
+          for (const j of [0, 1, 6, 7]) g.quad(at(0, j), at(n, j), at(n, j + 1), at(0, j + 1))
         } else g.sweep(seat, [[b - 0.004, z + dz], [a + 0.004, z + dz]], { y: y + dy, caps: false })
         if (r() < 0.012) g.use(M.brick, 0xd8c8b4).box((a + b) / 2, y + 0.3, z + 0.35, (b - a) * 0.7, 0.07, 0.3, { bevel: 0.01 })
       }
@@ -72,6 +104,16 @@ function seatsFine(g, L, seed, { vom = false, gate = false, worn = 0.12, real = 
   for (const [z, y] of seatRows) {
     if (vom && y >= S.wallY && y < 9.7) row(z, y, sw, slot[0]), row(z, y, slot[1], L)
     else row(z, y, sw, L)
+  }
+  // Dark core just below the stones, seen in the joints; where a stone is gone its bed of rubble lies open instead.
+  g.use(M.rubble, 0x6a6052)
+  for (const [z, y] of seatRows) if (!(vom && y >= S.wallY && y < 9.7)) {
+    let a = sw
+    for (const [p, q] of [...open.filter((o) => o[0] === y).map((o) => [o[1], o[2]]), [L, L]]) {
+      if (p - a > 0.02) g.quad([p, y - 0.05, z + 0.12], [a, y - 0.05, z + 0.12], [a, y + 0.33, z + 0.12], [p, y + 0.33, z + 0.12]).quad([a, y + 0.33, z + T + 0.13], [p, y + 0.33, z + T + 0.13], [p, y + 0.33, z + 0.12], [a, y + 0.33, z + 0.12])
+      if (q > p) g.quad([q, y - 0.05, z + T + 0.04], [p, y - 0.05, z + T + 0.04], [p, y + 0.42, z + T + 0.04], [q, y + 0.42, z + T + 0.04]) // back of the bed: the vaults below must not show
+      a = q
+    }
   }
   // Radial stairs: two steps to a seat.
   const step = (z, y, h, d) => {
@@ -129,43 +171,67 @@ function seatsFine(g, L, seed, { vom = false, gate = false, worn = 0.12, real = 
     for (const s of [a - 0.07, b + 0.07]) g.box(s, 9.2, S.wall + 1.1, 0.16, 0.72, 1.75, { bevel: 0.015 })
     g.box((a + b) / 2, 9.62, zb + 0.02, b - a + 0.3, 0.42, 0.34, { bevel: 0.015 })
   } else wall(sw, L)
-  podium(g, r, L, gate)
+  podium(g, random(seed * 17 + 5), L, gate)
 }
 function cheeks(g, outline, sw) {
   g.shape(outline, [], (a, b) => [sw, b, a], false).shape(outline, [], (a, b) => [0, b, a], true)
 }
-function podium(g, r, L, gate) {
-  // Front: marble slabs between pilaster strips, some lost.
-  const door = gate ? [{ x: L / 2, y: 0, w: 1.7, h: 1.45, arch: 1 }] : [], n = 4
+function podium(g, r, L, gate, mid = false) {
+  // Front: marble slabs between pilaster strips, some lost. mid = the same picture for the middle distance, without bevels and mouldings.
+  const door = gate ? [{ x: L / 2, y: 0, w: 1.7, h: 1.45, arch: 1 }] : [], n = 4, far = { bevel: 0, skip: 'back bottom' }, edge = (o) => (mid ? far : o)
+  const flat = (x0, y0, x1, y1, z) => g.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z])
   g.at(L, 0, S.arena, PI, () => {
-    g.use(M.brick, 0xd9c9b6).wall(L, 0, S.podium, 0.3, door, { mats: { reveal: [M.limestone, STONE] }, caps: false })
+    if (mid) g.use(M.marble, 0xcfc4b1), flat(0, 0, L, S.podium - 0.3, 0)
+    else g.use(M.brick, 0xb4a89c).wall(L, 0, S.podium, 0.3, door, { mats: { reveal: [M.limestone, STONE] }, caps: false })
     for (let i = 0; i < n; i++) {
-      const w = L / n, x = (i + 0.5) * w
+      const w = L / n, x = (i + 0.5) * w + 0.145
       if (gate && (i === 1 || i === 2)) continue
       if (r() < 0.86) {
-        g.use(r() < 0.5 ? M.proconnesian : M.marble, vary(r, OLD, 0.1, 0.04)).box(x + 0.145, 0.3, 0.03, w - 0.3, 2.02, 0.05, { bevel: 0.01, skip: 'back' })
+        g.use(r() < 0.5 ? M.proconnesian : M.marble, vary(r, OLD, 0.1, 0.04))
+        if (mid) flat(x - w / 2 + 0.15, 0.3, x + w / 2 - 0.15, 2.32, 0.03)
+        else g.box(x, 0.3, 0.03, w - 0.3, 2.02, 0.05, { bevel: 0.01, skip: 'back' })
         if (r() < 0.3) {
-          g.use(M.verde, 0xb9bdb4).box(x + 0.145, 0.72, 0.056, w - 0.95, 1.16, 0.012, { skip: 'back' })
+          g.use(M.verde, 0xb9bdb4)
+          if (mid) flat(x - w / 2 + 0.475, 0.72, x + w / 2 - 0.475, 1.88, 0.05)
+          else g.box(x, 0.72, 0.056, w - 0.95, 1.16, 0.012, { skip: 'back' })
           g.use(M.marble, vary(r, OLD))
-          for (const [dx, dy, W, H] of [[0, -0.05, w - 0.85, 0.05], [0, 1.16, w - 0.85, 0.05], [-(w - 0.9) / 2, 0, 0.05, 1.16], [(w - 0.9) / 2, 0, 0.05, 1.16]]) g.box(x + 0.145 + dx, 0.72 + dy, 0.06, W, H, 0.035, { bevel: 0.01, skip: 'back' })
+          if (!mid) for (const [dx, dy, W, H] of [[0, -0.05, w - 0.85, 0.05], [0, 1.16, w - 0.85, 0.05], [-(w - 0.9) / 2, 0, 0.05, 1.16], [(w - 0.9) / 2, 0, 0.05, 1.16]]) g.box(x + dx, 0.72 + dy, 0.06, W, H, 0.035, { bevel: 0.01, skip: 'back' })
         }
-      } else if (r() < 0.5) g.use(M.plaster, 0xc9bda6).quad([x - w * 0.4, 0.3, 0.012], [x + w * 0.4, 0.3, 0.012], [x + w * 0.36, 1.5, 0.012], [x - w * 0.3, 1.9, 0.012])
-      g.use(M.marble, vary(r, WHITE)).box(i * w + 0.15, 0.28, 0.04, 0.28, 2.06, 0.09, { bevel: 0.01, skip: 'back' })
+      } else {
+        // The slab is gone: its bed of mortar still clings to the bricks in ragged patches, with the holes of the iron clamps.
+        if (mid) g.use(M.brick, 0xb4a89c), flat(x - w / 2 + 0.1, 0.3, x + w / 2 - 0.1, 2.34, 0.006)
+        const rag = (cx, cy, rx, ry) => {
+          const k = mid ? 11 : 44, p = [r() * 6, r() * 6, r() * 6, r() * 6], tint = vary(r, 0xd2c4ac, 0.06), ring = (o) => Array.from({ length: k }, (_, j) => { const a = (j / k) * 2 * PI, q = 0.88 + 0.13 * sin(2 * a + p[0]) + 0.1 * sin(3 * a + p[1]) + 0.06 * sin(8 * a + p[2]) + 0.035 * sin(17 * a + p[3]) + o; return [cx + rx * cos(a) * q, Math.min(2.33, max(0.3, cy + ry * sin(a) * q))] })
+          if (!mid) g.use(M.plasterWorn, 0x9a8a76).shape(ring(0.05), [], (a, b) => [a, b, 0.008])
+          g.use(M.plasterWorn, tint).shape(ring(0), [], (a, b) => [a, b, 0.014])
+        }
+        const H = w / 2 - 0.2
+        rag(x - H * 0.25, 0.95, H * 0.72, 0.68), rag(x + H * 0.45, 1.75, H * 0.52, 0.5)
+        if (!mid) for (const [dx, y] of [[-0.6, 0.6], [0.6, 0.6], [-0.6, 2.0], [0.6, 2.0]]) g.use(M.iron, 0x4a3830).box(x + dx * H, y, 0.014, 0.035, 0.05, 0.03)
+      }
+      g.use(M.marble, vary(r, WHITE)).box(i * w + 0.15, 0.28, 0.04, 0.28, 2.06, 0.09, edge({ bevel: 0.01, skip: 'back' }))
     }
-    if (gate) {
+    if (gate && mid) {
+      const o = [[L / 2 - 0.85, 0], [L / 2 + 0.85, 0], [L / 2 + 0.85, 1.45]], frame = [[L / 2 - 1.16, 0], [L / 2 + 1.16, 0], [L / 2 + 1.16, 1.5]]
+      for (let i = 1; i < 6; i++) { const a = (PI * i) / 6; o.push([L / 2 + 0.85 * cos(a), 1.45 + 0.85 * sin(a)]), frame.push([L / 2 + 1.12 * cos(a), 1.45 + 1.1 * sin(a)]) }
+      o.push([L / 2 - 0.85, 1.45]), frame.push([L / 2 - 1.16, 1.5])
+      g.use(M.marble, 0xd8cdba).shape(frame, [], (a, b) => [a, b, 0.06]).use(M.planks, 0x6e5a46).shape(o, [], (a, b) => [a, b, 0.08])
+    } else if (gate) {
       for (const s of [-1, 1]) g.use(M.marble, WHITE).box(L / 2 + s * 1.02, 0, 0.04, 0.32, 2.36, 0.12, { bevel: 0.012 })
       g.arch(L / 2, 1.45, 0.02, 0.85, 0.24, 0.12, { seg: 14 })
     }
+    if (mid) return
     g.use(M.marble, 0xc9bfad)
     for (const p of gate ? [[[0, 0], [L / 2 - 1.18, 0]], [[L / 2 + 1.18, 0], [L, 0]]] : [[[0, 0], [L, 0]]]) g.sweep(P.prof('base', 0.32, 0.17), p, { caps: gate })
     g.use(M.marble, OLD).sweep(P.prof('cornice', 0.36, 0.3), [[0, 0], [L, 0]], { y: 2.36, caps: false })
   })
-  // Parapet of thin slabs and posts.
+  // Parapet of thin slabs and posts on the coping of the podium.
+  g.use(M.marble, 0xd6ccba).quad([0, S.podium + 0.002, S.arena + 0.32], [L, S.podium + 0.002, S.arena + 0.32], [L, S.podium + 0.002, S.arena - 0.02], [0, S.podium + 0.002, S.arena - 0.02])
   for (let i = 0; i < n; i++) {
     const w = L / n, x = (i + 0.5) * w
-    g.use(M.marble, vary(r, WHITE, 0.08)).box(i * w + 0.1, S.podium, S.arena + 0.16, 0.2, 1.0, 0.24, { bevel: 0.014 })
+    g.use(M.marble, vary(r, WHITE, 0.08)).box(i * w + 0.1, S.podium, S.arena + 0.16, 0.2, 1.0, 0.24, mid ? { bevel: 0, skip: 'bottom' } : { bevel: 0.014 })
     if (r() < 0.07) continue
-    g.use(M.proconnesian, vary(r, OLD, 0.1)).box(x + 0.1, S.podium, S.arena + 0.16, w - 0.2, 0.84, 0.1, { bevel: 0.01 })
+    g.use(M.proconnesian, vary(r, OLD, 0.1)).box(x + 0.1, S.podium, S.arena + 0.16, w - 0.2, 0.84, 0.1, mid ? { bevel: 0, skip: 'bottom left right' } : { bevel: 0.01 })
     g.use(M.carved, 0xeae0cd).quad([x + w / 2 - 0.2, S.podium + 0.12, S.arena + 0.108], [x - w / 2 + 0.4, S.podium + 0.12, S.arena + 0.108], [x - w / 2 + 0.4, S.podium + 0.72, S.arena + 0.108], [x + w / 2 - 0.2, S.podium + 0.72, S.arena + 0.108])
   }
 }
@@ -192,8 +258,14 @@ function seatsMid(g, L, seed, { split = 3, vom = false, gate = false } = {}) {
   q(S.walk, S.walkY, S.wall, S.walkY), q(S.wall, S.walkY, S.wall, S.wallY, M.marble, OLD, sw, L), q(S.wall, S.wallY, S.back, S.wallY, M.marble, OLD, sw, L)
   if (vom) g.use(M.dirt, 0x2c2621).quad([L / 2 + 1.45, S.walkY, S.wall - 0.02], [L / 2 + 0.05, S.walkY, S.wall - 0.02], [L / 2 + 0.05, 9.7, S.back + 1], [L / 2 + 1.45, 9.7, S.back + 1])
   q(S.arena + 0.3, S.podium, S.front, S.podium)
+  if (split > 1) return void (podium(g, random(seed * 17 + 5), L, gate, true), g.use(M.marble, OLD).box(L / 2, S.podium - 0.3, S.arena - 0.05, L, 0.3, 0.4, { skip: 'left right bottom' }))
   q(S.arena, 0, S.arena, S.podium, M.marble, 0xcfc4b1)
-  if (gate) g.use(M.dirt, 0x241f1b).quad([L / 2 + 0.85, 0, S.arena - 0.02], [L / 2 - 0.85, 0, S.arena - 0.02], [L / 2 - 0.85, 2.2, S.arena - 0.02], [L / 2 + 0.85, 2.2, S.arena - 0.02])
+  if (gate) {
+    const o = [[L / 2 + 0.85, 0], [L / 2 - 0.85, 0], [L / 2 - 0.85, 1.45]], frame = [[L / 2 + 1.16, 0], [L / 2 - 1.16, 0], [L / 2 - 1.16, 1.5]]
+    for (let i = 1; i < 6; i++) { const a = PI - (PI * i) / 6; o.push([L / 2 + 0.85 * cos(a), 1.45 + 0.85 * sin(a)]), frame.push([L / 2 + 1.12 * cos(a), 1.45 + 1.1 * sin(a)]) }
+    o.push([L / 2 + 0.85, 1.45]), frame.push([L / 2 + 1.16, 1.5])
+    g.use(M.marble, 0xd8cdba).shape(frame.reverse(), [], (a, b) => [a, b, S.arena - 0.03], true).use(M.planks, 0x6e5a46).shape(o.reverse(), [], (a, b) => [a, b, S.arena - 0.05], true)
+  }
   g.use(M.marble, OLD).box(L / 2, S.podium - 0.3, S.arena, L, 0.3, 0.4, { skip: 'left right bottom' }).box(L / 2, S.podium, S.arena + 0.16, L, 0.86, 0.16, { skip: 'left right bottom' })
 }
 function seatsFar(g, L) {
@@ -214,7 +286,7 @@ function promenade(g, L, level, seed, { roof = true } = {}) {
     for (let a = 0; a < L - 0.01; ) {
       let b = a + r.range(1.1, 1.9)
       if (L - b < 0.7) b = L
-      for (const [p, q] of [[S.prom + 0.4, 58.9], [58.9, S.outer - 0.45]]) g.use(r() < 0.8 ? M.marblefloor : M.limestone, vary(r, 0xd8cebc, 0.1, 0.03)).quad([a, S.promY, q - 0.006], [b - 0.006, S.promY, q - 0.006], [b - 0.006, S.promY, p], [a, S.promY, p])
+      for (const [p, q] of [[S.prom + 0.4, 58.9], [58.9, S.outer - 0.45]]) g.use(r() < 0.9 ? M.marblefloor : M.marble, vary(r, 0xd8cebc, 0.1, 0.03)).quad([a, S.promY, q - 0.006], [b - 0.006, S.promY, q - 0.006], [b - 0.006, S.promY, p], [a, S.promY, p])
       a = b
     }
     g.use(M.dirt, 0x75695a), slab(S.promY - 0.015, S.prom + 0.3, S.outer - 0.4)
@@ -380,7 +452,7 @@ export function cavea(m) {
   }
   for (const c of [0, 1]) {
     const L = c ? S.curve : S.bay, k = c ? S.outer / S.ref : 1, id = c ? 'c-' : 's-', w = (step, fn) => curved(c, step, fn), steps = [1.4, 3, 9]
-    const kinds = { seats1: [11], seats2: [23], seats3: [37], seats4: [58, { worn: 0.3 }], gate: [41, { gate: true }], vom: [53, { vom: true }], ...(c ? {} : { mouth: [53, { vom: true, real: true }] }) }
+    const kinds = { seats2: [23], seats3: [37], ...(c ? {} : { seats1: [11], seats4: [58, { worn: 0.3 }] }), gate: [41, { gate: true }], vom: [53, { vom: true }], ...(c ? {} : { mouth: [53, { vom: true, real: true }] }) }
     for (const [n, [seed, o]] of Object.entries(kinds)) add(id + n, [w(1.4, (g) => seatsFine(g, L, seed + c, o)), w(3, (g) => seatsMid(g, L, seed + c, { ...o })), w(9, (g) => seatsMid(g, L, seed + c, { split: 1 })), w(9, (g) => seatsFar(g, L))], { far0: 34 })
     for (const s of [1, 2]) add(id + 'prom' + s, [0, 1, 2, 3].map((l) => w(steps[l] ?? 9, (g) => (l < 3 ? promenade(g, L, l, s * 7 + c, { roof: !c }) : distant(g, L, c)))), { far0: 40, far1: 190 })
     for (const [n, kind, seed] of [['g-open', 'open', 3], ['g-blocked', 'blocked', 7], ['g-shop', 'shop', 6], ['g-stair', 'stair', 10], ['g-gallery', 'gallery', 9]]) add(id + n, [0, 1, 2].map((l) => w(steps[l], (g) => ground(g, L, k, kind, l, seed))), { far0: 70, far1: 270 })

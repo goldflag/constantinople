@@ -10,9 +10,13 @@ import { PI, TAU, abs, atan2, cos, hypot, lerp, sin } from '../../kit/geom.js'
 import * as P from '../../kit/parts.js'
 import * as I from './icons.js'
 import { archBands, band, domeSkin, doorFrame, drum, revetment, ridge, sawtooth, tileSlope } from './lib.js'
-import { archFace, conch, curtain, cylinder, crown, roundel } from './pictures.js'
+import { CRIMSON, PURPLE, carpet, furnish, throne, velum } from './court.js'
+import { peacock } from './murals.js'
+import { archFace, conch, cylinder, crown, roundel } from './pictures.js'
 
 const A = 8, SIDE = 2 * A * Math.tan(PI / 8), W = 2.45, SP = 5.6, R = 2.65, ZC = 9.6, RO = 3.4
+/** Outline of the hall at floor level, a little inside its outer walls. */
+export const footprint = () => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((k) => [-1.45, -0.9, -0.45, 0, 0.45, 0.9, 1.45].map((f) => at(k, (RO - 0.3) * sin(f), ZC + (RO - 0.3) * cos(f))))
 const at = (k, x, z) => { const a = (k * PI) / 4; return [x * cos(a) + z * sin(a), -x * sin(a) + z * cos(a)] }
 const TOP = 9.2, DRUM = 4.2, DR = 8.05, EAVE = SP + 3.1
 export const HALL_REACH = ZC + RO
@@ -20,8 +24,8 @@ export const HALL_REACH = ZC + RO
 export function chrysotriklinos(L, { doors = [0, 3] } = {}) {
   const gold = [M.goldmosaic, 0xe9efff], pale = [M.proconnesian, 0xf6efe2], m = L.m
   const eight = [0, 1, 2, 3, 4, 5, 6, 7]
-  P.column(m, 'ct-jamb', { h: 5.35, r: 0.2, shaft: M.porphyry, kind: 'corinthian', cap: 0.6, base: 0.26, interior: true })
-  P.column(m, 'ct-jamb2', { h: 5.35, r: 0.2, shaft: M.verde, kind: 'corinthian', cap: 0.6, base: 0.26, interior: true })
+  P.column(m, 'ct-jamb', { h: 5.35, r: 0.2, shaft: M.porphyry, kind: 'basket', cap: 0.6, base: 0.26, interior: true })
+  P.column(m, 'ct-jamb2', { h: 5.35, r: 0.2, shaft: M.verde, kind: 'basket', cap: 0.6, base: 0.26, interior: true })
   const side8 = (g, k, fn) => g.at(0, 0, 0, (k * PI) / 4, () => fn(k))
   // ---------------------------------------------------------------- piers, apses
   const T0 = 8.42, T1 = 9.55, TH = 2.15 // passage from apse to apse
@@ -32,15 +36,17 @@ export function chrysotriklinos(L, { doors = [0, 3] } = {}) {
       g.use(...pale)
       g.prism([...front, at(n, -W, T0), at(k, W, T0)], 0, TH + 0.7, { top: false })
       g.prism([...front, at(n, -R, ZC), at(k, R, ZC)], TH + 0.7, SP - 0.45, { top: false, bottom: true })
-      g.use(M.brick, 0xf0d3bc).prism([at(k, R, T1), at(n, -R, T1), at(n, -RO, 11.05), at(k, RO, 11.05)], 0, TH + 0.7, { top: false })
+      g.use(M.rosso, 0xf8e8de).prism([at(k, R, T1), at(n, -R, T1), at(n, -RO, 11.05), at(k, RO, 11.05)], 0, TH + 0.7, { top: false })
       // Little barrel over the passage.
       const a = at(k, W + 0.1, (T0 + T1) / 2), b = at(n, -W - 0.1, (T0 + T1) / 2), len = hypot(b[0] - a[0], b[1] - a[1])
-      g.at((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, atan2(b[0] - a[0], b[1] - a[1]), () => g.use(...gold).barrel(0, TH - 0.05, 0, (T1 - T0) / 2, len + 0.5, { seg: 10 }))
+      g.at((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, atan2(b[0] - a[0], b[1] - a[1]), () => g.use(...gold).barrel(0, TH - 0.05, 0, (T1 - T0) / 2, len + 0.04, { seg: 12 }))
     }
     for (const k of eight) side8(g, k, () => {
       const back = pale
       // Lunette and jambs of the arch facing the hall.
       g.at(-SIDE / 2, 0, ZC, () => g.use(M.brick, 0xdcb79c).wall(SIDE, SP - 0.5, TOP - SP + 0.5, ZC - A, [{ x: SIDE / 2, y: SP - 0.5, w: 2 * W, h: 0.5, arch: 1 }], { mats: { back: gold, reveal: gold }, seg: 28 }))
+      // The arch runs straight on, the pier under it slants back towards the wider apse: the underside of what stands over.
+      for (const s of [-1, 1]) { const p = [[s * (W - 0.01), SP - 0.5, A], [s * (R + 0.03), SP - 0.5, ZC], [s * (W - 0.01), SP - 0.5, ZC]]; g.use(...pale).poly(s > 0 ? p : p.reverse()) }
       const door = doors.includes(k), dead = k === 2 || k === 4
       const o = door ? [{ x: (PI / 2) * RO, y: 0, w: 2.1 * (RO / R), h: 3.2, arch: 0 }] : dead ? [] : [{ x: (PI / 2) * RO, y: 2.9, w: 1.7, h: 1.6, arch: 1 }]
       g.at(0, 0, ZC, () => {
@@ -103,7 +109,11 @@ export function chrysotriklinos(L, { doors = [0, 3] } = {}) {
         put(base, (s) => {
           I.gemBand(s, -3.6, 3.6, 0.13, 0.2, { base: k % 2 ? 0x2f4f8f : 0x8a2a25 })
           // Jewelled cross among vines on gold.
-          for (const f of [-1, 1]) I.vine(s, f > 0 ? 0.55 : -2.6, f > 0 ? 2.6 : -0.55, 0.62, 0.55)
+          for (const f of [-1, 1]) {
+            I.vine(s, f > 0 ? 0.5 : -3.3, f > 0 ? 3.3 : -0.5, 0.36, 0.3), I.vine(s, f > 0 ? 0.95 : -2.3, f > 0 ? 2.3 : -0.95, 2.22, 0.34)
+            if (k % 2) s.at(f * 1.35, 0.72, 1.12, () => peacock(s), { flip: f > 0 })
+            else s.at(f * 1.5, 0.72, 1.0, () => I.beasts.stag(s), { flip: f > 0 })
+          }
           s.fill(0x7c2620, [[-0.17, 0.35], [0.17, 0.35], [0.1, 2.75], [-0.1, 2.75]]).fill(I.LIGHT, [[-0.13, 0.38], [0.13, 0.38], [0.07, 2.7], [-0.07, 2.7]])
           s.fill(0x7c2620, [[-0.78, 1.62], [0.78, 1.62], [0.78, 1.98], [-0.78, 1.98]]).fill(I.LIGHT, [[-0.75, 1.66], [0.75, 1.66], [0.75, 1.94], [-0.75, 1.94]])
           for (let i = 0; i < 9; i++) s.ellipse([0x2f5f9f, 0x9c2a26, 0x2e7a56][i % 3], 0, 0.52 + i * 0.26, 0.05, 0.065, 0, 10)
@@ -132,6 +142,7 @@ export function chrysotriklinos(L, { doors = [0, 3] } = {}) {
       for (let i = 0; i < 90; i++) { const q = 0.5 + 2.1 * ((i * 0.618034) % 1), a = i * 2.39996; if (abs(sin(2 * a)) < 0.3 && q < 2.3) continue; s.at(q * sin(a), q * cos(a), 0.075, () => { for (const t of [0, PI / 4]) s.fill(I.LIGHT, [[-1, 0], [0, -0.3], [1, 0], [0, 0.3]].map(([x, y]) => [x * cos(t * 2) - y * sin(t * 2), x * sin(t * 2) + y * cos(t * 2)])) }) }
       for (let i = 0; i < 4; i++) s.at(0, 0, 1, () => { s.fill(0x7c2620, [[-0.13, 0], [0.13, 0], [0.33, 2.3], [-0.33, 2.3]]).fill(I.LIGHT, [[-0.1, 0], [0.1, 0], [0.28, 2.25], [-0.28, 2.25]]); for (let j = 0; j < 5; j++) s.ellipse([0x2f5f9f, 0x9c2a26, 0x2e7a56][j % 3], 0, 0.42 + j * 0.42, 0.06 + j * 0.016, 0.1, 0, 10) }, { r: (i * PI) / 2 })
       s.ellipse(I.LIGHT, 0, 0, 0.3).ellipse(0x9c2a26, 0, 0, 0.2)
+      for (let i = 0; i < 4; i++) s.at(0, 0, 1, () => s.at(0, 7.5, 3.9, () => I.angel(s, { robe: [0x6b2f5a, 0x2f4f7f][i % 2] }), { r: PI }), { r: (i * PI) / 2 + PI / 4 + PI / 16 })
       // Sixteen jewelled ribs with garlands between them.
       for (let i = 0; i < 16; i++) s.at(0, 0, 1, () => {
         s.fill(0x3f6b45, [[-0.09, 3.1], [0.09, 3.1], [0.26, 11.6], [-0.26, 11.6]]).fill(I.LIGHT, [[-0.045, 3.1], [0.045, 3.1], [0.12, 11.6], [-0.12, 11.6]])
@@ -223,36 +234,20 @@ export function chrysotriklinos(L, { doors = [0, 3] } = {}) {
       // Rods and curtains of purple silk in the arches; the throne apse keeps its curtain fully open.
       g.use(M.gilt, 0xf0d9a4).tube([[-W, 4.55, A + 0.62], [W, 4.55, A + 0.62]], 0.03, { seg: 8 })
       for (let i = 0; i <= 8; i++) g.use(M.gilt, 0xf0d9a4).at(-W + 0.35 + (i * (2 * W - 0.7)) / 8, 4.55, A + 0.62, () => g.lathe([[0.045, -0.02], [0.06, 0], [0.045, 0.02], [0.03, 0]], { seg: 8 }))
-      const tint = [0x6f2146, 0x7b2a30, 0x5a2350, 0x7b2a30][k % 4]
-      for (const s of [-1, 1]) g.at(s * (W - 0.42), 0.02, A + 0.62, () => curtain(g, s, 1.5, 4.5, { tint }))
     })
   })
+  for (const [n, c] of [['a', PURPLE], ['b', CRIMSON]]) m.proto('ct-velum-' + n, [[9, 0], [80, 1]].map(([far, lod]) => ({ far, build: (g) => { for (const s of [-1, 1]) velum(g, s * (W - 0.4), s * 0.22, 4.5, { tint: c, mode: 'tied', tie: 0.4, folds: 9, lod, rod: false, seed: 6 + s, spots: lod ? 0 : 2 }) } })), { interior: true })
+  for (const k of eight) { const [x, z] = at(k, 0, A + 0.62); L.instance('ct-velum-' + (k % 2 ? 'b' : 'a'), x, 0, z, (k * PI) / 4) }
+  // Stools and benches of the court, candlesticks beside the throne and the doors.
+  const near = (k, kind, x, z, yaw, o) => { const [a, b] = at(k, x, z); furnish(L, kind, a, 0, b, (k * PI) / 4 + yaw, { near: 9, ...o }) }
+  for (const q of [-1, 1]) { near(4, 'candelabrum', q * 1.45, 7.6, 0, { h: 1.75, light: 1.8 }); near(0, 'candelabrum', q * 3.0, 7.55, 0, { h: 1.75, light: 1.4 }); near(4, 'standard', q * 2.95, 7.5, PI, { h: 3.4, tint: PURPLE }) }
+  near(6, 'settle', 0, 11.75, PI, { cloth: CRIMSON }); for (const k of [2, 6]) near(k, 'brazier', 0, 7.2, 0, {})
+  for (const q of [-1, 1]) near(1, 'faldstool', q * 1.35, ZC + 0.9, q * -PI / 2, { cloth: PURPLE })
   // ---------------------------------------------------------------- throne, Pentapyrgion, organ, table
   L.part('throne', { interior: true, solid: false }, (g) => side8(g, 4, () => {
     g.collidable(() => { for (let i = 0; i < 3; i++) g.use(i === 2 ? M.porphyry : M.marble, i === 2 ? 0xffffff : 0xf4eddf).box(0, i * 0.17, 10.35 + i * 0.16, 3.9 - i * 0.5, 0.17, 2.7 - i * 0.3, { bevel: 0.02 }) })
-    g.use(M.cloth, 0x7a2030).box(0, 0.51, 10.2, 1.5, 0.012, 1.9).box(0, 0.345, 9.05, 1.5, 0.012, 0.25)
-    g.at(0, 0.51, 10.95, PI, () => {
-      const gilt = [M.gilt, 0xffe2a6]
-      g.use(...gilt)
-      // Seat between turned posts, high rounded back, footstool.
-      g.box(0, 0.16, 0, 1.5, 0.4, 0.8, { bevel: 0.03 })
-      for (const s of [-1, 1]) for (const z of [-0.36, 0.36]) {
-        const h = z < 0 ? 2.25 : 1.05
-        g.lathe([[0.09, 0], [0.1, 0.05], [0.06, 0.12], [0.085, 0.25], [0.055, 0.4], [0.075, 0.6], [0.05, h * 0.8], [0.07, h * 0.86], [0.05, h * 0.9], [0.09, h * 0.95], [0.08, h], [0, h + 0.09]], { x: s * 0.72, z, seg: 16 })
-      }
-      for (const s of [-1, 1]) { g.box(s * 0.72, 0.84, 0, 0.1, 0.07, 0.72, { bevel: 0.02 }); for (let i = 0; i < 4; i++) g.lathe([[0.025, 0], [0.035, 0.12], [0.02, 0.28]], { x: s * 0.72, y: 0.56, z: -0.24 + i * 0.16, seg: 8 }) }
-      const back = [[-0.68, 0.5], [0.68, 0.5], [0.68, 1.7], ...Array.from({ length: 11 }, (_, i) => [0.68 * cos((i * PI) / 11), 1.7 + 0.5 * sin((i * PI) / 11)]), [-0.68, 1.7]]
-      g.at(0, 0, -0.37, () => g.prismY(back, 0.08))
-      const s = new I.Sheet()
-      s.fill(0x5a1c3a, back.map(([x, y]) => [x * 0.86, 0.62 + (y - 0.5) * 0.88]))
-      for (let i = 0; i < 26; i++) { const t = i / 26, a = t * TAU; s.ellipse([I.LIGHT, 0x2f5f9f, 0x2e7a56][i % 3], 0.63 * cos(a), 1.32 + 0.72 * sin(a) * (sin(a) > 0 ? 1 : 0.95), 0.03, 0.03, 0, 8) }
-      s.fill(I.LIGHT, [[-0.05, 0.85], [0.05, 0.85], [0.03, 1.95], [-0.03, 1.95]]).fill(I.LIGHT, [[-0.36, 1.42], [0.36, 1.42], [0.36, 1.52], [-0.36, 1.52]])
-      I.lay(g, s, (x, y, l) => [x, y, -0.325 + l], { step: 1 })
-      g.use(M.cloth, 0x7d2140).box(0, 0.56, 0.02, 1.34, 0.17, 0.7, { bevel: 0.07 })
-      g.use(M.cloth, 0x2c4f8c).at(0, 0.73, 0.02, PI / 2, () => g.tube([[-0.3, 0.07, 0.62], [0.3, 0.07, 0.62]], 0.09, { seg: 12 }).tube([[-0.3, 0.07, -0.62], [0.3, 0.07, -0.62]], 0.09, { seg: 12 }))
-      g.use(...gilt).box(0, 0, 0.78, 1.0, 0.16, 0.42, { bevel: 0.02 })
-      g.use(M.cloth, 0x7d2140).box(0, 0.16, 0.78, 0.92, 0.05, 0.36, { bevel: 0.02 })
-    })
+    g.at(0, 0.51, 9.98, PI / 2, () => carpet(g, 1.1, 1.7, { y: 0.012 }))
+    g.at(0, 0.51, 10.95, PI, () => throne(g, 0, { w: 1.62, d: 0.86, cloth: PURPLE }))
     g.collider(() => g.box(0, 0.4, 10.95, 1.7, 1.4, 1.0))
   }))
   const pentapyrgion = (g) => {
@@ -284,7 +279,7 @@ export function chrysotriklinos(L, { doors = [0, 3] } = {}) {
     tower(0, 0, 0.34, 0.72, 2.56)
     g.collider(() => g.box(0, 0, 0, w, 2.6, d))
   }
-  const organ = (g) => {
+  const greatOrgan = (g) => {
     // Table organ with gilded pipes and paired bellows.
     g.use(M.gilt, 0xf6dba2).box(0, 0, 0, 1.7, 0.85, 0.8, { bevel: 0.03 }).box(0, 0.85, 0, 1.85, 0.12, 0.92, { bevel: 0.03 })
     for (const r of [0, 1]) for (let i = 0; i < 13; i++) { const h = 1.45 - i * 0.075 - r * 0.12, x = -0.74 + i * 0.123; g.use(M.gilt, r ? 0xf0ead8 : 0xffe6ac).lathe([[0.022, 0], [0.045, 0.09], [0.045, h], [0.052, h + 0.02]], { x, y: 0.97, z: 0.12 - r * 0.16, seg: 10 }) }
@@ -293,7 +288,7 @@ export function chrysotriklinos(L, { doors = [0, 3] } = {}) {
   }
   L.part('pentapyrgion', { interior: true }, (g) => {
     side8(g, 5, () => g.at(0, 0, ZC + 1.35, PI, () => pentapyrgion(g)))
-    side8(g, 3 + 3 * 0 + 4, () => g.at(1.0, 0, ZC + 1.2, PI, () => organ(g)))
+    side8(g, 3 + 3 * 0 + 4, () => g.at(1.0, 0, ZC + 1.2, PI, () => greatOrgan(g)))
     side8(g, 1, () => {
       // Folding table with silver plate.
       g.at(0, 0, ZC + 0.9, () => { g.use(M.gilt, 0xf6dba2).lathe([[0.95, 0], [1.0, 0.03], [1.0, 0.07], [0.94, 0.09], [0, 0.09]], { y: 0.76, seg: 36 }); for (let i = 0; i < 4; i++) g.at(0, 0, 0, (i * PI) / 2 + 0.4, () => g.tube([[0, 0, 0.62], [0, 0.3, 0.5], [0, 0.55, 0.62], [0, 0.77, 0.7]], 0.035, { seg: 8 })); for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6; g.use(M.gilt, 0xeceae2).lathe([[0.05, 0], [0.13, 0.015], [0.16, 0.035], [0.12, 0.02], [0, 0.015]], { x: 0.68 * sin(a), y: 0.85, z: 0.68 * cos(a), seg: 18 }) } g.use(M.gilt, 0xffe6ac).lathe([[0.1, 0], [0.12, 0.02], [0.04, 0.08], [0.04, 0.16], [0.2, 0.26], [0.24, 0.36], [0.22, 0.36], [0.17, 0.27], [0, 0.22]], { y: 0.85, seg: 24 }); g.collider(() => g.cyl(0, 0, 0, 0.95, 0.9, { seg: 10 })) })

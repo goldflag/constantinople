@@ -169,7 +169,7 @@ add(
     { x: 0, z: -5.98, w: 12, d: 9, party: FREE, roof: { kind: 'flat', parapet: 0.12 }, floors: [f(3.4, '', { back: '. d', left: 'o . o', right: 'o . o' })] }],
     extra: (g, l) => {
       for (const [x, z, r] of [[-2.9, -10.4, 2.3], [2.9, -8.6, 1.7], [2.9, -12.4, 1.7]]) lowDome(g, l, x, 3.5, z, r)
-      F.chimney(g, l, -5.2, 5.4, -14, { h: 1.6, w: 0.8 })
+      F.chimney(g, l, -5.2, 3.9, -14, { h: 3.1, w: 0.8 })
     } },
   { name: 'bath-02', kind: 'bath', w: 9, d: 12, zones: ['dense', 'urban', 'harbour'], weight: 0.3, skin: 'limestone', blocks: [
     { x: 0, z: 0, w: 9, d: 12, party: FREE, roof: { kind: 'flat', parapet: 0.14 }, floors: [f(3.5, 'i A i', { left: 'o o o', right: 'o . o', back: 'd . o' })] }],
@@ -183,7 +183,7 @@ add(
     { x: 0, z: -6.98, w: 20, d: 13, party: FREE, roof: { kind: 'flat', parapet: 0.12 }, floors: [f(4.6, '', { back: 'd . o . o', left: 'o . o . o', right: 'o . o . o' })] }],
     extra: (g, l) => {
       for (const [x, z, r] of [[-5, -13.2, 3.7], [4.6, -10.8, 2.5], [4.6, -16.6, 2.3], [8.4, -13.6, 1.1]]) lowDome(g, l, x, 4.7, z, r)
-      F.chimney(g, l, -8.6, 6.4, -18.6, { h: 2.4, w: 1 })
+      F.chimney(g, l, -8.6, 4.6, -18.6, { h: 4.2, w: 1 })
     } },
   { name: 'church-01', kind: 'church', w: 9.4, d: 15, zones: ['parish'], weight: 1, blocks: [], extra: church(9.4, 13, 1), boxes: [{ x: 0, z: -7, w: 9.4, d: 14, h: 7 }], sag: 0 },
   { name: 'church-02', kind: 'church', w: 7.6, d: 13.5, zones: ['parish'], weight: 1, blocks: [], extra: chapel(7.6, 11.5), boxes: [{ x: 0, z: -6.4, w: 7.6, d: 12.8, h: 6 }], sag: 0 },
@@ -204,8 +204,8 @@ function terraceLife(g, level, s, c) {
   const px = -w / 2 + 0.5, L = w * 0.55, pz = z0 + 0.6, D = b.d * 0.42
   g.use(M.reed, 0xd9c493)
   g.quad([px, y + 2.28, pz + D], [px + L, y + 2.2, pz + D], [px + L, y + 2.25, pz], [px, y + 2.3, pz]).quad([px, y + 2.28, pz], [px + L, y + 2.23, pz], [px + L, y + 2.18, pz + D], [px, y + 2.26, pz + D])
-  if (level > 1) return
   for (const a of [0, 1]) for (const e of [0, 1]) g.use(M.timber, F.BEAM[0]), F.beam(g, [px + 0.1 + a * (L - 0.2), y, pz + 0.1 + e * (D - 0.2)], [px + 0.1 + a * (L - 0.2), y + 2.2, pz + 0.1 + e * (D - 0.2)], 0.09, 0.09)
+  if (level > 1) return
   if (!level) for (let i = 0; i <= 4; i++) F.beam(g, [px - 0.15, y + 2.17, pz + 0.1 + (i / 4) * (D - 0.2)], [px + L + 0.15, y + 2.13, pz + 0.1 + (i / 4) * (D - 0.2)], 0.07, 0.07)
   // Washing line
   const za = z1 - 1.1, h = 1.75
@@ -349,7 +349,7 @@ function openShed(w, d) {
     if (level > 1) return
     F.eaves(g, -w / 2 - 0.2, w / 2 + 0.2, 2.75, -d + 0.1, d + 0.1, 0.62, level)
     g.use(M.timber, F.BEAM[0])
-    for (let i = 0; i < 3; i++) F.beam(g, [(i - 1) * (w / 2 - 0.1), -0.5, -0.05], [(i - 1) * (w / 2 - 0.1), 2.1, -0.05], 0.13, 0.13)
+    for (let i = 0; i < 3; i++) F.beam(g, [(i - 1) * (w / 2 - 0.1), -1.5, -0.05], [(i - 1) * (w / 2 - 0.1), 2.1, -0.05], 0.13, 0.13)
     F.beam(g, [-w / 2 - 0.1, 2.08, -0.05], [w / 2 + 0.1, 2.08, -0.05], 0.12, 0.14)
     if (!level) for (let i = 0; i < 40; i++) {
       const k = i % 10, y = 0.08 + Math.floor(i / 10) * 0.14
@@ -359,7 +359,7 @@ function openShed(w, d) {
 }
 /** Timber gallery along the upper floor of a range of cells. */
 function gallery(w, y) {
-  return (g, level) => F.balcony(g, level, 0, y, w - 0.6, 1.25, { rail: 'bars', roof: 2.3, struts: false, pots: true, cloth: 0xd9cfb6 }) && (level < 2 && Array.from({ length: 8 }, (_, i) => (g.use(M.timber, F.BEAM[1]), F.beam(g, [lerp(-w / 2 + 0.5, w / 2 - 0.5, i / 7), -0.5, 1.15], [lerp(-w / 2 + 0.5, w / 2 - 0.5, i / 7), y - 0.18, 1.15], 0.15, 0.15))))
+  return (g, level) => F.balcony(g, level, 0, y, w - 0.6, 1.25, { rail: 'bars', roof: 2.3, struts: false, pots: true, cloth: 0xd9cfb6 }) && (level < 2 && Array.from({ length: 8 }, (_, i) => (g.use(M.timber, F.BEAM[1]), F.beam(g, [lerp(-w / 2 + 0.5, w / 2 - 0.5, i / 7), -2.4, 1.15], [lerp(-w / 2 + 0.5, w / 2 - 0.5, i / 7), y - 0.18, 1.15], 0.15, 0.15))))
 }
 function lowDome(g, level, x, y, z, r) {
   const seg = [28, 14, 8, 6][level], low = level > 1

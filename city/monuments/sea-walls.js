@@ -9,7 +9,7 @@ import { M } from '../kit/materials.js'
 import { abs, hypot, lerp, max, min, random } from '../kit/geom.js'
 import { geo, ground, heading, seaRun } from './walls/place.js'
 import { level } from './walls/blachernae.js'
-import { letters, stairFlight } from './walls/parts.js'
+import { letters, stairFlight, tidy } from './walls/parts.js'
 import { blindArches, gateRoads, inscription, lay, segments, spolia, wallGate } from './walls/single.js'
 import { riprap } from './walls/shore.js'
 import { register, tower } from './walls/towers.js'
@@ -123,6 +123,7 @@ export default function build(m) {
   })
   // Joins the wall of Blachernae: a short piece with the same walk level is part of that tower.
   notes(m, done, H)
+  tidy(m)
 }
 function notes(m, done, H) {
   const at = (k, re, d, t = 0) => {
@@ -130,11 +131,13 @@ function notes(m, done, H) {
     return { eye: [g.x + nor[0] * d + dir[0] * t, g.z + nor[1] * d + dir[1] * t], g }
   }
   const stop = (id, k, re, d, t, title, note, pitch = 0.12) => {
-    const { eye, g } = at(k, re, d, t)
+    // On dry ground: from the water's edge back towards the wall
+    let { eye, g } = at(k, re, d, t)
+    while (!/plateia/.test(id) && H(...eye) < 0.25 && d > 7) ({ eye, g } = at(k, re, --d, t))
     m.stop(id, { title, x: eye[0], y: max(0.3, H(...eye), /plateia/.test(id) ? 1.6 : 0) + 0.03, z: eye[1], yaw: heading(eye, [g.x, g.z]), pitch, note })
   }
-  stop('sea-wall-studios', 'marmaraWest', /John Studios|Psamath/i, 7.5, 9, 'Sea wall on the Marmara', 'Waves reach the foot of this wall in winter. Column shafts from older buildings were laid through it as headers. Emperor Theophilos rebuilt long stretches before 842 and had his name set into the masonry.')
-  stop('sea-wall-hodegetria', 'marmaraEast', /Hodegetria/i, 7, 10, 'Gate of the Hodegetria', 'A small sea gate below the monastery that kept the icon of the Virgin attributed to St Luke.')
+  stop('sea-wall-studios', 'marmaraWest', /John Studios|Psamath/i, 11, 4.5, 'Sea wall on the Marmara', 'Waves reach the foot of this wall in winter. Column shafts from older buildings were laid through it as headers. Emperor Theophilos rebuilt long stretches before 842 and had his name set into the masonry.')
+  stop('sea-wall-hodegetria', 'marmaraEast', /Hodegetria/i, 11, -4.5, 'Gate of the Hodegetria', 'A small sea gate below the monastery that kept the icon of the Virgin attributed to St Luke.')
   stop('sea-wall-plateia', 'goldenHorn', /Plateia/i, 17, 5.4, 'Plateia Gate on the Golden Horn', 'On this side the wall stands back from the water. The strip of shore between served as a landing place and market.')
-  stop('sea-wall-eugenius', 'goldenHorn', /Eugen/i, 15, 12, 'Gate of Eugenius', 'The city end of the great chain was fastened at the tower next to this gate. Raised between here and Galata, it closed the Golden Horn to enemy fleets.')
+  stop('sea-wall-eugenius', 'goldenHorn', /Eugen/i, 17, 4, 'Gate of Eugenius', 'The city end of the great chain was fastened at the tower next to this gate. Raised between here and Galata, it closed the Golden Horn to enemy fleets.')
 }

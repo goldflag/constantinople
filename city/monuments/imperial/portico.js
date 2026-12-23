@@ -25,7 +25,7 @@ export function bay(kind, L, seed, level) {
       return
     }
     const seg = fine ? 14 : 6
-    g.use(M.bands, vary(r, 0xf6ecdc, 0.04)).wall(L, -1.5, Q.top + 1.44, Q.wall, openings(kind, L), { seg, caps: false, mats: { reveal: [M.brick, 0xefdccb], back: [M.fresco, vary(r, 0xe0d0b6, 0.03)] } })
+    g.use(M.bands, vary(r, 0xf6ecdc, 0.04)).wall(L, -1.5, Q.top + 1.44, Q.wall, openings(kind, L), { seg, caps: false, mats: { reveal: [M.brick, 0xefdccb], back: [M.plaster, vary(r, 0xeadfca, 0.03)] } })
     // outside: shallow piers and arches
     g.use(M.brick, vary(r, 0xf2e2d2, 0.05)).box(0, -1.5, 0.08, 0.7, Q.top + 0.6, 0.2, { bevel: fine ? 0.02 : 0, skip: 'back bottom' })
     g.use(M.marble, 0xdcd1be).sweep(P.prof('cornice', 0.4, 0.3), [[0, 0], [L, 0]], { y: Q.top - 0.38, caps: false })
@@ -91,7 +91,7 @@ export function corner(level) {
     g.use(M.bands, 0xf6ecdc)
     const face = (fn) => { g.at(-d, 0, 0, 0, () => fn(false)); g.at(0, 0, 0, PI / 2, () => fn(true)) }
     face(() => {
-      g.use(M.bands, 0xf6ecdc).wall(d, -1.5, top + 1.5, Q.wall, [], { caps: false, mats: { back: [M.fresco, 0xe0d0b6] } })
+      g.use(M.bands, 0xf6ecdc).wall(d, -1.5, top + 1.5, Q.wall, [], { caps: false, mats: { back: [M.plaster, 0xeadfca] } })
       if (fine) { g.use(M.brick, 0xf4dac8).arch(d / 2, 3.6, 0.02, 1.5, 0.36, 0.08, { seg: 20 }); g.use(M.marble, 0xdcd1be).box(d / 2, 0, -Q.wall - 0.02, d, 2.35, 0.04) }
       g.use(M.marble, 0xdcd1be).sweep(P.prof('cornice', 0.42, 0.32), [[0, 0], [d, 0]], { y: top - 0.4 })
     })

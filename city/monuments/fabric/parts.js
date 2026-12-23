@@ -25,8 +25,8 @@ export function beam(g, a, b, w, h, { ends = true, skip = '' } = {}) {
   if (!skip.includes('r')) face(1, -1, 1, 1, h)
   if (!skip.includes('l')) face(-1, 1, -1, -1, h)
   if (ends) {
-    g.poly([P(a, -1, -1), P(a, -1, 1), P(a, 1, 1), P(a, 1, -1)])
-    g.poly([P(b, 1, -1), P(b, 1, 1), P(b, -1, 1), P(b, -1, -1)])
+    g.poly([P(a, 1, -1), P(a, 1, 1), P(a, -1, 1), P(a, -1, -1)])
+    g.poly([P(b, -1, -1), P(b, -1, 1), P(b, 1, 1), P(b, 1, -1)])
   }
   return g
 }
@@ -509,7 +509,7 @@ export function doorFill(g, level, o, { tint = WOOD[1], style = 'stone', ajar = 
     beam(g, [x - X - 0.2, topOf(o) + t / 2, 0], [x + X + 0.2, topOf(o) + t / 2, 0], 0.16, t)
     for (const s of [-1, 1]) board(g, x + s * (X + 0.05), y, -0.04, 0.12, h, 0.09)
   }
-  if (step) g.use(M.limestone, 0xd9cdb9).box(x, y - 0.4, 0.14, w + 0.34, 0.4 + 0.02, 0.46, { bevel: level ? 0 : 0.025, skip: 'back bottom' })
+  if (step) g.use(M.limestone, 0xd9cdb9).box(x, y - 1.1, 0.14, w + 0.34, 1.1 + 0.02, 0.46, { bevel: level ? 0 : 0.025, skip: 'back bottom' })
   // Leaves
   const two = w > 1.5, lw = two ? X : w, z = -0.13
   for (const s of two ? [-1, 1] : [r() < 0.5 ? 1 : -1])
@@ -637,6 +637,7 @@ export function hanging(g, level, x, y, z, w, h, tint) {
   const seed = g.rand() * 9, nu = level ? 2 : 10
   const f = (u, v) => [x + (u - 0.5) * w, y - h * v - (v > 0.9 ? 0.03 * sin(u * 9 + seed) : 0), z + 0.055 + 0.025 * sin(u * 14 + seed) * v + 0.02 * sin(u * 5 + seed * 2) * v]
   g.surf(nu, level ? 1 : 4, (u, v) => f(u, 1 - v), { uv: (u, v) => [u * w, v * h] })
+  g.surf(nu, level ? 1 : 4, (u, v) => { const p = f(u, 1 - v); return [p[0], p[1], p[2] - 0.004] }, { flip: true, uv: (u, v) => [u * w, v * h] }) // the other side of the cloth
   g.surf(level ? 1 : 6, 1, (u, v) => [x + (u - 0.5) * w, y - h * 0.3 * v, z - 0.045], { flip: false, uv: (u, v) => [u * w, v * 0.3] })
   g.quad([x - w / 2, y, z + 0.055], [x + w / 2, y, z + 0.055], [x + w / 2, y, z - 0.045], [x - w / 2, y, z - 0.045])
   return g

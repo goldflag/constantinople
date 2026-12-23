@@ -13,7 +13,10 @@ export default function build(m) {
     podium(g, 5.8, 3, 0.3, 0.4, { level: l, mat: M.marble, tint: 0xdcd2c0 })
     const y0 = 0.9, w = 2.3, r = 0.86, seg = [56, 24, 10][l]
     g.use(M.marble, 0xe0d6c4).box(0, y0, 0, w + 0.7, 0.34, w + 0.7, { bevel: l ? 0 : 0.03 }).box(0, y0 + 0.34, 0, w, 1.75, w, { bevel: l ? 0 : 0.02 }).box(0, y0 + 2.09, 0, w + 0.55, 0.3, w + 0.55, { bevel: l ? 0 : 0.06 })
-    if (!l) cut(g, ['FORTVNAE', 'REDVCI OB', 'DEVICTOS', 'GOTHOS'], 0.19, y0 + 1.78, w / 2 + 0.003, { width: 1.8 })
+    if (!l) { // worn mouldings of base and cornice, the chipped corners of the block
+      g.sweep(P.prof('base', 0.3, 0.2), [[-w / 2, w / 2], [w / 2, w / 2], [w / 2, -w / 2], [-w / 2, -w / 2]], { y: y0 + 0.34, closed: true }).sweep(P.prof('cornice', 0.26, 0.2), [[-w / 2, w / 2], [w / 2, w / 2], [w / 2, -w / 2], [-w / 2, -w / 2]], { y: y0 + 1.83, closed: true })
+    }
+    if (!l) cut(g, ['FORTVNAE', 'REDVCI OB', 'DEVICTOS', 'GOTHOS'], 0.17, y0 + 1.7, w / 2 + 0.003, { width: 1.7 })
     const y1 = y0 + 2.39
     g.use(M.marble, 0xe0d6c4).lathe([[1.16, 0], [1.2, 0.16], [1.12, 0.32], [1.0, 0.38], [0.98, 0.48], [1.05, 0.58], [0.98, 0.68], [0.9, 0.72]], { y: y1, seg })
     // monolith of Proconnesian marble weathered grey

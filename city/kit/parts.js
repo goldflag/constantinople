@@ -1,6 +1,8 @@
 // Shared architectural parts. Functions taking `g` draw in the current frame, functions taking `m` register a proto.
 import { M } from './materials.js'
 import { PI, TAU, abs, clamp, cos, hypot, lerp, max, min, pow, sin, smooth, sqrt } from './geom.js'
+import * as C from './columns.js'
+import { carving, drawCarving } from './carving.js'
 
 /** Moulding sections for g.sweep: [out, up] from bottom to top, for a unit height; scale with prof(). */
 export const profiles = {
@@ -27,130 +29,68 @@ export function acanthus(g, w, h, curl = 0.3, detail = 1) {
   g.surf(nu, nv, (u, v) => point(u, v, 0))
   if (detail > 1) g.surf(nu, nv, (u, v) => point(u, v, -0.035 * h * (1 - v * 0.4)), { flip: true })
 }
-function volute(g, r, turns = 1.9, thick = 0.3) {
-  const p = []
-  for (let i = 0; i <= 40; i++) {
-    const t = i / 40, a = t * turns * TAU, q = r * pow(1 - t, 0.9) + r * 0.1
-    p.push([q * cos(a), q * sin(a), r * 0.25 * t])
-  }
-  g.tube(p, r * thick, { seg: 7, end: r * thick * 0.5 })
-}
-/** Capital standing on y = 0, lower radius r, height h. kinds: corinthian, composite, basket, impost, ionic, doric. level 0 fine … 2 box. */
+/**
+ * Kinds of capitals and where the city had them. All are carved by tools/carve after the pieces that survive (see kit/carving.js):
+ * corinthian   two rows of large-toothed acanthus, about 400–520: streets, forums, reused pieces everywhere
+ * fine         the same with fine-toothed acanthus: state monuments around 400–450 (Golden Gate, column of Marcian)
+ * composite    Theodosian composite: eggs and large volutes over fine-toothed leaves (Stoudios, forum basilicas)
+ * windblown    composite with leaves turned aside by the wind, later fifth century
+ * cistern      Corinthian left unfinished: leaves only blocked out
+ * basket       bowl under openwork, sixth century       fold        eight-lobed, Sts Sergius and Bacchus
+ * polyeuktos   vase and palmettes on a pyramid          impost      cross and vines on a trapezoid, sixth century
+ * byzantine    shallow impost capital with feathered leaves and interlace, ninth to eleventh century
+ * ionic        ionic cushion; when taller than 1.5 r it carries its impost in the same piece      doric       plain
+ * none         nothing: the capital is a piece of its own, placed on the shaft by the caller
+ */
+const CARVED = { corinthian: 'corinthian', fine: 'fine', composite: 'composite', windblown: 'blown', cistern: 'cistern', basket: 'basket', fold: 'fold', polyeuktos: 'polyeuktos', impost: 'impost', byzantine: 'middle' }
+/** Capital standing on y = 0, lower radius r, height h. kinds: above. level 0 near, 1 middle, 2 and 3 outlines for the distance. */
 export function capital(g, r, h, kind = 'corinthian', mat = M.marble, level = 0) {
-  const top = r * 1.42, ab = h * 0.13
+  if (kind === 'none') return g
   g.use(mat, 0xf6f1e6)
-  if (level >= 2) return g.box(0, 0, 0, r * 2.3, h, r * 2.3)
   if (kind === 'doric') {
-    return g.lathe([[r, 0], [r * 1.04, h * 0.1], [r * 1.04, h * 0.2], [r * 1.36, h * 0.6], [r * 1.36, h * 0.66]], { seg: 32 }).box(0, h * 0.66, 0, r * 2.9, h * 0.34, r * 2.9, { bevel: 0.01 })
+    if (level > 1) return g.lathe([[r * 0.6, 0], [r, 0], [r * 1.36, h * 0.6], [r * 1.36, h * 0.66]], { seg: 8 }).box(0, h * 0.66, 0, r * 2.9, h * 0.34, r * 2.9)
+    return g.lathe([[r * 0.6, 0], [r, 0], [r * 1.05, h * 0.08], [r * 1.05, h * 0.16], [r * 1.01, h * 0.2], [r * 1.1, h * 0.36], [r * 1.24, h * 0.5], [r * 1.35, h * 0.58], [r * 1.38, h * 0.64], [r * 1.34, h * 0.67], [r, h * 0.67]], { seg: level ? 16 : 32, crease: 0.7 }).box(0, h * 0.66, 0, r * 2.9, h * 0.34, r * 2.9, { bevel: level ? 0 : 0.01 })
   }
-  if (kind === 'impost' || kind === 'basket') {
-    // Block that turns from the round shaft into a square top, faces covered with undercut foliage.
-    const bulge = kind === 'basket' ? 0.24 : 0.08
-    const body = (q, u, v) => {
-      const a = (u - 0.5) * (PI / 2), s = max(abs(cos(a)), abs(sin(a)))
-      const k = lerp(r, (top * 1.02) / s, smooth(0, 1, v)) * (1 + bulge * sin(PI * v) * (1 - v * 0.4))
-      return [k * sin(a) * q, v * (h - ab), k * cos(a) * q]
-    }
-    g.around(4, () => g.surf(level ? 6 : 14, level ? 4 : 10, (u, v) => body(1, u, v)))
-    if (!level) {
-      // Vine stems and leaves standing free of the block.
-      const lift = 1.045
-      g.around(4, () => {
-        for (const s of [-1, 1]) {
-          const p = []
-          for (let i = 0; i <= 22; i++) {
-            const t = i / 22, v = 0.1 + 0.78 * t
-            p.push(body(lift, 0.5 + s * (0.06 + 0.36 * t + 0.07 * sin(t * TAU * 1.5)), v))
-          }
-          g.tube(p, r * 0.045, { seg: 6 })
-          for (const [t, k] of [[0.18, 0.34], [0.42, 0.42], [0.68, 0.46], [0.9, 0.36]]) {
-            const c = body(lift - 0.02, 0.5 + s * (0.05 + 0.38 * t), 0.1 + 0.72 * t)
-            g.at(c[0], c[1], c[2], Math.atan2(c[0], c[2]), () => acanthus(g, r * k * 1.3, r * k * 1.25, 0.32, 2), { roll: -s * 0.75 * (1 - t), pitch: -0.12 })
-          }
-        }
-        const c = body(1.05, 0.5, 0.46)
-        g.at(c[0], c[1], c[2], 0, () => {
-          g.lathe([[0, 0], [r * 0.3, 0], [r * 0.3, r * 0.03], [r * 0.24, r * 0.06]], { seg: 20 })
-        }, { pitch: PI / 2 })
-      })
-    }
-    return g.box(0, h - ab, 0, top * 2.06, ab, top * 2.06, { bevel: level ? 0 : ab * 0.12 })
+  if (kind === 'ionic') {
+    const low = h > r * 1.5 ? min(h * 0.42, r) : h
+    drawCarving(g, 'ionic', level, [r, low, r])
+    return h > low ? g.at(0, low, 0, () => imposed(g, r, h - low, level)) : g
   }
-  // Bell with two rows of leaves, corner volutes and a concave abacus.
-  g.lathe([[r * 0.98, 0], [r * 1.05, h * 0.02], [r * 1.05, h * 0.06], [r * 0.93, h * 0.1], [r * 0.95, h * 0.5], [r * 1.12, h * 0.8], [r * 1.24, h * 0.87]], { seg: level ? 12 : 32 })
-  const leaves = level ? 1 : 2
-  if (kind !== 'ionic') {
-    for (const [n, y, k, off] of [[8, 0.07, 0.44, 0], [8, 0.1, 0.66, PI / 8]])
-      g.around(n, () => g.at(0, y * h, r * 0.95, () => acanthus(g, r * (k > 0.5 ? 0.82 : 0.86), h * k, k > 0.5 ? 0.42 : 0.5, leaves)), off)
-  }
-  const big = kind === 'composite' || kind === 'ionic'
-  g.around(4, () => {
-    const q = r * (big ? 0.34 : 0.21), R = r * (big ? 1.32 : 1.42), y = h * (big ? 0.74 : 0.78)
-    for (const s of [-1, 1])
-      g.at(0, y, R, () => {
-        g.at(-s * q * 0.55, 0, 0, s * (PI / 2 - 0.35), () => (level ? g.cyl(0, -q * 0.6, 0, q * 0.7, q * 1.2, { seg: 6 }) : volute(g, q)))
-      })
-    if (!level && !big) for (const s of [-1, 1]) g.at(s * r * 0.36, h * 0.72, r * 1.06, s * 0.5, () => volute(g, r * 0.13))
-  }, PI / 4)
-  // Abacus with concave sides.
-  const ring = [], n = level ? 4 : 10
-  for (let k = 0; k < 4; k++)
-    for (let i = 0; i < n; i++) {
-      const t = i / n, a = (k * PI) / 2 + PI / 4, b = a + PI / 2, R = top * 1.32
-      const x = lerp(sin(a), sin(b), t) * R, z = lerp(cos(a), cos(b), t) * R, dent = 1 - 0.16 * sin(PI * t)
-      ring.push([x * dent, z * dent])
-    }
-  g.prism(ring, h - ab, h - ab * 0.45, { bottom: true })
-  g.prism(ring.map(([x, z]) => [x * 1.05, z * 1.05]), h - ab * 0.45, h, { bottom: true })
+  if (!CARVED[kind]) throw new Error('Unknown capital: ' + kind)
+  return drawCarving(g, CARVED[kind], level, [r, h / carving(CARVED[kind]).H, r])
+}
+/** Impost block in the current material: 1.25 r half width below, 1.75 r above, h high, a ring with a cross on every side. plain: without carving. */
+export function imposed(g, r, h, level = 0, plain = h < r * 0.3) {
+  if (!plain) return drawCarving(g, 'block', level, [r, h / carving('block').H, r])
+  const a = r * 1.25, b = r * 1.75
+  if (level > 1) return g.box(0, 0, 0, b * 1.9, h, b * 1.9)
+  for (let k = 0; k < 4; k++) g.at(0, 0, 0, (k * PI) / 2, () => g.quad([-a, 0, a], [a, 0, a], [b * 0.98, h * 0.72, b * 0.98], [-b * 0.98, h * 0.72, b * 0.98]))
+  return g.quad([-a, 0, -a], [a, 0, -a], [a, 0, a], [-a, 0, a]).box(0, h * 0.72, 0, b * 2, h * 0.28, b * 2, { bevel: level ? 0 : min(0.012, h * 0.05) })
 }
 /**
  * Column proto with base, shaft (entasis, astragals) and capital: total height h, shaft radius r at the foot.
  * options: shaft material and tint, capital kind, plinth false, collar (bronze rings, as in Hagia Sophia), impost block height.
  */
-export function column(m, name, { h, r, shaft = M.marble, tint = 0xffffff, kind = 'corinthian', cap = r * 2.5, base = r * 1.05, collar = false, impost = 0, flutes = 0, interior = false, stone = M.marble } = {}) {
+export function column(m, name, { h, r, shaft = M.marble, tint = 0xffffff, kind = 'corinthian', cap = r * (kind === 'ionic' ? 1.5 : 2.5), base = r * 1.05, collar = false, impost = 0, flutes = 0, interior = false, stone = M.marble } = {}) {
   const build = (level) => (g) => {
     const seg = [36, 16, 8][level], sh = h - base - cap - impost
     g.use(stone, 0xf2ede2)
-    if (level < 2) {
-      const p = base
-      g.box(0, 0, 0, r * 2.75, p * 0.34, r * 2.75, { bevel: level ? 0 : 0.012 })
-      g.lathe(level ? [[r * 1.34, p * 0.34], [r * 1.36, p * 0.55], [r * 1.12, p * 0.75], [r * 1.1, p]]
-        : [[r * 1.26, 0.34], [r * 1.35, 0.38], [r * 1.38, 0.46], [r * 1.35, 0.54], [r * 1.24, 0.58], [r * 1.24, 0.61], [r * 1.14, 0.66], [r * 1.13, 0.72], [r * 1.2, 0.78], [r * 1.2, 0.8], [r * 1.25, 0.84], [r * 1.25, 0.9], [r * 1.16, 0.95], [r * 1.09, 1]].map(([a, b]) => [a, b * p]), { seg })
-    } else g.box(0, 0, 0, r * 2.5, base, r * 2.5)
+    C.base(g, r, base, level, { seg })
     g.use(shaft, tint)
-    const prof = []
-    const n = level ? 2 : 10
-    for (let i = 0; i <= n; i++) {
-      const t = i / n
-      prof.push([r * (1 - 0.14 * pow(t, 1.8)), base + sh * t])
-    }
-    if (!level) {
-      prof.unshift([r * 1.09, base], [r * 1.09, base + r * 0.09])
-      prof[2][1] = base + r * 0.2
-      const t = base + sh
-      prof[prof.length - 1][1] = t - r * 0.28
-      prof.push([r * 0.86, t - r * 0.2], [r * 0.95, t - r * 0.16], [r * 0.95, t - r * 0.03], [r * 0.9, t])
-    }
-    if (flutes && !level)
-      g.surf(flutes * 6, 10, (u, v) => {
-        const f = (u * flutes) % 1, q = r * (1 - 0.14 * pow(v, 1.8)) * (1 - 0.07 * sqrt(max(0, 1 - pow(abs(f - 0.5) * 2.3, 2))))
-        return [q * sin(u * TAU), base + sh * v, q * cos(u * TAU)]
-      })
-    else g.lathe(prof, { seg, crease: 0.9 })
+    const line = C.shaft(r, base, base + sh, level)
+    if (flutes && !level) {
+      // fluted body between the plain foot and neck
+      const a = base + r * 0.26, b = base + sh - r * 0.34
+      g.lathe(line.filter(([, y]) => y <= a + 1e-6), { seg, crease: 0.9 }).lathe(line.filter(([, y]) => y >= b - 1e-6), { seg, crease: 0.9 })
+      g.surf(flutes * 6, 10, (u, v) => C.ringPoint(u, C.fluted(u, r * (1 - 0.14 * pow((lerp(a, b, v) - base) / sh, 1.8)), flutes), lerp(a, b, v)))
+    } else g.lathe(line, { seg, crease: 0.9 })
     if (collar && level < 2) {
       g.use(M.bronze, 0xd9b27a)
       for (const y of [base + r * 0.05, base + sh - r * 0.3]) g.lathe([[r * 1.02, 0], [r * 1.13, r * 0.04], [r * 1.13, r * 0.2], [r * 1.02, r * 0.24]], { y, seg })
     }
-    g.at(0, base + sh, 0, () => capital(g, r * 0.88, cap, kind, stone, level))
-    if (impost) {
-      g.use(stone, 0xf0eadd)
-      const a = r * 1.25, b = r * 1.75
-      g.at(0, h - impost, 0, () => {
-        if (level > 1) return g.box(0, 0, 0, b * 2, impost, b * 2)
-        for (let k = 0; k < 4; k++) g.at(0, 0, 0, (k * PI) / 2, () => g.quad([-a, 0, a], [a, 0, a], [b, impost * 0.72, b], [-b, impost * 0.72, b]))
-        g.box(0, impost * 0.72, 0, b * 2.02, impost * 0.28, b * 2.02, { bevel: level ? 0 : 0.01 })
-      })
-    }
+    const low = kind === 'ionic' && impost ? min(cap, r * 0.95) : cap, top = h - base - sh - low // only one block over an ionic cushion
+    g.at(0, base + sh, 0, () => capital(g, r * 0.88, low, kind, stone, level && level * 2 - 1))
+    if (impost) g.at(0, h - top, 0, () => imposed(g.use(stone, 0xf0eadd), r, top, level && level * 2 - 1, kind === 'cistern' || impost < r * 0.3))
   }
   return m.proto(name, [{ far: 18, build: build(0) }, { far: 90, build: build(1) }, { build: build(2) }], { shadow: 1, solid: 'cylinder', solidScale: 0.85, interior })
 }
@@ -178,11 +118,13 @@ export function glazing(g, o, z = -0.25, { bars = 0, frame = 0, mat = M.marble }
   }
 }
 /** Double door in the local XY plane, hinged at ±w/2, standing on y = 0. open in radians (0 = shut). Collides only when nearly shut. */
-export function doors(g, w, h, { open = 1.35, mat = M.bronze, tint = 0xc9a070, panels = 4, thick = 0.09 } = {}) {
-  // The scan of bronze is brown-gold already: a strong tint on top of it turns to rust, so only a third of it is used.
-  const wood = mat === M.planks || mat === M.timber, soft = mat === M.bronze ? 0.35 : 1
-  const by = (k) => [16, 8, 0].reduce((c, b) => c | (min(255, lerp(255, (tint >> b) & 255, soft) * k) << b), 0)
+export function doors(g, w, h, { open = 1.35, mat: given = M.bronze, tint = 0xc9a070, panels = 4, thick = 0.09 } = {}) {
+  // The scan of bronze is blotched like rust on large leaves: they take the calmer worn gilding, darkened to brown metal.
+  const mat = given === M.bronze ? M.gilt : given, wood = mat === M.planks || mat === M.timber, soft = given === M.bronze ? 0.74 : 1
+  const by = (k) => [16, 8, 0].reduce((c, b) => c | (min(255, ((tint >> b) & 255) * soft * k) << b), 0)
   // Frame rubbed bright by hands, panels a little darker, edges in between.
+  // Shut leaves leave a hair of light at the hinges and between them: a dark board within closes it.
+  if (Math.abs(open) < 0.05) g.use(mat, by(0.5)).box(0, -0.03, 0, w + 0.05, h + 0.07, thick * 0.3, { bevel: 0 })
   const bright = by(1.06), dark = by(wood ? 0.86 : 0.8), core = thick * 0.42, L = w / 2 - 0.01
   const sw = clamp(L * 0.15, 0.06, 0.19), rail = min(sw * 1.05, (h / panels) * 0.2), rise = clamp(L * 0.034, 0.018, 0.038)
   const ph = (h - 0.04 - rail) / panels, pw = L - sw * 2, nail = clamp(L * 0.02, 0.011, 0.024)

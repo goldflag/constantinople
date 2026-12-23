@@ -171,6 +171,18 @@ export function plants(m, { far = 55 } = {}) {
   const green = [0xe6f0c0, 0xcfdca4, 0xf0eebc], dry = [0xfff2cc, 0xfaeab8, 0xf0e4b4]
   m.proto('tuft-green', [{ far: far * 0.45, build: tuft(46, 0.22, 0.4, green, 3) }, { far, build: tuft(12, 0.2, 0.4, green, 4) }], { shadow: false })
   m.proto('tuft-dry', [{ far: far * 0.45, build: tuft(52, 0.28, 0.62, dry, 5) }, { far, build: tuft(13, 0.26, 0.6, dry, 6) }], { shadow: false })
+  // Chips and fallen stones, half sunk in the ground: a scatter about 2.4 m long
+  const bits = (n, seg, seed) => (g) => {
+    const r = random(seed)
+    for (let i = 0; i < n; i++) {
+      const s = 0.035 + 0.15 * r() ** 2.6, x = (r() - 0.5) * 2.4, z = (r() + r() - 1) * 0.75, k = r() * 9
+      g.use(r.chance(0.2) ? M.brick : M.limestone, r.pick([0xd8cebc, 0xc6bca8, 0xe4dac8, 0xb8ae9c]), 0.9, 0.85).at(x, s * 0.22, z, r() * 6.283, () => g.surf(seg, seg >> 1, (u, v) => {
+        const a = u * 2 * PI, b = (v - 0.5) * PI, q = s * (1 + 0.2 * sin(a * 2 + k) + 0.13 * sin(a * 3 + k * 2 + b * 2)), c = Math.max(-0.62, Math.min(0.55, sin(b)))
+        return [q * 1.25 * sin(a) * cos(b), q * c, q * 0.9 * cos(a) * cos(b)]
+      }))
+    }
+  }
+  m.proto('bits', [{ far: 20, build: bits(15, 8, 77) }, { far: 60, build: bits(9, 5, 77) }], { shadow: false })
   // A shrub or a drape of ivy: leaves scattered over a hemisphere or a hanging sheet.
   const leaf = (g, p, n, s, rnd) => {
     const a = rnd() * TAU, u = [cos(a), sin(a) * 0.6, sin(a) * 0.5], k = hypot(...u), t = u.map((v) => (v / k) * s)
@@ -188,17 +200,19 @@ export function plants(m, { far = 55 } = {}) {
     }
   }
   m.proto('shrub', [{ far: 40, build: shrub(300, 0.045, 7) }, { far: 160, build: shrub(60, 0.1, 8) }], { shadow: 1 })
-  // Ivy: 2 m wide, hangs or climbs 2.6 m along a wall whose face is z = 0.
+  // Ivy: about 3 m wide, climbs up to 2.6 m along a wall whose face is z = 0. A closed mat above the root, ragged and thin at the top.
   const ivy = (n, s, seed) => (g) => {
-    const rnd = random(seed), tint = [0x5f7a45, 0x4f6a3c, 0x7a8c50, 0x6c7d45]
-    const arms = Array.from({ length: 7 }, () => ({ x: rnd.range(-0.9, 0.9), h: rnd.range(0.9, 2.6), w: rnd.range(0.12, 0.42), p: rnd() * 6 }))
+    const rnd = random(seed), tint = [0x5f7a45, 0x4f6a3c, 0x7a8c50, 0x6c7d45, 0x58703f]
+    const top = (x) => max(0.25, (1.75 + 0.5 * sin(x * 2.1 + 0.6) + 0.32 * sin(x * 5.3 + 2) + 0.16 * sin(x * 11)) * sqrt(max(0, 1 - (x / 1.62) ** 2)))
+    if (n > 300) for (let i = 0; i < 7; i++) { const x = -1.15 + i * 0.38; g.use(M.timber, 0x8a7a62, 0.8, 0.6).tube(Array.from({ length: 6 }, (_, q) => [x * (0.25 + 0.75 * (q / 5) ** 0.6) + 0.07 * sin(q * 2.3 + i), (q / 5) * top(x) * 0.9 - 0.05, 0.025]), 0.013, { seg: 4, caps: false }) }
     for (let i = 0; i < n; i++) {
-      const r = rnd.pick(arms), t = rnd() ** 0.7, y = t * r.h, x = r.x + sin(t * 4 + r.p) * 0.22 + rnd.range(-1, 1) * r.w * (1.15 - t)
-      g.use(M.grass, rnd.pick(tint), rnd.range(0.55, 1.05), 0.45 + 0.55 * rnd())
-      leaf(g, [x, y, 0.03 + rnd() * 0.13], [rnd.range(-0.4, 0.4), 0.35, 0.85], s * rnd.range(0.7, 1.25), rnd)
+      const x = rnd.range(-1.55, 1.55), h = top(x), t = rnd() ** 1.25, y = t * h * (rnd.chance(0.08) ? 1.18 : 1)
+      if (t > 0.6 && sin(x * 9 + y * 4) + sin(y * 7 - x * 3) > 0.9) continue
+      g.use(M.grass, rnd.pick(tint), rnd.range(0.6, 1.1), 0.5 + 0.5 * rnd())
+      leaf(g, [x, y, 0.03 + rnd() * 0.12 * (1.2 - t)], [rnd.range(-0.4, 0.4), 0.35, 0.85], s * rnd.range(0.65, 1.3), rnd)
     }
   }
-  m.proto('ivy', [{ far: 40, build: ivy(520, 0.05, 9) }, { far: 170, build: ivy(110, 0.11, 9) }], { shadow: 1 })
+  m.proto('ivy', [{ far: 40, build: ivy(860, 0.062, 9) }, { far: 170, build: ivy(190, 0.13, 9) }], { shadow: 1 })
 }
 
 // ------------------------------------------------------------------ inscriptions
@@ -256,3 +270,5 @@ export function loophole(m, name) {
     { far: 420, build: slit },
   ], { shadow: false })
 }
+/** Leaves out the prototypes that were registered with a set but stand nowhere in this model. Last step of a build. */
+export const tidy = (m) => { for (const [name, p] of m.protos) if (!p.instances.length) m.protos.delete(name) }

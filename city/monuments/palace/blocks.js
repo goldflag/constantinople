@@ -6,6 +6,8 @@ import { PI, abs, atan2, ceil, floor, hypot, max, min, round, cos, sin } from '.
 import * as P from '../../kit/parts.js'
 import { archBands, band, domeSkin, rect, ridge, roof, sawtooth, tileSlope } from './lib.js'
 import { height } from './ground.js'
+import * as I from './icons.js'
+import { picture } from './murals.js'
 
 export const NEAR = 34, MID = 120, FAR = 400, FOOT = 5
 const DARK = [M.brick, 0x241c17], SKIN = [M.bands, 0xf0dcc8], WALL = [M.plaster, 0xf0e0c8]
@@ -103,11 +105,22 @@ export function register(m) {
   })
   // Theophilos's Sigma (half-round portico, open to +Z, centre of the curve at the origin) in front of his three-apsed hall.
   lods(m, 'pg-triconch', (g, lod) => {
-    const half = { start: PI / 2, sweep: PI, seg: [8, 16, 36][lod], crease: lod > 1 ? 0.6 : 0.2 }, n = 15, h = 9.8, X = 6.2, zc = -19
+    const half = { start: PI / 2, sweep: PI, seg: [8, 16, 36][lod], crease: lod > 1 ? 0.6 : 0.2 }, h = 9.8, X = 6.2, zc = -19
     g.use(M.marblefloor, 0xe6ddcd).lathe([[13.2, -FOOT], [13.2, 0.02], [0, 0.02]], half)
-    for (let i = 0; i < n; i++) { const a = PI / 2 + ((i + 0.5) * PI) / n, x = 9.5 * sin(a), z = 9.5 * cos(a); g.use(i % 5 === 2 ? M.verde : M.marble, 0xf6ece2).cyl(x, 0.2, z, 0.23, 3.5, { seg: [6, 9, 18][lod], top: 0.2 }); if (lod) { g.use(M.marble, 0xf2ede2).at(x, 0.02, z, a, () => g.box(0, 0, 0, 0.62, 0.2, 0.62)); g.at(x, 3.66, z, a, () => P.capital(g, 0.21, 0.42, lod > 1 ? 'corinthian' : 'ionic', M.marble, lod > 1 ? 1 : 2)) } }
     g.use(M.marble, 0xf0eadd).lathe([[9.2, 4.1], [9.82, 4.1], [9.82, 4.4], [9.95, 4.55], [9.05, 4.55], [9.2, 4.4], [9.2, 4.1]].reverse(), half)
-    g.use(...SKIN).lathe([[13.2, -FOOT], [13.2, 6.1]], half).use(M.plaster, 0xf2e6d2).lathe([[12.6, 6.1], [12.6, 0]], half).use(M.fresco, 0x9c4a3a).lathe([[12.58, 1.2], [12.58, 0]], half)
+    g.use(...SKIN).lathe([[13.2, -FOOT], [13.2, 6.1]], half).use(M.plaster, 0xf2e6d2).lathe([[12.6, 6.1], [12.6, 0]], half)
+    // Its wall was faced with marbles of many colours (Theophanes Continuatus III.42).
+    if (!lod) g.use(M.proconnesian, 0xf0e6d6).lathe([[12.58, 4.4], [12.58, 0]], half)
+    else {
+      const k = lod > 1 ? 18 : 9, on = (r, y1, y0, u0, u1, mat, tint = 0xffffff) => g.use(mat, tint).lathe([[r, y1], [r, y0]], { start: PI / 2 + u0, sweep: u1 - u0, seg: 3 })
+      g.use(M.proconnesian, 0xf4ead8).lathe([[12.58, 5.2], [12.58, 0]], half)
+      for (let i = 0; i < k; i++) {
+        const u = (i * PI) / k, v = ((i + 1) * PI) / k, e = 0.018
+        on(12.565, 2.7, 0.42, u + e, v - e, [M.verde, M.rosso, M.porphyry][i % 3])
+        if (lod > 1) on(12.55, 2.3, 0.82, u + e * 2.6, v - e * 2.6, i % 3 === 1 ? M.giallo : M.proconnesian), on(12.565, 3.7, 3.05, u + e, v - e, i % 2 ? M.giallo : M.rosso)
+      }
+      if (lod > 1) for (const [y, h] of [[0, 0.3], [2.82, 0.14], [3.8, 0.16]]) g.use(M.marble, 0xf4ecdd).lathe([[12.6, y + h], [12.5, y + h], [12.48, y + h * 0.6], [12.52, y], [12.6, y]], half)
+    }
     g.use(M.rooftile).lathe([[13.4, 6.15], [8.8, 4.62]], half).use(M.planks, 0xa88d70).lathe([[8.8, 4.55], [13.2, 6.0]], half)
     for (const s of [-1, 1]) g.use(...SKIN).at(s * 11.2, 0, 0, () => g.poly([[-s * 1.4, 4.5, 0], [s * 2, 4.5, 0], [s * 2, 6.1, 0]].map(([x, y, z]) => [x, y, z])[s > 0 ? 'slice' : 'reverse']())).box(s * 12.9, -FOOT, -0.3, 0.6, FOOT + 6.1, 0.6)
     // The hall: square centre, three conches, roofs of gilded bronze.
@@ -123,10 +136,12 @@ export function register(m) {
     // Three doors of the hall in the wall of the Sigma (one bronze, two of ivory in the source).
     for (const a of [-0.36, 0, 0.36]) g.at(0, 0, 0, PI + a, () => { const w = a ? 1.6 : 2.4, y = a ? 3 : 3.8; g.use(a ? M.marble : M.bronze, a ? 0xe8dcc0 : 0xcba878).box(0, 0, 12.5, w, y, 0.12, { skip: 'bottom' }); if (lod) { g.use(M.marble, 0xf0e9da).box(0, y, 12.42, w + 0.7, 0.32, 0.3); for (const s of [-1, 1]) g.box(s * (w / 2 + 0.17), 0, 12.42, 0.34, y, 0.26) } })
   })
+  // Its fifteen columns of Dokimian marble.
+  lods(m, 'pg-sigma-col', (g, lod) => { g.use(M.marble, 0xf2e4e2).cyl(0, 0.2, 0, 0.23, 3.5, { seg: [6, 9, 18][lod], top: 0.2 }); if (lod) { g.use(M.marble, 0xf2ede2).box(0, 0, 0, 0.62, 0.2, 0.62); g.at(0, 3.66, 0, () => P.capital(g, 0.21, 0.42, lod > 1 ? 'corinthian' : 'ionic', M.marble, lod > 1 ? 1 : 2)) } })
   // Garden kiosk on four marble columns.
   lods(m, 'pg-kiosk', (g, lod) => {
     g.use(M.marble, 0xe6dfd0).box(0, -FOOT, 0, 5, FOOT + 0.3, 5, { bevel: lod > 1 ? 0.02 : 0 })
-    for (const x of [-1, 1]) for (const z of [-1, 1]) { g.use(M.proconnesian).cyl(x * 1.9, 0.3, z * 1.9, 0.17, 2.5, { seg: lod > 1 ? 14 : 6, top: 0.15 }); if (lod) g.at(x * 1.9, 2.75, z * 1.9, () => P.capital(g, 0.15, 0.34, 'ionic', M.marble, lod > 1 ? 1 : 2)) }
+    for (const x of [-1, 1]) for (const z of [-1, 1]) { g.use(M.proconnesian).cyl(x * 1.9, 0.3, z * 1.9, 0.17, lod ? 2.5 : 2.85, { seg: lod > 1 ? 14 : 6, top: 0.15 }); if (lod) g.at(x * 1.9, 2.75, z * 1.9, () => P.capital(g, 0.15, 0.34, 'ionic', M.marble, lod > 1 ? 1 : 2)) }
     for (let k = 0; k < 4; k++) g.at(0, 0, 0, (k * PI) / 2, () => g.at(-2.2, 0, 2.2, () => { g.use(M.brick, 0xf0d3bc).wall(4.4, 3.1, 1.75, 0.5, [{ x: 2.2, y: 3.1, w: 3.2, h: 0.02, arch: 0.72 }], { seg: lod > 1 ? 12 : 5, caps: false }) }))
     roof(g, -2.2, -2.2, 2.2, 2.2, 4.85, 1.2, { kind: 'hip', lod: lod > 1 ? 1 : 0, soffit: lod > 0 })
   }, tent(4.6, 4.8, 1.2, 3.1))
@@ -150,6 +165,24 @@ export function register(m) {
     g.use(M.paving, 0xddd2c0).quad([-w, top, w], [w, top, w], [w, top, -w], [-w, top, -w])
   })
 }
+/** Three of the Forty Martyrs of Sebaste, side by side with cross and crown: v = 0, 1, 2. Fills the painted field of a gallery bay. */
+export function martyrs(m, v) {
+  const name = 'pg-martyrs' + v
+  const draw = (tol) => (g) => {
+    const s = new I.Sheet(), robe = [0xdfe6ea, 0xe6d6b8, 0xc9d5c9], cloak = [0x9a3f34, 0x4f6f8f, 0x6f8052, 0x7c5a7a, 0xa87c3a]
+    s.rect(0x84402f, -1.7, 0, 1.7, 1.7).rect(0x35507a, -1.62, 0.08, 1.62, 1.62).rect(0x7f8a52, -1.62, 0.08, 1.62, 0.3)
+    for (let k = -1; k <= 1; k++) {
+      const i = v * 3 + k + 1
+      s.at(k * 1.04, 0.14, 1.32, () => I.saint(s, { robe: robe[i % 3], mantle: cloak[(i * 2 + v) % 5], attribute: 'cross', hair: [0x5a3a26, 0x33221a, 0xb9b2a2][i % 3], old: i % 3 === 2, beard: [0x5a3a26, 0, 0xc9c3b4][i % 3] }))
+      // crown held out from above
+      s.ellipse(0x4a2016, k * 1.04 + 0.3, 1.34, 0.1, 0.055, 0, 14).ellipse(0xe0bc68, k * 1.04 + 0.3, 1.34, 0.088, 0.045, 0, 14).ellipse(0x35507a, k * 1.04 + 0.3, 1.345, 0.058, 0.02, 0, 12)
+    }
+    I.lay(g, s, (x, y, l) => [x, y, l], { step: 9, lift: 0.004, per: 0.0004, tol, mat: M.plaster, fade: 0.24 })
+  }
+  if (!m.protos.has(name)) m.proto(name, [{ far: 13, build: draw(0.0034) }, { far: 50, build: draw(0.012) }], { shadow: 0 })
+  return name
+}
+export const pictures = (m, names) => names.map((n) => picture(m, n))
 /** Stepped bay, 4.8 m long, with its high end at y = 0: falls towards +X or, mirrored, towards −X. */
 function steps(m, drop, down) {
   const name = `pg-gal-${down ? 'down' : 'up'}${round(drop * 100)}`
@@ -164,7 +197,18 @@ function gallery(g, w, lod, drop) {
     // Back wall, painted inside; base wall under the open side.
     g.use(...SKIN).quad([w / 2, -FOOT - drop, b - 0.55], [-w / 2, -FOOT - drop, b - 0.55], [-w / 2, H, b - 0.55], [w / 2, H, b - 0.55])
     g.use(M.plaster, 0xf2e6d2).quad([-w / 2, -drop, b], [w / 2, -drop, b], [w / 2, H - 0.3, b], [-w / 2, H - 0.3, b])
-    if (lod) { g.use(M.fresco, 0x9c4a3a).quad([-w / 2, -drop, b + 0.012], [w / 2, -drop, b + 0.012], [w / 2, 1.1, b + 0.012], [-w / 2, 1.1, b + 0.012]); if (!drop && lod > 1) { g.use(M.marble, 0xf0e9da).box(0, 1.1, b + 0.03, w, 0.07, 0.07, { skip: 'left right back' }); g.use(M.fresco, 0xe6d3a8).quad([-1.7, 1.4, b + 0.012], [1.7, 1.4, b + 0.012], [1.7, 3.1, b + 0.012], [-1.7, 3.1, b + 0.012]); g.use(M.fresco, 0x4d6a52); for (const [x0, y0, x1, y1] of [[-1.7, 1.4, 1.7, 1.48], [-1.7, 3.02, 1.7, 3.1], [-1.7, 1.48, -1.62, 3.02], [1.62, 1.48, 1.7, 3.02]]) g.quad([x0, y0, b + 0.015], [x1, y0, b + 0.015], [x1, y1, b + 0.015], [x0, y1, b + 0.015]) } }
+    // Marble slabs below, a framed field of paint above; the pictures in the fields are pieces of their own (see way).
+    if (lod) {
+      const flat = (mat, tint, x0, y0, x1, y1, l = 0.012) => g.use(mat, tint).quad([x0, y0, b + l], [x1, y0, b + l], [x1, y1, b + l], [x0, y1, b + l])
+      flat(M.proconnesian, 0xf0e6d6, -w / 2, -drop, w / 2, 1.1)
+      if (lod > 1 && !drop) {
+        for (let i = 0; i < 3; i++) flat([M.rosso, M.verde, M.giallo][i], 0xffffff, (i / 3 - 0.5) * w + 0.13, 0.28, ((i + 1) / 3 - 0.5) * w - 0.13, 0.98, 0.016)
+        g.use(M.marble, 0xf0e9da).box(0, 1.1, b + 0.03, w, 0.07, 0.07, { skip: 'left right back' }).box(0, 0, b + 0.02, w, 0.17, 0.05, { skip: 'left right back bottom' })
+        flat(M.plaster, 0xf0dcb4, -1.7, 1.4, 1.7, 3.1)
+        for (const [x0, y0, x1, y1] of [[-1.7, 1.4, 1.7, 1.48], [-1.7, 3.02, 1.7, 3.1], [-1.7, 1.48, -1.62, 3.02], [1.62, 1.48, 1.7, 3.02]]) flat(M.plaster, 0x84402f, x0, y0, x1, y1, 0.015)
+        flat(M.plaster, 0x6a3329, -w / 2, 3.45, w / 2, 3.72), flat(M.plaster, 0xe8d2a0, -w / 2, 3.42, w / 2, 3.45), flat(M.plaster, 0xe8d2a0, -w / 2, 3.72, w / 2, 3.75)
+      }
+    }
     g.use(M.bands, 0xead6c2).quad([-w / 2, -FOOT - drop, f + 0.32], [w / 2, -FOOT - drop, f + 0.32], [w / 2, drop ? 0.9 : 0, f + 0.32], [-w / 2, drop ? 0.9 : 0, f + 0.32])
     if (drop) { g.quad([w / 2, -drop, f - 0.1], [-w / 2, -drop, f - 0.1], [-w / 2, 0.9, f - 0.1], [w / 2, 0.9, f - 0.1]).quad([-w / 2, 0.9, f + 0.32], [w / 2, 0.9, f + 0.32], [w / 2, 0.9, f - 0.1], [-w / 2, 0.9, f - 0.1]) } else if (lod) g.use(M.marble, 0xf0e9da).box(0, 0, f + 0.1, w - 0.4, 0.92, 0.12, { skip: 'left right bottom' }).box(0, 0.92, f + 0.1, w - 0.4, 0.1, 0.24, { skip: 'left right' })
     // Column and arch.
@@ -215,7 +259,8 @@ export class Grounds {
   /**
    * Covered way through points [x, z] from level y0 down to y1. The steps go where the ground lets them; `side` 1 opens it to the right of the walk, −1 to the left.
    */
-  way(S, points, y0, y1, side = 1) {
+  way(S, points, y0, y1, side = 1, pics = null) {
+    let shown = 0
     const segs = points.slice(1).map((b, i) => { const a = points[i]; return { a, b, len: hypot(b[0] - a[0], b[1] - a[1]), dx: (b[0] - a[0]) / hypot(b[0] - a[0], b[1] - a[1]), dz: (b[1] - a[1]) / hypot(b[0] - a[0], b[1] - a[1]) } })
     const total = y0 - y1, n = ceil(abs(total) / 1.5 - 0.01), step = n ? total / n : 0, CR = 2.8, FL = 4.8
     let level = y0, left = n
@@ -223,7 +268,7 @@ export class Grounds {
       const u0 = i ? CR : 0, u1 = i < segs.length - 1 ? s.len - CR : s.len, yaw = -atan2(s.dz, s.dx), at = (u, v = 0) => [s.a[0] + s.dx * u - s.dz * v, s.a[1] + s.dz * u + s.dx * v]
       const ground = (u) => max(...[-2.6, 0, 2.3].map((v) => this.g(S, ...at(u, v))))
       let u = u0
-      const bay = (len) => { const [x, z] = at(u + len / 2); S.instance('pg-gal', x, level, z, side > 0 ? yaw : yaw + PI, { scale: [len / 4, 1, 1] }); this.walks.push({ S, a: at(u), b: at(u + len), y: level, side }); u += len }
+      const bay = (len) => { const [x, z] = at(u + len / 2); S.instance('pg-gal', x, level, z, side > 0 ? yaw : yaw + PI, { scale: [len / 4, 1, 1] }); if (pics && len > 3.6) { const [p, q] = at(u + len / 2, side * -1.984), n = pics[shown++ % pics.length]; S.instance(n, p, level + (n.startsWith('pg-') ? 1.4 : 1.62), q, side > 0 ? yaw : yaw + PI) }; this.walks.push({ S, a: at(u), b: at(u + len), y: level, side }); u += len }
       while (u < u1 - 0.05) {
         const rest = u1 - u, room = floor((rest - 0.01) / FL)
         // Highest ground from here to the end of the next stretch.

@@ -11,7 +11,10 @@ import { bench, parterre } from './palace/garden.js'
 import { church } from './palace/church.js'
 import { groundOf } from './palace/ground.js'
 import * as C from './churches/lib.js'
-import { doorcase, furniture, paintedWall } from './precinct/props.js'
+import * as Fit from './churches/fittings.js'
+import * as Mural from './churches/murals.js'
+import { doorcase, footing, furniture, paintedWall } from './precinct/props.js'
+const { put } = C
 
 const SKIN = [M.bands, 0xf0dcc8], PLASTER = [M.plaster, 0xf0e5d0], JAMB = [M.marble, 0xf0e9da], STONE = [M.marble, 0xe9e2d4]
 const X = 33.5, XC = 22, Z0 = -13, ZC = 19.5, Z1 = 31.5, D = 4 // outer face, back walls of the court, depth of its porticoes
@@ -42,7 +45,7 @@ function block(L, name, [x0, z0, x1, z1], ops, { h = H, t = 0.9, rise = 2.5, axi
   }
   L.part(name + '-trim', { far: 130 }, (g) => { for (const i of only) side(g, ring, i, (len) => {
     for (const o of list[i]) if (o.gate) { archBands(g, [o], { w: 0.36, double: true }); for (const s of [-1, 1]) g.use(...JAMB).box(o.x + (s * o.w) / 2, o.h - 0.22, -t / 2, 0.18, 0.24, t + 0.14, { bevel: 0.015 }) }
-    if (!skins[i]) plinth(g, len, list[i].filter((o) => o.y < 0.1), { h: 0.4 })
+    if (!skins[i]) { plinth(g, len, list[i].filter((o) => o.y < 0.1), { h: 0.4 }); footing(g, len, { y: 0.02, down: foot, out: 0.37, corner: 0.41 }); C.putlogHoles(g, len, 1.45, h - 1.9, null, list[i]) }
     if (strips.includes(i)) { const n = round(len / BAY); for (let k = 0; k <= n; k++) { const x = min(len - 0.32, max(0.32, (k * len) / n)); if (k / n !== bare[i] && !list[i].some((o) => abs(o.x - x) < o.w / 2 + 0.5)) g.use(M.brick, 0xe9c9b0).box(x, -foot, 0.02, 0.62, h + foot - 0.4, 0.2, { skip: 'back bottom' }) } }
   }) })
   L.part(name + '-far', { near: 240 }, (g) => { draw(g, false); for (const i of only) side(g, ring, i, () => { for (const q of list[i]) g.use(M.blackmarble, 0x5a5048).quad([q.x - q.w / 2, q.y, 0.03], [q.x + q.w / 2, q.y, 0.03], [q.x + q.w / 2, q.y + q.h + q.w * 0.35, 0.03], [q.x - q.w / 2, q.y + q.h + q.w * 0.35, 0.03]) }) })
@@ -56,6 +59,7 @@ export default function build(m) {
   court(m, L, G)
   ward(m, L)
   east(m, L)
+  comforts(m, L, G)
   L.part('bank', { far: 900 }, (g) => bank(g, [[-36.5, -20], [-36.5, -33.6], [36.8, -33.6], [36.8, 7]], (x, z) => G(x, z) - 0.1, { D: 8, minimum: 0.35, floor: -0.2, foot: 0.8, earth: [M.dirt, 0xffffff] }))
   L.volume([-22, -0.4, 19.2], [22, 5, 31.6], 0.7)
   L.volume([-22, -0.4, -12.5], [22, 9.6, 19.6], 1)
@@ -141,7 +145,7 @@ function court(m, L, G) {
     const at = new Map()
     for (let i = 0; i <= 10; i++) for (const z of [Z0 + D, ZC - D]) { const x = x0 + D + i * 3.6; at.set(x.toFixed(2) + z, [x, z]) }
     for (let i = 0; i <= 8; i++) for (const x of [x0 + D, x1 - D]) { const z = ZC - D - i * 3.5625; at.set(x.toFixed(2) + z, [x, z]) }
-    for (const [x, z] of at.values()) g.box(x, 2.53, z, 0.86, 0.13, 0.86, { bevel: 0.015 })
+    for (const [x, z] of at.values()) g.lathe([[0.27, 2.52], [0.31, 2.53], [0.365, 2.59], [0.38, 2.605], [0.38, 2.66], [0, 2.66]].map(([r, y]) => [r * Math.SQRT2, y]), { x, z, seg: 4, start: PI / 4, crease: 0.05 })
   })
   // Gallery floor on three sides, with the opening of the stair in the north side
   const xa = x0 + D + 0.31, xb = x1 - D - 0.31, za = ZC - D - 0.31, sx = x0 + 1.42, s0 = 0.32, s1 = 7.0, n = 31, rise = F / n, run = 0.28
@@ -207,9 +211,10 @@ function ward(m, L) {
     g.use(M.timber, 0xecc89c).box(0, 3.75, zm, x1 - x0, 0.34, 0.36, { bevel: 0.02, skip: 'left right' })
     for (let i = 0; i <= 40; i++) g.box(x0 + (i * (x1 - x0)) / 40, h - 0.24, zm, 0.17, 0.24, z1 - z0, { bevel: 0.01, skip: 'top front back' })
     // Lids so that nothing is seen above the ceiling
+    const strips = (l) => { Mural.strip(g, 0, l, 3.68, 0.3, 'scroll', { m }) }
     const holes = [bays.map((x, i) => (i === 6 ? { x: x1 - x, y: 0, w: 1.9, h: 2.8 } : { x: x1 - x, y: 2.0, w: 1.15, h: 1.3, arch: 1 })), [], bays.map((x, i) => (i === 2 ? { x: x - x0, y: 0, w: 1.5, h: 2.6 } : i === 6 ? { x: x - x0, y: 0, w: 1.9, h: 2.8 } : { x: x - x0, y: 1.9, w: 1.05, h: 1.1, arch: 1 })), []]
     const at = [[x1, z1, PI, x1 - x0], [x1, z0, -PI / 2, z1 - z0], [x0, z0, 0, x1 - x0], [x0, z1, PI / 2, z1 - z0]]
-    at.forEach(([x, z, a, len], i) => g.at(x, 0, z, a, () => { paintedWall(g, len, h, holes[i], { dado: 1.1, foot: 0xa8604a, field: 0xf0e6d2 }); for (const o of holes[i]) if (!o.y) doorcase(g, o, 0.02, { t: 0.2 }) }))
+    at.forEach(([x, z, a, len], i) => g.at(x, 0, z, a, () => { paintedWall(g, len, h, holes[i], { dado: 1.1, foot: 0xa8604a, field: 0xf0e6d2 }); for (const o of holes[i]) if (!o.y) doorcase(g, o, 0.02, { t: 0.2 }); if (i % 2 === 0) strips(len) }))
     // East end: a painted cross in an arch above a shelf with a lamp
     g.at(x1 - 0.004, 0, zm, -PI / 2, () => {
       const arc = (r, y0) => [[-r, y0], [r, y0], ...Array.from({ length: 17 }, (_, i) => [r * cos((i * PI) / 16), 2.7 + r * sin((i * PI) / 16)])]
@@ -276,12 +281,15 @@ function east(m, L) {
       g.use(...PLASTER).wallBetween([a, Z0 - 0.02], [b, Z0 - 0.02], -1, 7.4, 0.55, d.map((x) => ({ x: x - a, y: -0.03, w: 1.3, h: 2.43, back: false, depth: 0.3 })))
     }
   })
+  // Wall over the front of the chapel, up to the roof of the portico.
+  L.part('east-lintel', { far: 420 }, (g) => g.use(...PLASTER).wallBetween([-5.65, Z0 + 0.1], [5.65, Z0 + 0.1], 5.42, 0.96, 0.4, []))
   L.part('east-trim', { far: 120 }, (g) => { g.use(...STONE).box(-13.8, 6.4, Z0 - 0.3, 16.4, 0.1, 0.7).box(13.8, 6.4, Z0 - 0.3, 16.4, 0.1, 0.7) })
   for (const x of [-16.5, -9.6, 9.4, 16.5]) L.instance(doorPiece(m, { w: 1.3, h: 2.43 }, 0.44), x, 0, Z0 - 0.02)
   // Kitchens and stores towards Hagia Irene
   const slit = (x, y = 2.4) => win(x, y, 0.8, 0.8)
-  block(L, 'kitchen', [-X, -25.4, -14, Z0 - 0.6], [null, [slit(-19)], [-31, -27, -23, -18].map((x) => slit(x)).concat([door(-20.5, 1.4, 2.4)]), [slit(-22), slit(-17)]], { h: 5.2, axis: 'x', rise: 2.6, only: [1, 2, 3], t: 0.7, foot: 2, eaves: [2] })
-  L.part('chimneys', { far: 700 }, (g) => { for (const [x, z] of [[-29, -21], [-24, -21]]) { g.use(M.brick, 0xecd0ba).box(x, 5.4, z, 1.0, 3.4, 1.0); for (const s of [-1, 1]) for (const q of [-1, 1]) g.box(x + s * 0.42, 8.8, z + q * 0.42, 0.16, 0.45, 0.16); g.use(M.rooftile).lathe([[0.95, 0], [0, 0.55]], { x, y: 9.22, z, seg: 4, start: PI / 4, crease: 0.1 }) } })
+  L.part('kitchen-joint', { far: 700, solid: true }, (g) => g.use(...SKIN).box(-X + 0.36, -2, Z0 - 0.1, 0.66, 7.1, 0.34, { skip: 'top bottom' }))
+  block(L, 'kitchen', [-X, -25.4, -14, Z0 - 0.25], [null, [slit(-19)], [-31, -27, -23, -18].map((x) => slit(x)).concat([door(-20.5, 1.4, 2.4)]), [slit(-22), slit(-17)]], { h: 5.2, axis: 'x', rise: 2.6, only: [1, 2, 3], t: 0.7, foot: 2, eaves: [2] })
+  L.part('chimneys', { far: 700 }, (g) => { for (const [x, z] of [[-29, -21], [-24, -21]]) { g.use(M.brick, 0xecd0ba).box(x, -0.4, z, 1.0, 9.2, 1.0); for (const s of [-1, 1]) for (const q of [-1, 1]) g.box(x + s * 0.42, 8.8, z + q * 0.42, 0.16, 0.45, 0.16); g.use(M.rooftile).lathe([[0.95, 0], [0, 0.55]], { x, y: 9.22, z, seg: 4, start: PI / 4, crease: 0.1 }) } })
   // Bath: a large and two small rooms under lead domes, the furnace behind
   block(L, 'bath', [19.4, -31.4, X, Z0 - 0.02], [null, [-28.6, -24.6, -19.8, -15.8].map((z) => win(z, 3.0, 1.1, 1.2)), [win(23.4, 3.0, 1.1, 1.2), win(29.6, 3.0, 1.1, 1.2)], [win(-28.6, 3.4, 0.9, 1.0)]], { h: 6.4, rise: 0, only: [1, 2, 3], strips: [1, 2], foot: 2 })
   block(L, 'bath2', [9.6, -29.4, 19.4, -17.4], [[], null, [win(12, 2.8, 0.9, 1), win(17, 2.8, 0.9, 1)], [win(-26, 2.8, 0.9, 1), win(-20.6, 2.8, 0.9, 1)]], { h: 4.9, rise: 0, only: [0, 2, 3], foot: 2 })
@@ -300,4 +308,26 @@ function east(m, L) {
     flat(9.6, -29.4, 19.4, -17.4, 4.9, [14.4], [-26.2, -20.6], 2.2, 0.5)
   })
   L.part('furnace', { far: 700, solid: true }, (g) => { g.use(M.brick, 0xecd0ba).box(12.4, -0.6, -30.5, 3.4, 3.0, 2.2, { skip: 'bottom' }).box(12.4, 2.4, -30.7, 1.0, 6.0, 1.0); g.use(M.lead, 0xc4cad0).box(12.4, 2.4, -30.4, 3.8, 0.12, 2.5); g.use(M.limestone, 0xe0d4c0).box(12.4, 8.4, -30.7, 1.2, 0.18, 1.2) })
+}
+
+/** Things of daily use in the porticoes, by the gate and before the street front. */
+function comforts(m, L, G) {
+  L.part('comforts', { far: 160, solid: true }, (g) => {
+    // Pits with a kerb round the two cypresses before the gate.
+    for (const z of [11.4, 20.6]) g.at(38.6, G(38.6, z) - 0.1, z, 0, () => {
+      for (let k = 0; k < 4; k++) g.at(0, 0, 0, (k * PI) / 2, () => g.use(M.ashlar, 0xd8ccb8).box(0, -0.4, 0.72, 1.62, 0.62, 0.18, { bevel: 0.02 }))
+      g.use(M.soil).quad([-0.64, 0.14, 0.64], [0.64, 0.14, 0.64], [0.64, 0.14, -0.64], [-0.64, 0.14, -0.64])
+    })
+    for (const s of [-1, 1]) put(m, g, Fit.wallBench(m, 2.4), X + 0.45, 0, GATE + s * 1.55 - s * 0.05, PI / 2 + 0, { scale: [0.36, 1, 1] })
+    // Benches for those who wait, jars with cups, lamps between the columns.
+    for (const x of [-15.2, -11.2, 0, 12.6]) put(m, g, Fit.wallBench(m, 2.4), x, 0, ZC - 0.04, PI)
+    for (const z of [-7.7, 4.9]) put(m, g, Fit.wallBench(m, 2.4), XC - 0.04, 0, z, -PI / 2)
+    for (const z of [-7.7, 0.8, 9.4]) put(m, g, Fit.wallBench(m, 2.4), -XC + 0.04, 0, z, PI / 2)
+    Fit.curtain(m, g, 1.66, 2.96, { x: 0, z: -12.9 - 0.62 }) // closes the door of the chapel, which has no interior
+    for (const x of [-4.9, 4.9]) put(m, g, Fit.wallBench(m, 1.8), x, 0, -12.9 + 0.42, 0)
+    put(m, g, Fit.jars(m), 5.4, 0, ZC - 0.7, PI); put(m, g, Fit.jars(m), -XC + 0.8, 0, -11.6, 0.5); put(m, g, Fit.cleaning(m), 10.2, 0, ZC - 0.06, PI); put(m, g, Fit.cleaning(m), XC - 0.06, 0, 8.7, -PI / 2)
+    for (const x of [-14.4, -7.2, 0, 7.2, 14.4]) { put(m, g, 'sam-glass', x, 3.0, ZC - D / 2, 0, { lamps: false }); put(m, g, 'sam-glass', x, 3.0, Z0 + D / 2, 0, { lamps: false }) }
+    for (const z of [-6.5, 3.2, 12.8]) for (const s of [-1, 1]) put(m, g, 'sam-glass', s * (XC - D / 2), 3.0, z, 0, { lamps: false })
+    for (const [x, z] of [[-15.2, -6.6], [15.2, 13.2], [-15.2, 13.2], [15.2, -6.6]]) put(m, g, Fit.drain(m), x, -0.146, z)
+  })
 }

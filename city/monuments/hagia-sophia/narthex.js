@@ -5,9 +5,14 @@ import { PI, abs, cos, lerp, max, min, sin, sqrt } from './math.js'
 import { D } from './dims.js'
 import { DOORS, SOUTH, WEST_ARCHES, WIN } from './openings.js'
 import { archCorners } from './nave.js'
-import { LEVELS, bay, screen, wall } from './aisles.js'
-import { archivolt, bar, border, crossOn, domical, fillet, grille, halo, mirror, panes, patch, plane, reveal, revet, skin, stone, tile, topOf } from './lib.js'
+import { GWAYS, LEVELS, bay, screen, wall } from './aisles.js'
+import { flags } from './marbles.js'
+import { border } from './mosaic.js'
+import { archivolt, bar, crossOn, domical, fillet, grille, halo, mirror, panes, patch, plane, reveal, revet, skin, stone, tile, topOf } from './lib.js'
 import { course, ext, face } from './shell.js'
+import { ROWS, aged, clad, plinth, weathered } from './facing.js'
+import { LEAD, leads, spout } from './lead.js'
+import { BANDS, OLDBRICK, doorLamp, mend, pier, plant } from './wear.js'
 
 const IN = { interior: true }
 const gold = (g) => g.use(M.goldmosaic)
@@ -61,12 +66,12 @@ function inner(m, art) {
       wall(g, T, W, top, { cut: dw.map((d) => ({ x: b - d.x, y: 0, w: d.w, h: d.h })), holes: mine.map((x) => ({ x: b - x, y: WIN.narthex.lower.y, w: WIN.narthex.lower.w, h: WIN.narthex.lower.h, arch: 1 })), glass: D.XZ0 - z1 - 0.7 })
       for (const d of de) {
         const royal = d.x === 0, h = { x: d.x - a, y: 0, w: d.w, h: d.h }
-        portal(g, E, h, royal ? { w: 0.5, d: 0.2, mat: [M.bronze, 0xfbeac6], hood: 0.25 } : { mat: abs(d.x) < 8 ? [M.verde, 0xffffff] : undefined, hood: abs(d.x) < 8 ? 0.35 : 0.3 })
+        portal(g, E, h, royal ? { w: 0.5, d: 0.2, mat: [M.gilt, 0xb99a6c], hood: 0.25 } : { mat: abs(d.x) < 8 ? [M.verde, 0xffffff] : undefined, hood: abs(d.x) < 8 ? 0.35 : 0.3 })
         stone(g, 'pro')
         reveal(g, E, h, -(z0 - D.EZ), { sill: false })
         // Frame on the church side.
         const N = plane([b, D.EZ], [a, D.EZ])
-        portal(g, N, { ...h, x: b - d.x }, royal ? { w: 0.5, d: 0.18, mat: [M.bronze, 0xfbeac6], hood: 0.25 } : { w: 0.36 })
+        portal(g, N, { ...h, x: b - d.x }, royal ? { w: 0.5, d: 0.18, mat: [M.gilt, 0xb99a6c], hood: 0.25 } : { w: 0.36 })
         openDoors(m, d.x, z0 - 0.07, d.w, d.h, -1, royal ? 0xffeccb : 0xe6dcc6)
       }
       for (const d of dw) {
@@ -141,13 +146,17 @@ function gallery(m) {
       if (k === 1) {
         g.use(M.verde)
         // Place of the empress: a disc of green marble in the pavement of the loge.
-        g.lathe([[1.7, 0.004], [0, 0.006]], { x: 0, y: D.F2 + 0.004, z: 40.6, seg: 48 })
+        g.lathe([[1.7, 0.004], [0, 0.006]], { x: 0, y: D.F2 + 0.012, z: 40.6, seg: 48 })
         stone(g, 'white')
-        g.lathe([[2.0, 0.002], [1.7, 0.004]], { x: 0, y: D.F2 + 0.004, z: 40.6, seg: 48 })
+        g.lathe([[2.0, 0.002], [1.7, 0.004]], { x: 0, y: D.F2 + 0.012, z: 40.6, seg: 48 })
       }
     })
   }
-  m.part('w-gallery-floor', { interior: true, solid: true }, (g) => g.use(M.marblefloor, 0xf4efe6).quad([-31, D.F2, 47.6], [31, D.F2, 47.6], [31, D.F2, 36.7], [-31, D.F2, 36.7]))
+  // Bed under the slabs, 3 cm down; people walk on a plain sheet at the level of the slabs.
+  const bed = (y) => (g) => { g.quad([-31, y, 47.6], [31, y, 47.6], [31, y, 37.4], [-31, y, 37.4]), g.quad([-7.4, y, 37.4], [7.4, y, 37.4], [7.4, y, 36.7], [-7.4, y, 36.7]) }
+  m.part('w-gallery-floor', { interior: true }, (g) => bed(D.F2 - 0.03)(g.use(M.proconnesian, 0xa79f92)))
+  m.collide(bed(D.F2))
+  m.part('w-gallery-slabs', { interior: true, shadow: false }, (g) => flags(g, -30.55, 30.55, 36.75, 46.85, { y: D.F2, L: 3.1, W: 1.3, ways: GWAYS, field: 1.6, top: 0.006 }))
 }
 
 // ---------------------------------------------------------------- outer narthex and west front
@@ -202,30 +211,15 @@ function front(m) {
   const X = 31.6, Z = D.FZ
   ext(m, 'x-front', (g, L) => {
     const P = plane([-X, Z], [X, Z]), top = 8.25
-    const doors = DOORS.front.map((d) => ({ x: d.x + X, y: 0, w: d.w, h: d.h })), wins = FRONTWIN.map((h) => ({ ...h, x: h.x + X }))
-    if (L) {
-      g.use(M.proconnesian)
-      skin(g, P, 0, 2 * X, -0.6, top)
-      g.use(M.window, 0x4a4440)
-      for (const h of [...doors, ...wins]) patch(g, P, h.x - h.w / 2, h.x + h.w / 2, h.y, topOf(h), 1, 1, { d: 0.05 })
-    } else {
-      const zones = [
-        { y0: -0.6, y1: 0.45, kind: 'band', a: 'white', d: 0.1 }, { y0: 0.45, y1: 2.6, kind: 'sheets', a: 'pro', len: 1.15 }, { y0: 2.6, y1: 2.95, kind: 'band', a: 'verde' },
-        { y0: 2.95, y1: 5.2, kind: 'sheets', a: 'pro', len: 1.15 }, { y0: 5.2, y1: 5.5, kind: 'band', a: 'ros' }, { y0: 5.5, y1: 7.55, kind: 'panels', a: 'pro', b: 'verde', c: 'ros', len: 2.25, fillet: false },
-      ]
-      revet(g, P, 0, 2 * X, zones, [...doors, ...wins])
-      for (const h of doors) portal(g, P, h, { w: 0.45, d: 0.2, hood: 0.35 })
-      for (const h of wins) {
-        archCorners(g, P, h)
-        stone(g, 'white')
-        reveal(g, P, h, -0.6, { seg: 14 })
-        panes(g, P, h, -0.6)
-        grille(g, P, h, -0.6, { posts: 1, transom: h.y + h.h, step: 0.3, w: 0.26, t: 0.3 })
-        stone(g, 'white')
-        archivolt(g, P, h.x, h.y + h.h, h.w / 2, [[0, 0], [0.02, 0.07], [0.12, 0.08], [0.18, 0.05], [0.26, 0.06], [0.28, 0]], { legs: h.h, seg: 16 })
-        bar(g, P, h.x - h.w / 2 - 0.3, h.x + h.w / 2 + 0.3, h.y - 0.18, h.y, -0.1, 0.14, { back: false })
-      }
-    }
+    const doors = DOORS.front.map((d) => ({ x: d.x + X, y: 0, w: d.w, h: d.h, door: true })), wins = FRONTWIN.map((h) => ({ ...h, x: h.x + X }))
+    // This is the wall on which slabs of the old facing are still in place.
+    const fields = [[M.verde, 0xffffff], [M.proconnesian, 0xd3d6d6], [M.porphyry, 0xf0e4e0], [M.proconnesian, 0xd3d6d6]]
+    const jets = [-23.6, -16.9, 16.9, 23.6].map((x) => [x + X, top - 0.7])
+    clad(g, L, P, 0, 2 * X, -0.6, top, ROWS.front, [...doors.map((h) => ({ ...h, y: -1, h: h.h + 1, f: 0.45 })), ...wins], { depth: 0.6, transom: true, posts: 1, step: 0.3, e: [1, 1], accents: fields, loss: 0.02, crack: 0.05, mend: 0.06, foot: 0, spouts: jets, smoke: doors.flatMap((h) => [-1, 1].map((s) => [h.x + s * (h.w / 2 + 0.66), 2.62, 0.9])) })
+    if (!L) for (const h of doors) for (const s of [-1, 1]) doorLamp(g, P, h.x + s * (h.w / 2 + 0.66), 2.55)
+    if (!L) for (const [x] of jets) spout(g, P, x, top - 0.02)
+    plinth(g, L, [[-X, Z], [X, Z]], -0.6, { top: 0.5, from: -0.1, holes: doors.map((h) => ({ ...h, f: 0.44 })), ends: [1, 1] })
+    if (!L) for (const h of doors) portal(g, P, h, { w: 0.45, d: 0.22, hood: 0.35 })
     const path = [[-X, 48.3], [-X, Z], [X, Z], [X, 48.3]]
     if (L < 2) {
       stone(g, 'white')
@@ -233,51 +227,79 @@ function front(m) {
     }
     for (const s of [-1, 1]) mirror(g, s, 1, () => {
       const E = plane([X, Z], [X, 48.3])
+      clad(g, L, E, 0, E.len, -0.6, top, ROWS.front, [], { e: [1, 0], accents: fields })
+      plinth(g, L, [[X, Z], [X, 48.3]], -3, { top: 0.5, from: -0.1, ends: [1, 0] })
       g.use(M.brick, 0xfff4e6)
-      skin(g, E, 0, E.len, -0.6, top)
       g.poly([[X, top, Z], [X, top, 48.3], [X, 9.25, 48.3]])
     })
-    g.use(M.lead)
-    g.surf(L ? 6 : 24, L ? 1 : 3, (u, v) => [lerp(-X - 0.6, X + 0.6, u), lerp(top + 0.08, 9.2, v), lerp(Z + 0.6, 48.3, v)])
+    const wide = Z + 0.62 - 48.3, slant = Math.hypot(wide, 9.2 - top - 0.08)
+    leads(g, L, (u, d) => [lerp(-X - 0.6, X + 0.6, u), lerp(top + 0.08, 9.2, d / slant), Z + 0.62 - (d / slant) * wide], { n: 107, len: slant, flat: true, ends: true, step: 2.6, far: [[12, 1], [3, 1]] })
+    if (L < 2) g.use(...LEAD).quad([-X - 0.6, top - 0.02, Z + 0.62], [X + 0.6, top - 0.02, Z + 0.62], [X + 0.6, top + 0.09, Z + 0.62], [-X - 0.6, top + 0.09, Z + 0.62])
     // Four piers with flying half-arches against the west gallery, and porches between them.
     // Date debated: here with Swainson, Van Nice and others as work of the later ninth century, before 1000.
     for (const s of [-1, 1])
       for (const x0 of [3.375, 10.125]) {
         const x = s * x0, w = 0.95, zb = 59.0, hP = 14.4
-        g.use(M.ashlar, 0xf4ecdd)
-        const quad = [[x - w, Z - 0.3], [x - w, zb], [x + w, zb], [x + w, Z - 0.3]]
-        g.prism(quad, -0.6, 8.2, { top: false })
-        g.use(M.brick, 0xfff4e6)
-        g.prism(quad, 8.2, hP, { top: false })
+        // Limestone below, bands of stone and brick above; the corners have been knocked about.
+        g.use(M.ashlar, 0xd2d1ca)
+        pier(g, L, x - w, x + w, Z - 0.3, zb, -0.6, 8.2)
+        g.use(...BANDS)
+        pier(g, L, x - w, x + w, Z - 0.3, zb, 8.2, hP)
         if (L < 2) course(g, L, [[x - w, Z], [x - w, zb], [x + w, zb], [x + w, Z]], 7.6, 0.6, 0.3), course(g, L, [[x - w, Z], [x - w, zb], [x + w, zb], [x + w, Z]], hP - 0.4, 0.4, 0.22)
-        g.use(M.lead)
-        g.surf(1, 1, (a, t) => [lerp(x - w - 0.25, x + w + 0.25, a), lerp(hP, 15.9, t), lerp(zb + 0.25, 56.4, t)])
-        // The flyer: a slanting back over a quarter arch.
+        const F = plane([x - w, zb], [x + w, zb]), sides = [plane([x - w, Z], [x - w, zb]), plane([x + w, zb], [x + w, Z])]
+        if (!L) {
+          for (const Q of [F, ...sides]) for (let k = 0; k < 2; k++) {
+            const lowP = g.rand() < 0.5, u = lerp(0.5, Q.len - 0.5, g.rand()), v = lowP ? lerp(1, 6.6, g.rand()) : lerp(9.2, 13, g.rand())
+            mend(g, Q, u, v, 0.4 + 0.5 * g.rand(), 0.25 + 0.4 * g.rand(), g.rand() < 0.5 ? [M.plaster, 0xc9bda6] : [lowP ? M.rubble : M.brick, 0xd6cdbf])
+          }
+          plant(g, F, lerp(0.3, 1.6, g.rand()), 8.22, { d: 0.24, size: 1.1 })
+          if (x0 < 5) plant(g, sides[s > 0 ? 1 : 0], 1.2 + g.rand(), 10.4 + 2 * g.rand())
+          else plant(g, F, 0.3 + g.rand(), 11.6 + g.rand(), { size: 0.8 })
+        }
+        const cap = Math.hypot(1.5, zb + 0.25 - 56.4)
+        leads(g, L, (a, d) => [lerp(x - w - 0.25, x + w + 0.25, a), lerp(hP, 15.9, d / cap), lerp(zb + 0.25, 56.4, d / cap)], { n: 4, len: cap, flat: true, ends: true, far: [[1, 1], [1, 1]] })
+        // The flyer: a slanting back over a quarter arch, whose bricks stand on edge round the curve.
         const line = [], n = [14, 6, 2][L]
         for (let i = 0; i <= n; i++) { const a = (PI / 2) * (i / n); line.push([Z + 0.2 - 7.6 * (1 - cos(a)), 11.4 + 8.0 * sin(a)]) }
         const out = [...line, [48.2, 21.4], [57.2, 15.4], [57.2, 11.4]]
-        g.use(M.brick, 0xf3dccb)
-        for (const f of [-1, 1]) g.shape(out, [], (z, y) => [x + f * 0.72, y, z], f > 0)
+        g.use(...OLDBRICK)
+        for (const f of [-1, 1]) {
+          const S = f > 0 ? (u, v, d = 0) => [x + 0.72 + d, v, -u] : (u, v, d = 0) => [x - 0.72 - d, v, u]
+          g.use(...OLDBRICK)
+          weathered(g, out.map(([z, y]) => [f > 0 ? -z : z, y]), [], S, { edge: L ? 9 : 1.8, ledge: (u) => 21.4 - (((f > 0 ? -u : u) - 48.2) * 6) / 9 })
+          if (L) continue
+          // Ring of voussoirs.
+          g.use(M.brick, 0xdbcabb)
+          const Q = aged(g, S), ring = (t, q) => { const a = (PI / 2) * t, c = [(8.0 * cos(a)), (7.6 * sin(a))], l = Math.hypot(...c), z = Z + 0.2 - 7.6 * (1 - cos(a)), y = 11.4 + 8.0 * sin(a); return [z + (c[0] / l) * q, y + (c[1] / l) * q] }
+          for (const [q0, q1, d0, d1] of [[0, 0.56, 0.03, 0.03], [0.56, 0.56, 0.03, 0]]) g.surf(20, 1, (t, q) => { const [z, y] = ring(t, lerp(q0, q1, q)); return Q(f > 0 ? -z : z, y, lerp(d0, d1, q)) }, { flip: f < 0, uv: (t, q) => [q * 0.56, t * 12.2] })
+        }
+        g.use(...OLDBRICK)
         for (let i = 0; i < n; i++) g.quad([x - 0.72, line[i][1], line[i][0]], [x + 0.72, line[i][1], line[i][0]], [x + 0.72, line[i + 1][1], line[i + 1][0]], [x - 0.72, line[i + 1][1], line[i + 1][0]])
-        g.use(M.lead)
-        g.quad([x - 0.9, 15.45, 57.2], [x + 0.9, 15.45, 57.2], [x + 0.9, 21.5, 48.2], [x - 0.9, 21.5, 48.2])
+        const back = Math.hypot(9, 6.05)
+        leads(g, L, (a, d) => [lerp(x - 0.92, x + 0.92, a), lerp(15.45, 21.5, d / back), lerp(57.2, 48.2, d / back)], { n: 3, len: back, flat: true, ends: true, step: 1.9, far: [[1, 1], [1, 1]] })
+        g.use(...LEAD)
         for (const f of [-1, 1]) g.poly((f > 0 ? [0, 1, 2, 3] : [3, 2, 1, 0]).map((i) => [[x + f * 0.7, 15.2, 57.2], [x + f * 0.7, 21.25, 48.2], [x + f * 0.92, 21.25, 48.2], [x + f * 0.92, 15.2, 57.2]][i]))
-        if (L < 2) for (const f of [-1, 1]) g.poly((f > 0 ? [0, 1, 2, 3] : [3, 2, 1, 0]).map((i) => [[x + f * 0.9, 15.45, 57.2], [x + f * 0.9, 15.2, 57.2], [x + f * 0.9, 21.25, 48.2], [x + f * 0.9, 21.5, 48.2]].reverse()[i]))
+        if (L < 2) for (const f of [-1, 1]) g.poly((f > 0 ? [0, 1, 2, 3] : [3, 2, 1, 0]).map((i) => [[x + f * 0.92, 15.45, 57.2], [x + f * 0.92, 15.2, 57.2], [x + f * 0.92, 21.25, 48.2], [x + f * 0.92, 21.5, 48.2]].reverse()[i]))
       }
     // Porch arches over the two lateral doors.
     for (const s of [-1, 1]) {
       const a = s * 6.75 - 2.43, b = s * 6.75 + 2.43, h = { x: 2.43, y: 0, w: 4.5, h: 5.4, arch: 1 }
       const F = plane([a, 58.6], [b, 58.6])
-      g.use(M.brick, 0xfff4e6)
+      g.use(...OLDBRICK)
       if (L === 0) {
-        skin(g, F, 0, 4.86, 5.4, 9.3, [{ ...h, y: 5.4, h: 0 }], { seg: 20 })
-        g.use(M.plaster, 0xf2e5cc)
-        reveal(g, F, { ...h, y: 5.3, h: 0.1 }, -3.0, { sill: false, seg: 20 })
+        skin(g, Object.assign(aged(g, F, (u, v) => 1 - 0.25 * Math.exp(-(9.3 - v) / 0.7)), { flat: true, len: F.len }), 0, 4.86, 5.4, 9.3, [{ ...h, y: 5.4, h: 0 }], { seg: 20 })
+        // Smoke of lamps and candles has crept along the vault from the door.
+        g.use(M.plaster, 0xe9dfcc)
+        const c0 = g.rgb.slice()
+        g.surf(20, 5, (t, q) => { const an = PI * t, k = 1 - (0.2 + 0.42 * q) * Math.max(0, sin(an)) ** 1.5; g.rgb = c0.map((c, i) => c * k * [1, 0.97, 0.92][i]); return F(h.x + 2.25 * cos(an), 5.4 + 2.25 * sin(an), -3.0 * q) })
+        g.rgb = c0
+        for (const e of [-1, 1]) g.surf(1, 1, (q, t) => F(h.x + e * 2.25, lerp(5.3, 5.4, t), -3.0 * q), { flip: e > 0 })
         stone(g, 'white')
         archivolt(g, F, h.x, 5.4, 2.25, [[0, 0], [0.02, 0.06], [0.2, 0.08], [0.26, 0.04], [0.4, 0.06], [0.42, 0]], { seg: 20 })
       } else skin(g, F, 0, 4.86, 5.4, 9.3)
-      g.use(M.lead)
-      g.quad([a, 9.3, 58.9], [b, 9.3, 58.9], [b, 9.9, 55.0], [a, 9.9, 55.0])
+      const up = Math.hypot(3.9, 0.6)
+      leads(g, L, (t, d) => [lerp(a, b, t), lerp(9.3, 9.9, d / up), lerp(58.9, 55, d / up)], { n: 8, len: up, flat: true, far: [[1, 1], [1, 1]] })
+      if (L < 2) g.use(...LEAD).quad([a, 9.18, 58.9], [b, 9.18, 58.9], [b, 9.31, 58.9], [a, 9.31, 58.9]), g.quad([b, 9.18, 58.9], [a, 9.18, 58.9], [a, 9.18, 58.58], [b, 9.18, 58.58])
     }
   })
 }

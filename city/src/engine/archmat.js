@@ -2,10 +2,11 @@
 import * as THREE from 'three/webgpu'
 import {
   Discard, Fn, If, fwidth, abs, attribute, cameraPosition, dFdx, dFdy, float, floor, fract, int, length, max, mix, modelWorldMatrix, normalGeometry, normalize, positionGeometry, positionWorld,
-  property, pow, round, sin, smoothstep, texture, uniformArray, uv, vec2, vec3, vec4, dot, vertexColor,
+  property, pow, round, modelViewProjection, sin, smoothstep, texture, uniformArray, uv, vec2, vec3, vec4, dot, vertexColor,
 } from 'three/tsl'
 import { materials, layerCount, M } from '../../kit/materials.js'
 import { SHAFT } from '../../kit/shaft.js'
+import { NEAR, STEP } from '../../kit/layer.js'
 import { SHADOW_BIAS, bump, lit, motion, u, restlessOut, shared, skyRadiance, sunAt } from './shading.js'
 import { instance } from './instances.js'
 
@@ -79,7 +80,9 @@ export const sampleLayer = (id, coord) => {
 const FREE = ['plaster', 'plasterWorn', 'marble', 'proconnesian', 'verde', 'porphyry', 'giallo', 'rosso', 'blackmarble', 'limestone', 'cobble', 'dirt', 'gravel', 'grass', 'drygrass', 'soil', 'sand', 'cliff', 'fresco']
 const free = shared(uniformArray(materials.map((m) => (FREE.includes(m.name) ? 1 : 0)), 'float'))
 const coursed = shared(uniformArray(materials.map((m) => (['brick', 'ashlar', 'bands'].includes(m.name) ? 1 : 0)), 'float'))
-const hash2 = (n) => fract(sin(vec2(n.mul(127.1), n.mul(311.7)).add(vec2(1.7, 9.2))).mul(43758.5453))
+// The steps of 1/256 matter: without them the shader compiler may add a coordinate to the large product before taking the fraction
+// (fast maths), which rounds the coordinate itself to 1/256 of the texture – the stone then shows squares of 8 mm.
+const hash2 = (n) => fract(sin(vec2(n.mul(127.1), n.mul(311.7)).add(vec2(1.7, 9.2))).mul(43758.5453)).mul(256).floor().div(256)
 export const sampleVaried = (id, coord, house, shaft = null) => {
   const size = sizes.element(id), w = coord.div(size).toVar(), dx = dFdx(w).toVar(), dy = dFdy(w).toVar(), at = w.toVar()
   const vary = house ? id.equal(M.plasterWorn).select(float(0), free.element(id)).toVar() : free.element(id).toVar()
@@ -176,7 +179,14 @@ export function archMaterial({ instanced = false, probe = null, sky = null, doub
     Discard(id.equal(M.flame))
     return vec4(dot(positionWorld, u.castDir).add(SHADOW_BIAS), 0, 0, 1)
   })()
-  const color = attribute('color', 'vec4')
+  const color = attribute('color', 'vec4'), byte = round(color.a.mul(255)), layer = byte.mod(16)
+  const wearV = byte.sub(layer).div(240).toVarying('vWear')
+  // Surfaces that share a plane are kept apart in depth (kit/layer.js). Neighbouring houses are the same few models: each has a level of its own.
+  material.vertexNode = Fn(() => {
+    const c = modelViewProjection.toVar()
+    c.z.mulAssign((house ? layer.add(inst.seed.mul(4)) : layer).mul(float(NEAR).div(max(c.w, 0.05)).add(STEP)).add(1))
+    return c
+  })()
   material.colorNode = Fn(() => {
     const p = positionWorld, whole = int(round(idV)).toVar(), id = whole.bitAnd(SHAFT - 1).toVar(), geo = normalize(normalV).toVar()
     const shaft = whole.greaterThanEqual(SHAFT).select(float(1), float(0))
@@ -241,7 +251,7 @@ export function archMaterial({ instanced = false, probe = null, sky = null, doub
     // What moves by itself is resampled from the history every frame: lean more on the new picture, or it blurs.
     if (moving) restlessOut.assign(smoothstep(0, 0.0012, moving(p).length().div(cameraPosition.sub(p).length())).mul(0.6))
     const probeHere = probe ? probe : null
-    return vec4(lit({ albedo: albedo.clamp(0, 0.95), normal: n, geo, rough, metal, ao: ao.mul(color.a), emissive, probe: probeHere, sky: sky ? sky(p, n) : null }), 1)
+    return vec4(lit({ albedo: albedo.clamp(0, 0.95), normal: n, geo, rough, metal, ao: ao.mul(wearV), emissive, probe: probeHere, sky: sky ? sky(p, n) : null }), 1)
   })()
   return { material, shadow }
 }

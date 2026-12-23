@@ -13,6 +13,8 @@ import { archFace, conch, frameFloor, roundel } from './palace/pictures.js'
 import { groundOf } from './palace/ground.js'
 import * as I from './palace/icons.js'
 import { lion } from './palace/lion.js'
+import { hang, wallFields } from './palace/murals.js'
+import { BLUE, CRIMSON, furnish } from './palace/court.js'
 
 const UP = 2.4, gilt = [M.gilt, 0xffe2a4]
 
@@ -78,11 +80,13 @@ export default function build(m) {
   H.part('throne', { interior: true, solid: true }, (g) => g.at(0, 1.05, back - 0.9, () => { for (let i = 0; i < 3; i++) g.use(i === 2 ? M.porphyry : M.verde).box(0, i * 0.16, -0.1, 3.6 - i * 0.7, 0.16, 3.0 - i * 0.6, { bevel: 0.015 }); g.at(0, 0.48, -0.3, () => throne(g)) }))
   for (const [lod, near, far] of [[0, 0, 16], [1, 16, 120]]) H.part('beasts' + lod, { near, far }, (g) => {
     for (const q of [-1, 1]) {
-      g.at(q * 1.95, 1.05, back + 0.75, -q * 0.25, () => { g.use(...gilt).box(0, 0, 0, 0.7, 0.14, 1.3, { bevel: 0.02 }); g.at(0, 0.14, 0, 0, () => lion(g.use(...gilt), lod), { scale: 1.25 }) })
-      g.at(q * 5.0, 0, -D / 2 + 3.2, -q * 0.5, () => { g.use(M.porphyry).box(0, 0, 0, 0.9, 0.4, 1.5, { bevel: 0.02 }); g.at(0, 0.4, 0, 0, () => lion(g.use(...gilt), lod), { scale: 1.45 }) })
+      g.at(q * 1.95, 1.05, back + 0.75, -q * 0.25, () => g.use(...gilt).box(0, 0, 0, 0.7, 0.14, 1.3, { bevel: 0.02 }))
+      g.at(q * 5.0, 0, -D / 2 + 3.2, -q * 0.5, () => g.use(M.porphyry).box(0, 0, 0, 0.9, 0.4, 1.5, { bevel: 0.02 }))
     }
     g.at(-3.35, 0, -D / 2 + 3.6, () => goldenTree(g, 4.3, lod))
   })
+  m.proto('mag-lion', [[16, 0], [120, 1]].map(([far, lod]) => ({ far, build: (g) => lion(g.use(...gilt), lod) })), { interior: true, shadow: 0 })
+  for (const q of [-1, 1]) H.instance('mag-lion', q * 1.95, 1.19, back + 0.75, -q * 0.25, { scale: 1.25 }), H.instance('mag-lion', q * 5.0, 0.4, -D / 2 + 3.2, -q * 0.5, { scale: 1.45 })
   H.collide((g) => { for (const q of [-1, 1]) g.box(q * 5.0, 0, -D / 2 + 3.2, 1.3, 1.6, 1.7); g.box(-3.35, 0, -D / 2 + 3.6, 0.8, 2, 0.8).box(3.5, 0, -D / 2 + 3.4, 1.9, 2, 1.0) })
   H.part('organ', { interior: true }, (g) => g.at(3.5, 0, -D / 2 + 3.4, -0.35, () => organ(g)))
   H.part('apse-mosaic', { interior: true, shadow: false }, (g) => g.at(0, 0, back + 0.02, PI, () => {
@@ -91,7 +95,7 @@ export default function build(m) {
       I.gemBand(sh, -R * 1.4, R * 1.4, 0.12, 0.24)
       sh.at(0, 0.4, R * 0.98, () => I.enthroned(sh))
       for (const q of [-1, 1]) sh.at(q * R * 0.72, 0.4, R * 0.8, () => I.angel(sh, { robe: 0xe6ddc8 }), { flip: q > 0 })
-    }, { R, lift: 0.014, per: 0.0004 })
+    }, { R, lift: 0.03, per: 0.003, tol: 0.0045 })
   }))
   // ---------------------------------------------------------------- porch, stair and court
   const zf = C + D / 2 + 1.1, zs = zf + 3.4, z1 = 31.6, X = 17.4, n = 14
@@ -105,12 +109,24 @@ export default function build(m) {
   L.part('court-walls', { far: 900, solid: true }, (g) => {
     const plaster = { mats: { back: [M.plaster, 0xf2e6d2] } }
     g.use(M.bands, 0xf0dcc8)
-    for (const q of [-1, 1]) g.wallBetween(q > 0 ? [X + 0.7, z1 + 0.7] : [-X - 0.7, zf - 4], q > 0 ? [X + 0.7, zf - 4] : [-X - 0.7, z1 + 0.7], -1, 7.6, 0.7, q > 0 ? [{ x: z1 + 0.7 - 9, y: 1.2, w: 2.2, h: 3.1 }] : [], plaster)
+    for (const q of [-1, 1]) g.wallBetween(q > 0 ? [X + 0.7, z1 - 0.1] : [-X - 0.7, zf - 4], q > 0 ? [X + 0.7, zf - 4] : [-X - 0.7, z1 - 0.1], -1, 7.6, 0.7, q > 0 ? [{ x: z1 - 0.1 - 9, y: 1.2, w: 2.2, h: 3.1 }] : [], plaster)
     g.wallBetween([-X - 0.7, z1 + 0.7], [X + 0.7, z1 + 0.7], -1, 8.6, 0.8, [{ x: X + 0.7 + 10.8, y: 3.9, w: 2.4, h: 3.4 }], plaster)
-    for (const q of [-1, 1]) g.wallBetween(q > 0 ? [X + 0.7, zf - 4] : [-12.4, zf - 4], q > 0 ? [12.4, zf - 4] : [-X - 0.7, zf - 4], -1, 5, 0.6, [])
+    for (const q of [-1, 1]) g.wallBetween(q > 0 ? [X, zf - 4] : [-12.4, zf - 4], q > 0 ? [12.4, zf - 4] : [-X, zf - 4], -1, 5, 0.6, [])
   })
-  for (const q of [-1, 1]) portico(q > 0 ? L.sub('east', X, 0, z1 - 4, -PI / 2) : L.sub('west', -X, 0, 11.5, PI / 2), 'pt', { len: z1 - 4 - 11.5, depth: 3.2, bays: 5, h: 3.8, column: 'mag-col', rise: 0.9, far: 500 })
+  for (const q of [-1, 1]) portico(q > 0 ? L.sub('east', X, 0, 11.5, -PI / 2) : L.sub('west', -X, 0, z1 - 4, PI / 2), 'pt', { len: z1 - 4 - 11.5, depth: 3.2, bays: 5, h: 3.8, column: 'mag-col', rise: 0.9, far: 500, pics: ['peacock', 'urn', 'wreath'] })
   L.part('court-trim', { far: 200 }, (g) => { g.at(10.8, 3.9, z1 + 0.7, () => { doorFrame(g, { x: 0, w: 2.4, h: 3.4 }, 0.02, { t: 0.34 }); g.at(0, 0, -0.4, () => P.doors(g, 2.4, 3.4, { open: 1.42 })) }); g.at(10.8, 3.9, z1 - 0.1, PI, () => doorFrame(g, { x: 0, w: 2.4, h: 3.4 }, 0.02, { t: 0.3 })) })
+  // Painted fields on the open wall of the court, benches and vases before it, laurels in tubs, arms of the guards beside the stair.
+  {
+    let places = []
+    L.part('court-paint', { far: 90, shadow: false }, (g) => g.at(1.6, 0, z1 - 0.1, PI, () => (places = wallFields(m, g, 19, 5, { seed: 4, bay: 3.8, pics: ['urn', 'wreath', 'peacock'] }))))
+    hang(L.sub('paint', 1.6, 0, z1 - 0.1, PI), places)
+    const out = { interior: false, near: 13, far: 90 }
+    for (const x of [-13.4, -7.6, -2]) furnish(L, 'settle', x, 0, z1 - 0.55, PI, { ...out, far: 60, cloth: x === -7.6 ? CRIMSON : BLUE })
+    for (const q of [-1, 1]) {
+      furnish(L, 'tub', q * 13.1, 0, z1 - 2.6, 0, out), furnish(L, 'crater', q * 9.6, 0, zs + 5.9, 0, out), furnish(L, 'armsRack', q * 16.75, 0, 13.2, q > 0 ? -PI / 2 : PI / 2, out)
+      furnish(L, 'drain', q * 5, 0, 23.4, 0, { ...out, far: 50, solid: false }), furnish(L, 'standard', q * 2.5, UP, zf + 0.6, 0, { ...out, h: 3.6 })
+    }
+  }
   // Stair from the upper door down into the court along the back wall.
   L.part('court-stair', { far: 500, solid: true }, (g) => {
     slab(g, rect(9.3, z1 - 2.7, 12.6, z1 + 0.05), -0.5, 3.9, M.ashlar, 0xefe5d5)

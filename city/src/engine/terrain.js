@@ -1,8 +1,6 @@
 // Terrain: a quadtree of grid patches displaced on the GPU by the height map, with smooth morphing between levels.
 import * as THREE from 'three/webgpu'
-import {
-  Discard, Fn, If, attribute, cameraPosition, clamp, dot, float, floor, fract, int, ivec2, max, mix, normalize, positionGeometry, positionWorld, smoothstep, texture, textureLoad, uniform, uniformArray, vec2, vec3, vec4,
-} from 'three/tsl'
+import { Discard, Fn, If, attribute, cameraPosition, clamp, dot, float, floor, fract, int, ivec2, max, mix, normalize, positionGeometry, positionWorld, smoothstep, texture, textureLoad, uniform, uniformArray, vec2, vec3, vec4, modelViewProjection } from 'three/tsl'
 import { M } from '../../kit/materials.js'
 import { bump, lit, motion, shared } from './shading.js'
 import { noiseMap, sampleLayer, velocityOut } from './archmat.js'
@@ -79,6 +77,12 @@ export class Terrain {
       const odd = fract(local.mul(QUADS / 2)).mul(2 / QUADS)
       const q = local.sub(odd.mul(k)).mul(node.z).add(node.xy)
       return vec3(q.x, height(q).sub(sink(q)), q.y)
+    })()
+    // A hair behind everything built on it, in depth only (see kit/layer.js): floors that lie on the soil do not flicker with it.
+    m.vertexNode = Fn(() => {
+      const c = modelViewProjection.toVar()
+      c.z.mulAssign(float(0.006).div(max(c.w, 0.05)).add(0.0009).oneMinus())
+      return c
     })()
     const plain = (p, n) => {
       const t = noiseMap.sample(p.xz.mul(0.011)).r, grass = sampleLayer(int(M.drygrass), p.xz), dirt = sampleLayer(int(M.dirt), p.xz)

@@ -9,10 +9,11 @@ import { one, pavement, podium, podiumCollider } from './forums/monument.js'
 import { amphora, basket } from './forums/portico.js'
 import { stoa, stoaCourt } from './forums/stoa.js'
 import { turned } from './forums/turn.js'
+import { faced } from './walls/marble.js'
 
 export default function build(model) {
   const m = turned(model, 0, 0.34), rand = random(610), Y = -0.34
-  const kit = stoa(m, 'stoa', { L: 4, D: 7.2, h: 5.4, r: 0.34, steps: 2, drop: 4.5, kinds: ['wall', 'door', 'gate'], shaft: M.marble, tint: 0xe6dac8, kind: 'impost', dado: [M.limestone, M.marble], paint: 0xc8a47c, last: 2500, outTint: 0xe0d0b8 })
+  const kit = stoa(m, 'stoa', { L: 4, D: 7.2, h: 5.4, r: 0.34, steps: 2, drop: 4.5, kinds: ['wall', 'door', 'gate'], shaft: M.marble, tint: 0xe6dac8, kind: 'corinthian', dado: [M.limestone, M.marble], paint: 0xc8a47c, last: 2500, outTint: 0xe0d0b8 })
   const doors = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, 'door']).filter(([i]) => i % 3 === f)), none = (a) => Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [a + i, null]))
   // The street of Marcian and the street of the Forty Martyrs end at gates in the long sides.
   stoaCourt(m, kit, [-32, -42, 32, 42], { n: { ...doors(16, 1), ...none(0) }, s: { ...doors(16, 1), ...none(1) }, w: { ...doors(21, 1), 8: 'gate' }, e: { ...doors(21, 0), 8: 'gate' } })
@@ -21,9 +22,36 @@ export default function build(model) {
   S.statue(m, 'ox', S.oxHead(), { lo: [-0.75, -0.62, -0.8], hi: [0.75, 0.75, 0.85], cell: 0.02, tint: 0xc09a68, reach: [26, 80, 240] })
   one(m, 'ox-base', 0, Y, 0, 0, [0, 1].map((l) => [l ? 1e9 : 60, (g) => {
     podium(g, 9, 3, 0.3, 0.5, { level: l, mat: M.limestone, tint: 0xe4d8c4 })
-    g.at(0, 0.9, 0, 0, () => S.pedestal(g, 4.4, 2.3, 4.4, { mat: M.marble, tint: 0xe8dcc8 }))
-    // fire door of the furnace below the head, black with soot
-    g.use(M.iron, 0x2c2622, 1, 0.4).box(0, 1.45, 2.22, 1.0, 1.0, 0.08).use(M.plaster, 0x4a4038, 1, 0.5).quad([-0.7, 2.4, 2.215], [0.7, 2.4, 2.215], [0.4, 3.0, 2.215], [-0.4, 3.0, 2.215])
+    // Pedestal in coursed blocks round the fire chamber of the furnace
+    const w = 4.4, y0 = 1.29, y1 = 2.82, t = 0.7
+    g.use(M.marble, 0xe8dcc8).box(0, 0.9, 0, 5.6, 0.22, 5.6, { bevel: l ? 0 : 0.03, skip: 'bottom' }).box(0, 1.12, 0, 5.1, 0.17, 5.1, { bevel: l ? 0 : 0.05, skip: 'bottom' })
+    for (let k = 0; k < 4; k++) g.at(0, 0, 0, (k * PI) / 2, () => {
+      const holes = k ? [] : [{ x: w / 2, y: y0, w: 1.1, h: 0.62, arch: 1 }]
+      g.at(-w / 2, 0, w / 2, 0, () => faced(g.use(M.marble, 0xe0d4c0), w, y0, y1 - y0, t, holes, { L: l, seed: 41 + k, soil: 1.2, back: k === 0, caps: false }))
+    })
+    if (!l) { // chamber with its brick lining, ash, half-burnt logs, the open iron door; soot above the mouth
+      const e = 1.05
+      for (const [a, b, c, d] of [[[-e, y0 + 0.02, 1.5], [e, y0 + 0.02, 1.5], [e, y0 + 0.02, -0.6], [-e, y0 + 0.02, -0.6]], [[-e, y0, -0.6], [e, y0, -0.6], [e, y1, -0.6], [-e, y1, -0.6]], [[-e, y0, 1.5], [-e, y0, -0.6], [-e, y1, -0.6], [-e, y1, 1.5]], [[e, y0, -0.6], [e, y0, 1.5], [e, y1, 1.5], [e, y1, -0.6]], [[-e, y1, -0.6], [e, y1, -0.6], [e, y1, 1.5], [-e, y1, 1.5]]]) g.use(M.brick, 0x5a4a42, 0.6, 0.35).quad(a, b, c, d)
+      g.use(M.soil, 0x8c8680, 0.9, 0.6).surf(14, 8, (u, v) => { const x = (u - 0.5) * 2, z = 1.45 - v * 1.6; return [x, y0 + 0.03 + 0.16 * (1 - x * x) * Math.sin(PI * v) + 0.02 * Math.sin(u * 23 + v * 17), z] })
+      for (const [x, z, a, q] of [[-0.25, 0.9, 1.2, 0.07], [0.2, 0.8, 1.9, 0.08], [0.02, 1.0, 1.55, 0.06], [0.3, 1.15, 0.4, 0.05]]) g.use(M.timber, 0x3a302a, 0.7, 0.7).tube([[x - 0.38 * Math.cos(a), y0 + 0.17, z - 0.38 * Math.sin(a)], [x + 0.38 * Math.cos(a), y0 + 0.24, z + 0.38 * Math.sin(a)]], q, { seg: 7 })
+      g.use(M.marble, 0xd8ccb8).box(0, y0 - 0.02, w / 2 + 0.05, 1.5, 0.08, 0.3, { bevel: 0.015, skip: 'bottom' })
+      g.at(0.6, y0 + 0.06, w / 2 + 0.03, -0.95, () => {
+        g.use(M.iron, 0x3a3430, 0.9)
+        for (const s2 of [1, -1]) g.shape([[0, 0], [1.08, 0], [1.08, 0.56], ...Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * PI; return [0.54 + 0.54 * Math.cos(a), 0.56 + 0.54 * Math.sin(a)] }), [0, 0.56]], [], (x, y) => [x, y, s2 * 0.018], s2 < 0)
+        for (const y of [0.12, 0.48]) g.box(0.52, y, 0, 1.06, 0.07, 0.056)
+        g.tube([[0.9, 0.36, 0.03], [0.9, 0.36, 0.09], [0.9, 0.24, 0.1], [0.9, 0.22, 0.03]], 0.012, { seg: 5 })
+      })
+      for (const y of [y0 + 0.2, y0 + 0.56]) g.use(M.iron, 0x3a3430).cyl(0.61, y, w / 2 + 0.03, 0.03, 0.11, { seg: 8 })
+      // soot that fades into the marble above the mouth
+      const ring = Array.from({ length: 6 }, (_, q) => Array.from({ length: 19 }, (_, i) => {
+        const a = PI * (i / 18), v = q / 5, up = Math.sin(a), r = 0.555 + v * (0.12 + 0.36 * up * up + 0.05 * Math.sin(a * 9)), black = (1 - v) ** 1.3 * (0.25 + 0.75 * up), c = (x, y) => Math.round(x + (y - x) * (1 - black))
+        g.use(M.marble, (c(0x4c, 0xe0) << 16) | (c(0x44, 0xd9) << 8) | c(0x3c, 0xcb), 0.94 - 0.3 * black)
+        const x = r * Math.cos(a), y = y0 + 0.62 + r * up
+        return g.vertex([x, y, w / 2 + 0.0085], [0, 0, 1], x, y)
+      }))
+      for (let q = 1; q < 6; q++) for (let i = 1; i < 19; i++) { const [a, b, c, d] = [ring[q - 1][i - 1], ring[q][i - 1], ring[q][i], ring[q - 1][i]]; g.face(a, b, c); g.face(a, c, d) }
+    }
+    g.use(M.marble, 0xe8dcc8).box(0, 2.82, 0, 4.86, 0.12, 4.86, { bevel: l ? 0 : 0.03 }).box(0, 2.94, 0, 5.4, 0.15, 5.4, { bevel: l ? 0 : 0.05 }).box(0, 3.09, 0, 5.1, 0.12, 5.1, { bevel: l ? 0 : 0.02, skip: 'bottom' })
   }]))
   m.instance('ox', 0, Y + 3.2 + 2.0, 0, 0, { scale: 3.2 })
   podiumCollider(m, 0, 0, 9, 3, 0.3, 0.5, Y)
@@ -36,9 +64,9 @@ export default function build(model) {
     for (const x of [-1.5, 1.5]) for (const [z, h] of [[-1, 2.6], [1, 2.15]]) level > 1 ? g.box(x, 0, z, 0.09, h, 0.09, { skip: 'top bottom' }) : g.lathe([[0.05, 0], [0.04, h]], { x, z, seg: 7 })
     g.use(M.cloth, cloth, 1, 0.95).surf(level ? 4 : 10, level ? 3 : 8, (u, w) => [(u - 0.5) * 3.3, 2.62 - 0.52 * w - 0.12 * Math.sin(PI * u) * Math.sin(PI * w) - (w > 0.99 ? 0.16 : 0), -1.1 + 2.3 * w])
     g.surf(level ? 4 : 10, level ? 3 : 8, (u, w) => [(u - 0.5) * 3.3, 2.61 - 0.52 * w - 0.12 * Math.sin(PI * u) * Math.sin(PI * w) - (w > 0.99 ? 0.16 : 0), -1.1 + 2.3 * w], { flip: true })
+    for (const x of [-1.2, 1.2]) for (const z of [-0.1, 0.6]) g.use(M.timber, 0xa08464).box(x, 0, z, 0.08, 0.78, 0.08, { skip: level > 1 ? 'top bottom' : '' })
     if (level > 1) return g.use(M.planks, 0xa88c6c).box(0, 0.7, 0.2, 2.8, 0.2, 0.9)
     g.use(M.planks, 0xb89a74).box(0, 0.78, 0.25, 2.8, 0.05, 0.95, { bevel: level ? 0 : 0.008 })
-    for (const x of [-1.2, 1.2]) for (const z of [-0.1, 0.6]) g.use(M.timber, 0xa08464).box(x, 0, z, 0.08, 0.78, 0.08)
     for (let i = 0; i < 6; i++) basket(g, -1.15 + i * 0.46, 0.83, 0.25 + r.range(-0.15, 0.2), 0.2, 0.14, level, fills[(i + v * 2) % 5])
     for (let i = 0; i < 3; i++) basket(g, -1.0 + i * 0.95, 0, 1.0, 0.27, 0.26, level, fills[(i * 2 + v) % 5])
     for (let i = 0; i < 3; i++) amphora(g, 1.75, 0, -0.7 + i * 0.5, 1.2, level, { yaw: i })

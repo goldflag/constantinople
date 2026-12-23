@@ -1,5 +1,6 @@
 // A model: named parts with distance ranges, repeated prototypes, colliders, lamps and visitor information.
 import { Geom } from './geom.js'
+import { withLayer } from './layer.js'
 
 const matrix = (x, y, z, yaw, scale, pitch, roll) => {
   const g = new Geom()
@@ -110,6 +111,7 @@ export class Model {
     const mesh = (b) => {
       const n = b.pos.length / 3
       const nor = new Int8Array(n * 4), col = Uint8Array.from(b.col)
+      for (let i = 3; i < col.length; i += 4) col[i] = withLayer(col[i]) // tools/layers.mjs fills in the layers
       const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]
       for (let i = 0; i < n; i++) {
         for (let c = 0; c < 3; c++) {

@@ -543,9 +543,9 @@ export class Geom {
     return this
   }
   ball(x, y, z, r, { seg = 16, sy = 1 } = {}) {
-    const p = []
-    for (let i = 0; i <= seg / 2; i++) {
-      const a = (i / (seg / 2)) * PI - PI / 2
+    const p = [], rows = Math.ceil(seg / 2)
+    for (let i = 0; i <= rows; i++) {
+      const a = (i / rows) * PI - PI / 2
       p.push([max(0, r * cos(a)), r * sy * sin(a)])
     }
     return this.lathe(p, { x, y, z, seg, crease: 2 })
@@ -802,19 +802,17 @@ export class Geom {
     })
   }
   /** Four pendentives from a square of half-width h at the springing level y up to the circle of radius h. */
-  pendentives(x, y, z, h, { seg = 14 } = {}) {
-    const R = h * Math.SQRT2
+  pendentives(x, y, z, h, { seg = 14, foot = true } = {}) {
+    // The lower edges take the very points of arches drawn with `seg` (even) equal steps over the half circle: no slits of light between them.
     for (let q = 0; q < 4; q++)
       this.at(x, 0, z, (q * PI) / 2, () =>
-        this.surf(seg, seg, (u, v) => {
-          // Corner towards (+h,+h). v = 0 on the wall arches, 1 on the ring at height y + h.
-          const a = lerp(0, PI / 2, u)
-          const c = [h * sin(a), h * cos(a)]
-          const k = a < PI / 4 ? h / cos(a) : h / sin(a)
-          const e = [k * sin(a), k * cos(a)]
-          const px = lerp(e[0], c[0], v), pz = lerp(e[1], c[1], v)
-          return [px, y + sqrt(max(0, R * R - px * px - pz * pz)), pz]
+        this.surf(seg, max(6, seg >> 1), (u, v) => {
+          const a = PI * u, e = u <= 0.5 ? [h * sin(a), h] : [h, h * sin(a)], l = h / hypot(...e)
+          const px = lerp(e[0], e[0] * l, v), pz = lerp(e[1], e[1] * l, v)
+          return [px, y + sqrt(max(0, 2 * h * h - px * px - pz * pz)), pz]
         }, { flip: true }))
+    // A ring above the joint with whatever round thing stands on them, whose corners lie elsewhere
+    if (foot) this.surf(48, 1, (u, v) => { const a = u * TAU, r = lerp(h - 0.03, h + 0.3, v); return [x + r * sin(a), y + h + 0.006, z + r * cos(a)] })
     return this
   }
   /**

@@ -129,6 +129,19 @@ export function face(g, { x0, x1, rows, map = (x, y, o) => [x, y, o], nor = () =
         quad(ta, tb, r.b, r.b)
       }
     }
+    // Ends of a row that stands proud. The neighbouring piece may have its bands at other heights, and one would look in behind the face.
+    if (ledge && g.visible && r.out > 1e-3)
+      for (const [x, e] of [[x0, -1], [x1, 1], ...here.filter((o) => o.y <= r.a && o.y + o.h >= r.b).flatMap((o) => [[o.x - o.w / 2, 1], [o.x + o.w / 2, -1]])]) {
+        if (x < x0 || x > x1 || here.some((o) => abs(x - o.x) < o.w / 2 - 1e-6)) continue
+        const p = map(x, r.a, 0), i = map(x - e * 0.02, r.a, 0), l = Math.hypot(p[0] - i[0], p[2] - i[2]) || 1, n = [(p[0] - i[0]) / l, 0, (p[2] - i[2]) / l]
+        g.id = r.mat
+        g.rgb = rgb(r.tint).map((c) => c * 0.9)
+        g.wear = 200
+        const q = [map(x, r.a, r.out), p, map(x, r.b, 0), map(x, r.b, r.out)].map((v, k) => g.vertex(v, n, k === 1 || k === 2 ? r.out : 0, k > 1 ? r.b : r.a))
+        if (e < 0) q.reverse()
+        g.face(q[0], q[1], q[2])
+        g.face(q[0], q[2], q[3])
+      }
     // The step up to the next row.
     const n = rows[j + 1]
     if (ledge && g.visible && n && abs(n.out - r.out) > 1e-3 && abs(n.a - r.b) < 1e-3) {

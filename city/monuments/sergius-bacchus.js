@@ -6,10 +6,17 @@
 // stones, everywhere adorned with gold"). Conjecture: the pattern of the mosaics, the templon, the west porch, the exact roofs.
 // Local frame: −Z = liturgical east, +X = south, floor y = 0 under the dome.
 import { M } from '../kit/materials.js'
-import { PI, TAU, abs, atan2, cos, hypot, lerp, max, min, pow, sin, sqrt } from '../kit/geom.js'
+import { PI, TAU, abs, atan2, cos, hypot, lerp, max, min, pow, random, sin, sqrt } from '../kit/geom.js'
 import * as P from '../kit/parts.js'
 import { Local, portico, archBands, band, domeSkin, doorFrame, grow, revetment, roof, sawtooth, shade, side, walls } from './palace/lib.js'
 import { inscribe } from './palace/letters.js'
+import * as Lib from './churches/lib.js'
+import * as Fit from './churches/fittings.js'
+import * as Mural from './churches/murals.js'
+import * as Art from './churches/paint.js'
+import * as Plain from './churches/aniconic.js'
+import * as Frieze from './churches/friezes.js'
+import * as Yard from './churches/yard.js'
 
 const A = 8, SIDE = 2 * A * Math.tan(PI / 8), W = 2.6 // apothem, side of the octagon, half width of the openings
 const ENT = 5.0, GAL = 6.15, SPR = 10.75, OCT = 13.9 // entablature, gallery floor, springing of the great arches, foot of the dome
@@ -66,7 +73,7 @@ export default function build(m) {
   const gold = [M.goldmosaic, 0xe9efff], pale = [M.proconnesian, 0xf6efe2]
   // ------------------------------------------------------------ columns
   for (const [n, mat, tint] of [['verde', M.verde, 0xffffff], ['red', M.rosso, 0xf2d6cc]]) {
-    P.column(m, n, { h: ENT, r: 0.33, shaft: mat, tint, kind: 'basket', cap: 0.78, interior: true })
+    P.column(m, n, { h: ENT, r: 0.33, shaft: mat, tint, kind: 'fold', cap: 0.78, interior: true })
     P.column(m, n + '-up', { h: RC - GAL, r: 0.235, shaft: mat, tint, kind: 'ionic', cap: 0.34, impost: 0.4, base: 0.3, interior: true })
   }
   const places = []
@@ -111,10 +118,9 @@ export default function build(m) {
           const line = [[0, SPR]]
           for (let i = 1; i < 16; i++) line.push([W - W * cos((PI * i) / 16), SPR + W * sin((PI * i) / 16)])
           line.push([2 * W, SPR])
-          // The lunette above the arcade is a lattice window seat: solid wall with a triple light.
-          const lights = [{ x: W, y: SPR + 0.55, w: 0.9, h: 0.75, arch: 1 }, { x: W - 1.15, y: SPR + 0.55, w: 0.7, h: 0.3, arch: 1 }, { x: W + 1.15, y: SPR + 0.55, w: 0.7, h: 0.3, arch: 1 }]
+          // Solid lunette above the arcade: behind it lies the vault of the gallery.
           g.at(-W, 0, A + 0.62, () => {
-            g.use(...pale).wall(2 * W, RC, SPR - RC, 0.5, [...arches, ...lights], { mats: { back: gold, reveal: pale }, topline: line, caps: false, seg: 14 })
+            g.use(...pale).wall(2 * W, RC, SPR - RC, 0.5, arches, { mats: { back: gold, reveal: pale }, topline: line, caps: false, seg: 14 })
           })
         }
       })
@@ -126,9 +132,13 @@ export default function build(m) {
     const s = [[0, 0], [0.04, 0], [0.04, 0.12], [0.08, 0.13], [0.08, 0.27], [0.11, 0.29], [0.13, 0.33], [0.13, 0.35]]
     const tint = 0xf6f0e3
     g.use(M.marble, tint).sweep(s, path, { y: ENT })
-    // Undercut vine frieze: a bulging band in carved marble.
-    g.use(M.carved, 0xfff8ea).sweep([[0.1, 0], [0.16, 0.05], [0.18, 0.13], [0.15, 0.21], [0.1, 0.25]], path, { y: ENT + 0.35, crease: 2 })
-    g.use(M.marble, tint).sweep([[0.1, 0], [0.17, 0.01], [0.17, 0.05], [0.12, 0.06], [0.12, 0.31], [0.17, 0.32], [0.17, 0.36]], path, { y: ENT + 0.6 })
+    // Undercut vine frieze: leaves and grapes in front of a bulging band that lies in their shadow.
+    g.use(M.marble, 0xb9ab93).sweep([[0.1, 0], [0.16, 0.05], [0.18, 0.13], [0.15, 0.21], [0.1, 0.25]], path, { y: ENT + 0.35, crease: 2 })
+    Frieze.run(m, g, Frieze.vine(m), path, ENT + 0.35, 0.56, { out: 0.1 })
+    // Letters stand on a sunk band. The blue behind them is conjecture: colour of this kind was found on carved cornices of the time.
+    g.use(M.marble, tint).sweep([[0.1, 0], [0.17, 0.01], [0.17, 0.05], [0.12, 0.06]], path, { y: ENT + 0.6, caps: false })
+    g.use(M.marble, 0x6f86a0).sweep([[0.12, 0.06], [0.12, 0.31]], path, { y: ENT + 0.6, caps: false })
+    g.use(M.marble, tint).sweep([[0.12, 0.31], [0.17, 0.32], [0.17, 0.36]], path, { y: ENT + 0.6, caps: false })
     g.use(M.marble, tint).sweep([[0.17, 0], [0.2, 0.01], [0.2, 0.09], [0.36, 0.1], [0.36, 0.13], [0.4, 0.14], [0.46, 0.2], [0.5, 0.23], [0.5, 0.27], [-0.5, 0.275]], path, { y: ENT + 0.88 + 0.08 - 0.02 })
     g.use(M.marble, 0xeee6d6).sweep([[-0.5, 0], [0, 0]], path, { y: ENT })
     // Dentils and the inscription follow the path.
@@ -143,18 +153,9 @@ export default function build(m) {
       const q = seg.find((t) => x <= t[0] + t[1]) ?? seg[seg.length - 1], u = x - q[0]
       return [q[2][0] + q[3][0] * u - q[3][1] * d, y, q[2][1] + q[3][1] * u + q[3][0] * d]
     }
-    const count = Math.round(total / 0.13)
-    g.use(M.marble, 0xfbf5e8)
-    for (let i = 0; i < count; i++) {
-      const x0 = ((i + 0.2) * total) / count, x1 = ((i + 0.8) * total) / count, y0 = ENT + 0.95, y1 = ENT + 1.035
-      const p = [on(x0, y0, 0.29), on(x1, y0, 0.29), on(x1, y1, 0.29), on(x0, y1, 0.29)], q = [on(x0, y0, 0.19), on(x1, y0, 0.19), on(x1, y1, 0.19), on(x0, y1, 0.19)]
-      g.quad(...p)
-      g.quad(q[0], q[1], p[1], p[0])
-      g.quad(q[0], p[0], p[3], q[3])
-      g.quad(p[1], q[1], q[2], p[2])
-    }
+    Frieze.run(m, g, Frieze.dentils(m, { d: 0.1 }), path, ENT + 0.95, 0.52, { out: 0.19 })
     g.use(M.marble, 0xfffaf0)
-    inscribe(g, TEXT, 0.175, (x, y, d) => on(x, ENT + 0.695 + y, 0.121 + d), { length: total - 0.7, at: 0.35, depth: 0.018, weight: 0.026 })
+    inscribe(g, TEXT, 0.19, (x, y, d) => on(x, ENT + 0.688 + y, 0.121 + d), { length: total - 0.7, at: 0.35, depth: 0.03, weight: 0.034 })
   })
   // ------------------------------------------------------------ vaults
   const cuts = [], N = 96
@@ -179,6 +180,56 @@ export default function build(m) {
     annulus(g, 4.35, 0.95, false, gold, 0.72)
     annulus(g, 9.95, 1.3, false, gold, 0.8)
     annulus(g, 10.1, 1.32, true, [M.brick], 0.84)
+    for (const [y, rise, lift, k] of [[4.35, 0.95, 0.72, 11], [9.95, 1.3, 0.8, 12]]) {
+      const R = 11.6, on = (u, v) => { const a = u / R, r0 = inner(a > PI ? a - TAU : a) - 0.1, r1 = outer(a) + 0.05, t = v / 4, r = lerp(r0, r1, t); return [r * sin(a), y - 0.014 + lift * (1 - t) + rise * pow(max(0, sin(PI * t)), 0.62), r * cos(a)] }
+      // Coloured borders along both edges, bands across, a cross in a wreath in every field. Conjecture, after vaults of the time in Hagia Sophia.
+      const c = new Art.Painter(g, { map: on, edge: 0.4, q: 0.6, mat: M.mosaic, lift: 0.02 }), a = (PI + 0.42) * R, b = (TAU + PI - 0.42) * R, n = k === 11 ? 16 : 14, d = (b - a) / n
+      const ribbon = (p) => { c.line(p, 0.24, 0x2f4a78); c.line(p, 0.035, 0xe9d9a8) }, along = (v) => Array.from({ length: 385 }, (_, i) => [lerp(a, b, i / 384), v])
+      for (const v of [0.42, 3.58]) ribbon(along(v))
+      for (const v of [0.6, 3.4]) c.line(along(v), 0.03, 0x9a3428)
+      for (let i = 1; i < n; i++) ribbon(Array.from({ length: 9 }, (_, j) => [a + i * d, lerp(0.54, 3.46, j / 8)]))
+      for (let i = 0; i < n; i++) c.at(a + (i + 0.5) * d, 2, 0.62, () => {
+        c.oval(0, 0, 1, 1, 0x3f6b45, { n: 32 }).oval(0, 0, 0.87, 0.87, 0xf2e8cf, { n: 32 }).oval(0, 0, 0.82, 0.82, i % 2 ? 0x7a2f3a : 0x35557f, { n: 32 })
+        c.at(0, -0.62, 1.24, () => Art.steppedCross(c, { steps: false, fill: 'gold', w: 0.02 }))
+        for (const x of [-1.75, 1.75]) for (const [e, f] of [[0, 0.3], [0, 0.16]]) c.oval(x, e, f * 0.55, f, f > 0.2 ? 0x3f6b45 : 0xb03a2c, { n: 10 })
+      })
+    }
+  })
+  // Borders on the great arches, a cross in a wreath in each conch and lunette. Patterns are conjecture; Procopius only speaks of gold.
+  m.part('gold-art', { interior: true, shadow: false }, (g) => {
+    const wreath = (c, y, r) => c.at(0, y, r, () => {
+      c.oval(0, 0, 1, 1, 0x3f6b45, { n: 40 }).oval(0, 0, 0.86, 0.86, 0xf2e8cf, { n: 40 }).oval(0, 0, 0.82, 0.82, 0x35557f, { n: 40 })
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; c.oval(0.93 * cos(a), 0.93 * sin(a), 0.045, 0.045, i % 3 ? 0x86a35e : 0xb03a2c, { n: 6 }) }
+      c.at(0, -0.62, 1.24, () => Art.steppedCross(c, { steps: false, fill: 'gold', w: 0.02 }))
+    })
+    const conch = Lib.piece(m, 'exedra-art', { interior: true, plain: 0, shadow: false, far: 90 }, (h) => {
+      Plain.matt(h, W + 0.02, 0, 0, { rows: 44, tint: 0xc79c56, seed: 8, e0: 0.14, e1: 1.42 })
+      const c = new Art.Painter(h, { map: Lib.conchMap(W + 0.02, 0), edge: 0.35, q: 0.6, mat: M.mosaic, lift: 0.055 })
+      wreath(c, 1.75, 0.66)
+      c.at((-PI * W) / 2, 0, 1, () => Art.border(c, PI * W, 0.05, 0.3, 'scroll'))
+    })
+    const lunette = Lib.piece(m, 'lunette-art', { interior: true, plain: 0, shadow: false, far: 90 }, (h) => {
+      const c = new Art.Painter(h, { edge: 0.5, q: 0.6, mat: M.mosaic, lift: 0.02 })
+      wreath(c, 1.12, 0.62)
+      for (const s of [-1, 1]) c.line([[s * 0.7, 0.72], [s * 1.1, 0.5], [s * 1.5, 0.68], [s * 1.85, 0.5], [s * 2.1, 0.62]], 0.05, 0x3f6b45, { smooth: 4 })
+      for (const s of [-1, 1]) for (const [x, y, e] of [[0.9, 0.78, 1], [1.12, 0.36, -1], [1.34, 0.78, 1], [1.62, 0.44, -1], [1.86, 0.7, 1]]) c.poly([[s * x, y - 0.1 * e], [s * (x + 0.09), y + 0.04 * e], [s * x, y + 0.12 * e], [s * (x - 0.09), y + 0.04 * e]], 0x5f8050, { smooth: 2 })
+    })
+    // Vine border on the wall round every great arch.
+    const round = Lib.piece(m, 'arch-art', { interior: true, plain: 0, shadow: false, far: 90 }, (h) => {
+      const q = W + 0.3, c = new Art.Painter(h, { map: (u, v) => { const a = u / q, r = W + 0.12 + v; return [r * sin(a), r * cos(a), 0.012] }, edge: 0.4, q: 0.6, mat: M.mosaic, lift: 0 })
+      c.at((-PI * q) / 2, 0, 1, () => Art.border(c, PI * q, 0, 0.34, 'scroll'))
+    })
+    for (let k = 0; k < 8; k++) frame(g, k, () => {
+      Lib.put(m, g, round, 0, SPR, A, PI)
+      if (k === 4) { Mural.arc(m, g, 0, SPR + 0.02, A + 0.2, W - 0.012, 'scroll', { mat: M.mosaic, h: 0.9 }); Mural.arc(m, g, 0, SPR + 0.02, A + 1.0, W - 0.012, 'rosette', { mat: M.mosaic, h: 0.9 }) } else if (curved(k)) Lib.put(m, g, conch, 0, SPR, A + 0.04, PI)
+      else Lib.put(m, g, lunette, 0, SPR, A + 0.12, PI)
+    })
+    g.at(0, 10.2, -14.55, 0, () => {
+      Plain.matt(g, 2.95, 0, 0, { rows: 48, tint: 0xc79c56, seed: 4, e0: 0.12, e1: 1.42 })
+      const c = new Art.Painter(g, { map: Lib.conchMap(2.95, 0), edge: 0.35, q: 0.6, mat: M.mosaic, lift: 0.055 })
+      c.at(0, 0.62, 2.3, () => Art.jewelCross(c))
+      c.at((-PI * 2.95) / 2, 0, 1, () => Art.border(c, PI * 2.95, 0.06, 0.4, 'scroll'))
+    }, { scale: [1, 0.92, 1] })
   })
   // ------------------------------------------------------------ bema and apse
   const BZ = -A - 0.1, EZ = -14.25, AR = 2.95
@@ -268,6 +319,18 @@ export default function build(m) {
     walls(g, nRing, -1.2, TOP + 1.2, 1.05, nOp, { mats: { ...inside }, only: [0, 1, 3] })
     // Openings start above the sunken foot of the wall, so the thresholds need filling in.
   })
+  // Shallow buttresses where the narthex joins the church: the two are not in bond.
+  m.part('joint', { far: 700, solid: true }, (g) => { for (const [x, z, s] of [[-15.1, 14.25, -1], [15.7, 14.35, 1]]) { g.use(M.bands, 0xf0dcc8).box(x + s * 0.02, -1.2, z, 0.5, TOP + 0.7, 1.6, { bevel: 0, skip: 'bottom' }); g.use(M.marble, 0xe3dbca).box(x + s * 0.02, TOP - 0.5, z, 0.62, 0.12, 1.72, { bevel: 0.03 }) } })
+  // Projecting base course and the open scaffold holes of the masons.
+  m.part('foot', { far: 150 }, (g) => {
+    const run = (ring, i, list) => side(g, ring, i, (L) => {
+      let x = 0
+      for (const o of [...list.filter((o) => o.y < 0.5 && o.h < 9), null]) { const e = o ? o.x - o.w / 2 - 0.4 : L; if (e - x > 0.1) Lib.baseCourse(g, x, e, -0.25, 0.75); if (o) x = o.x + o.w / 2 + 0.4 }
+      Lib.putlogHoles(g, L, 1.7, TOP - 1, undefined, list.map((o) => ({ ...o, w: o.w + 1, h: o.h + 0.6, y: o.y - 0.3 })))
+    })
+    run(OUT, 1, op[1]); run(OUT, 3, op[3]); run(nRing, 0, nOp[0]); run(nRing, 1, nOp[1]); run(nRing, 3, nOp[3])
+    side(g, OUT, 2, (L) => { const c = L / 2 - 0.2; for (const [a, b] of [[0, c - 3.9], [c + 3.9, L]]) { Lib.baseCourse(g, a, b, -0.25, 0.75); g.at(a, 0, 0, 0, () => Lib.putlogHoles(g, b - a, 1.7, TOP - 1, undefined, op[2].filter((o) => o.h < 9).map((o) => ({ ...o, x: o.x - a, w: o.w + 1, h: o.h + 0.6, y: o.y - 0.3 })))) } })
+  })
   m.part('trim', { far: 130 }, (g) => {
     for (const i of [1, 2, 3]) side(g, OUT, i, (L) => {
       const w = op[i].filter((o) => o.y > 0.5)
@@ -295,7 +358,7 @@ export default function build(m) {
     for (let i = 0; i < 4; i++) side(g, R, i, (L) => {
       const k = map[i], ow = op[k].map((o) => ({ ...o, x: L - (o.x - WALL) }))
       revetment(g, L, 0, [{ h: 0.3, mat: [M.marble, 0xe6decf], w: 2.4, frame: false }, { h: 1.45, mat: k % 2 ? [M.verde] : [M.rosso, 0xf6e6dc], w: 0.95 }, { h: 2.15, mat: [M.proconnesian, 0xf8f1e4], w: 0.9 }, { h: 0.42, mats: [[M.porphyry], [M.giallo], [M.verde]], w: 0.5 }], ow.filter((o) => o.y < 5))
-      revetment(g, L, GAL, [{ h: 1.1, mat: [M.proconnesian, 0xf0e8da], w: 1.1 }, { h: 2.3, mat: [M.marble, 0xf6efe2], w: 0.95 }], ow.filter((o) => o.y > 5 || o.h > 9).map((o) => (o.h > 9 ? { ...o, y: GAL, h: 6 } : o)), { fillet: false })
+      revetment(g, L, GAL, [{ h: 1.1, mat: [M.proconnesian, 0xf0e8da], w: 1.1 }, { h: 0.16, mat: [M.porphyry], w: 1.6 }, { h: 1.74, mat: [M.proconnesian, 0xf8f1e4], w: 0.9 }, { h: 0.4, mats: [[M.verde], [M.giallo]], w: 0.5 }], ow.filter((o) => o.y > 5 || o.h > 9).map((o) => (o.h > 9 ? { ...o, y: GAL, h: 6 } : o)), { fillet: false })
       band(g, [[0, 0], [L, 0]], 4.33, 0.2, { closed: false })
       band(g, [[0, 0], [L, 0]], 9.8, 0.2, { closed: false })
     })
@@ -334,7 +397,7 @@ export default function build(m) {
   const wx = (z) => z // helper for readability
   const galleryHole = [[ST[0] + 1.2, 19.75 - SW], [ST[1], 19.95 - SW], [ST[1], 19.95], [ST[0] + 1.2, 19.75]]
   const gallery = () => {
-    const back = nave(0.55).reverse()
+    const back = nave(0.42).reverse()
     return [[W + 0.62, -14.2], [15.0, -14.2], [15.4, 20.4], [-15, 19.9], [-14.4, -13.9], [-W - 0.62, -13.9], [-W - 0.62, back[0][1]], ...back.slice(1, -1), [W + 0.62, back[back.length - 1][1]]]
   }
   m.part('gallery', { interior: true, solid: true }, (g) => {
@@ -394,9 +457,9 @@ export default function build(m) {
     const mats = [gold, [M.goldmosaic, 0xf7e6bf]]
     for (let i = 0; i < 16; i++) {
       const flat = i % 2 === 0, c = (i * TAU) / 16, h = TAU / 32
-      const base = (f) => (flat ? (A + 0) / cos(f) : A / cos(h) + 0.62 * cos((f / h) * (PI / 2)))
+      const base = (f) => (flat ? (A + 0) / cos(f) : A / cos(h) + 0.98 * cos((f / h) * (PI / 2)))
       const p = (f, e) => {
-        const r0 = A / cos(h), q = (r0 + (base(f) - r0) * cos(e)) * cos(e)
+        const r0 = A / cos(h), q = (r0 + (base(f) - r0) * pow(max(0, cos(e)), 0.7)) * cos(e)
         return [q * sin(c + f), OCT + DR * sin(e), q * cos(c + f)]
       }
       g.use(...mats[i % 2])
@@ -415,6 +478,29 @@ export default function build(m) {
         g.quad(e, ot(e), o(a), a)
         g.quad(d, ot(d), ot(e), e)
       }
+    }
+    // Matt yellow glass between the gold; the hollows shade off to orange at their edges. Blue bands with white stones line the creases.
+    for (const hollow of [false, true]) {
+      const h = TAU / 32, r0 = A / cos(h), B = (f) => (hollow ? r0 + 0.98 * cos((f / h) * (PI / 2)) : A / cos(f))
+      const p = (f, e, l = 0.02) => { const q = (r0 + (B(f) - r0) * pow(max(0, cos(e)), 0.7) - l) * cos(e); return [q * sin(f), OCT + (DR - l) * sin(e), q * cos(f)] }
+      const art = Lib.piece(m, 'dome-segment-' + (hollow ? 'hollow' : 'flat'), { interior: true, plain: 0, shadow: false, far: 120 }, (d) => {
+        const E1 = 1.32, rows = 62, rr = random(hollow ? 5 : 9)
+        for (let i = 0; i < rows; i++) for (let f = -h + 0.012 + rr() * 0.05; f < h - 0.012;) {
+          const e = 0.03 + (i / rows) * E1, w = 0.03 + rr() * 0.1, a = f, b = min(h - 0.01, f + w), c = 1 - abs((a + b) / 2) / h
+          f = b + 0.012 + rr() * 0.03
+          if (b - a < 0.02 || (!hollow && e < 0.43 && b > -0.115 && a < 0.115) || (!hollow && max(abs(a), abs(b)) > h - 0.03)) continue
+          const k = 0.0145 * (0.8 + 0.5 * rr())
+          d.use(M.mosaic, Lib.shadeOf(hollow ? Art.blend(0x9c6428, 0xdab56e, min(1, c * 1.25)) : 0xbd924c, 0.92 + 0.14 * rr())).surf(hollow ? 2 : 1, 1, (u, v) => p(lerp(a, b, u), e + k * v), { flip: true })
+        }
+        if (hollow) return
+        for (const s of [-1, 1]) {
+          d.use(M.mosaic, 0x35557f).surf(1, 26, (u, v) => p(s * (h - 0.026 * (s > 0 ? 1 - u : u)), 0.005 + v * 1.33, 0.024), { flip: true })
+          for (let i = 0; i < 44; i++) { const e = 0.03 + (i / 44) * 1.24, q = p(s * (h - 0.0135), e, 0.03), t = 0.05 * (i % 4 ? 0.55 : 1); d.use(M.mosaic, i % 4 ? 0xf2e8cf : 0xb03a2c).ball(...q, t, { seg: 5 }) }
+        }
+        // Frame of the window.
+        for (const [f0, f1, e0, e1] of [[-0.114, -0.1, 0.045, 0.43], [0.1, 0.114, 0.045, 0.43], [-0.1, 0.1, 0.402, 0.43]]) d.use(M.mosaic, 0x8e2c26).surf(3, 5, (u, v) => p(lerp(f0, f1, u), lerp(e0, e1, v), 0.024), { flip: true })
+      })
+      for (let i = hollow ? 1 : 0; i < 16; i += 2) Lib.put(m, g, art, 0, 0, 0, (i * TAU) / 16)
     }
     // Garlands along the creases and a cross in a blue starry medallion at the crown.
     for (let i = 0; i < 16; i++) {
@@ -443,15 +529,33 @@ export default function build(m) {
   m.part('cornice-in', { interior: true }, (g) => {
     const o = Array.from({ length: 8 }, (_, i) => at(i, SIDE / 2, A)).reverse()
     band(g, o, OCT - 0.42, 0.42, { kind: 'cornice', out: 0.4, tint: 0xf6f0e3, flip: false })
+    // Marble on the backs of the piers and on the jambs, as on the walls of the aisles.
+    const lo = (r) => [{ h: 0.3, mat: [M.marble, 0xe6decf], w: 3, frame: false }, { h: 1.45, mat: r ? [M.verde] : [M.rosso, 0xf6e6dc], w: 0.9 }, { h: 2.15, mat: [M.proconnesian, 0xf8f1e4], w: 0.9 }, { h: 0.42, mats: [[M.porphyry], [M.giallo], [M.verde]], w: 0.45 }]
+    const hi = [{ h: 1.1, mat: [M.rosso, 0xf6e6dc], w: 0.9 }, { h: 2.5, mat: [M.marble, 0xf6efe2], w: 0.9 }]
+    for (let k = 0; k < 8; k++) {
+      const a = at(k, W, A + T), b = at(k + 1, -W, A + T), l = hypot(b[0] - a[0], b[1] - a[1])
+      if (k === 3 || k === 4) continue
+      g.at(a[0], 0, a[1], -atan2(b[1] - a[1], b[0] - a[0]), () => { revetment(g, l, 0, lo(k % 2), [], { z: 0.012 }); revetment(g, l, GAL, hi, [], { z: 0.012, fillet: 'light' }) })
+    }
     // Marble on the piers, facing the nave.
     for (let k = 0; k < 8; k++)
       for (const s of [-1, 1]) frame(g, k, () => g.at(s > 0 ? SIDE / 2 : -W, 0, A - 0.015, PI, () => {
-        const w = SIDE / 2 - W
-        revetment(g, w, 0, [{ h: 0.4, mat: [M.marble, 0xe9e2d4], w: 2, frame: false }, { h: 1.4, mat: [M.porphyry], w: 1 }, { h: 2.6, mat: [M.proconnesian], w: 1 }, { h: 0.5, mat: [M.verde], w: 1 }], [], { z: 0.012 })
-        revetment(g, w, GAL + 0.1, [{ h: 1.0, mat: [M.verde], w: 1 }, { h: 2.6, mat: [M.proconnesian], w: 1 }, { h: 0.5, mat: [M.rosso], w: 1 }], [], { z: 0.012 })
+        // Tall slabs of veined marble, a narrow panel of coloured stone let into each, framed by a raised fillet.
+        const w = SIDE / 2 - W, tall = (y0, y1, mat, tint) => {
+          revetment(g, w, y0, [{ h: y1 - y0, mat: [M.proconnesian, 0xf8f1e4], w: 1 }], [], { z: 0.012 })
+          const a = 0.2, b = w - 0.2, p = y0 + 0.3, q = y1 - 0.32, z = 0.05
+          g.use(mat, tint).quad([a, p, z], [b, p, z], [b, q, z], [a, q, z])
+          g.use(M.marble, 0xf6f0e2)
+          for (const x of [a, b]) g.box(x, p - 0.025, 0.035, 0.05, q - p + 0.05, 0.07, { bevel: 0.014, skip: 'back bottom top' })
+          for (const y of [p, q]) g.box(w / 2, y - 0.025, 0.036, b - a, 0.05, 0.07, { bevel: 0.014, skip: 'back left right' })
+        }
+        const red = k % 2 === 0
+        revetment(g, w, 0, [{ h: 0.4, mat: [M.marble, 0xe9e2d4], w: 2, frame: false }], [], { z: 0.012 })
+        tall(0.4, 4.42, red ? M.porphyry : M.verde, 0xffffff)
+        revetment(g, w, 4.42, [{ h: 0.5, mats: [[M.giallo], [M.rosso, 0xf6e6dc]], w: 0.36 }], [], { z: 0.012 })
+        tall(GAL + 0.12, 9.75, red ? M.verde : M.rosso, 0xffffff)
+        revetment(g, w, 9.75, [{ h: 0.42, mats: [[M.porphyry], [M.giallo]], w: 0.36 }], [], { z: 0.012 })
       }))
-    const cap = nave(0.02)
-    void cap
   })
   // Octagonal drum outside with windows between buttresses, then the leaded melon.
   const DW = { y: OCT + 0.55, w: 1.7, h: 1.55, arch: 0.8 }
@@ -459,7 +563,7 @@ export default function build(m) {
   m.part('drum', { far: 900 }, (g) => {
     for (let k = 0; k < 8; k++) {
       const a = oc[k], b = oc[(k + 1) % 8], L = hypot(b[0] - a[0], b[1] - a[1])
-      g.use(M.brick, 0xf0cfb6).wallBetween(a, b, 13.3, OCT + 3.3 - 13.3, 0.75, [{ ...DW, x: L / 2 }], { seg: 12 })
+      g.use(M.brick, 0xf0cfb6).wallBetween(a, b, 13.3, OCT + 3.3 - 13.3, 0.75, [{ ...DW, x: L / 2 }], { seg: 12, mats: { back: pale, reveal: pale } })
       g.at(0, 0, 0, (k * PI) / 4, () => g.at(-L / 2, 0, A + T, () => {
         archBands(g, [{ ...DW, x: L / 2 }], { double: true })
         P.glazing(g, { ...DW, x: L / 2 }, -0.4, { bars: 1 })
@@ -542,6 +646,38 @@ export default function build(m) {
     // Synthronon bench in the apse.
     g.at(0, 0.32, EZ - 0.3, () => g.use(M.marble, 0xf0e9da).lathe([[AR - 0.9, 0], [AR - 0.9, 0.42], [AR - 0.45, 0.42], [AR - 0.45, 0.84], [AR - 0.02, 0.84]].reverse(), { start: PI / 2, sweep: PI, seg: 20, flip: false }))
   })
+  // What a church in use holds: conjecture after inventories and pictures of the time.
+  m.part('goods', { interior: true }, (g) => {
+    const put = (n, ...a) => Lib.put(m, g, n, ...a)
+    Fit.chancel(m, g, { z: -6.75, h: 0.32, w: 2 * W, az: -11.6, aw: 1.5, ad: 1.0, door: 1.5, top: 2.5, vault: 5.0, votY: 2.55, lect: 3.3, icons: 0.95, sides: false })
+    put(Fit.offering(m), -2.12, 0.32, -8.5, PI / 2); put(Fit.reliquary(m), 2.12, 0.32, -8.5, -PI / 2)
+    // Icons before four of the piers, benches along the walls of the aisles.
+    for (const [k, q] of [[1, 'mother'], [2, 'christ'], [5, 'christ'], [6, 'mother']]) { const a = ((k + 0.5) * PI) / 4, r = A / cos(PI / 8) - 0.62; put(Fit.icon(m, q), r * sin(a), 0, r * cos(a), a + PI); put(Fit.tapers(m), (r - 0.35) * sin(a + 0.09), 0, (r - 0.35) * cos(a + 0.09)) }
+    const R = [...IN].reverse()
+    for (const [i, fs] of [[1, [0.19, 0.4, 0.61, 0.8]], [3, [0.2, 0.4, 0.6, 0.81]], [2, [0.33, 0.67]]]) side(g, R, i, (L) => { for (const f of fs) put(Fit.wallBench(m, 2.4), L * f, 0, 0.03) })
+    put(Fit.chest(m), -11.9, 0, -12.2, 0); put(Fit.bookcase(m), 12.6, 0, -12.6, 0); put(Fit.lectern(m, 0x2f4660), 11.5, 0, -11.2, PI + 0.4); put(Fit.carpet(m, 1.5, 2.6), 11.2, 0.006, -10, 0.2)
+    // Narthex: marble facing, curtains in the doors, benches, candles, icons.
+    side(g, OUT, 0, (L) => {
+      const rows = [{ h: 0.3, mat: [M.marble, 0xe6decf], w: 2.4, frame: false }, { h: 1.45, mat: [M.verde], w: 0.95 }, { h: 2.6, mat: [M.proconnesian, 0xf8f1e4], w: 0.9 }, { h: 0.42, mats: [[M.porphyry], [M.giallo], [M.verde]], w: 0.5 }]
+      revetment(g, L, 0, rows, op[0].filter((o) => o.y < 5).map((o) => ({ ...o, w: o.w + 0.5, h: o.h + 0.5 })))
+      band(g, [[0, 0], [L, 0]], 4.85, 0.2, { closed: false })
+      for (const [i, o] of op[0].filter((o) => o.y < 0.5).entries()) Fit.curtain(m, g, o.w - 0.1, o.h - 0.12, { tint: i === 1 ? 0x5e2140 : 0x7d2f35, open: [2, 1, 1][i], x: o.x, z: -0.2 })
+      for (const x of [L * 0.33, L * 0.62]) put(Fit.wallBench(m, 2.4), x, 0, 0.03)
+      for (const s of [-1, 1]) put(Fit.greatCandle(m), L / 2 + s * 1.85, 0, 0.4)
+      put(Fit.icon(m, 'mother'), L / 2 - 3.2, 0, 0.45); put(Fit.tapers(m), L / 2 - 3.9, 0, 0.8)
+    })
+    side(g, [NX[1], NX[0]].map(([x, z]) => [x, z - 1.05]), 0, (L) => {
+      const X = (o) => L - o.x
+      const rows = [{ h: 0.3, mat: [M.marble, 0xe6decf], w: 2.4, frame: false }, { h: 1.45, mat: [M.rosso, 0xf6e6dc], w: 0.95 }, { h: 2.6, mat: [M.proconnesian, 0xf8f1e4], w: 0.9 }, { h: 0.42, mats: [[M.porphyry], [M.giallo], [M.verde]], w: 0.5 }]
+      revetment(g, L - 13.6, 0, rows, nOp[0].filter((o) => o.y < 5).map((o) => ({ ...o, x: X(o), w: o.w + 0.1 })), { x0: 12.6 })
+      put(Fit.wallBench(m, 2.4), X({ x: 11.4 }), 0, 0.03); put(Fit.wallBench(m, 1.8), X({ x: 4.2 }), 0, 0.03); put(Fit.jars(m), X({ x: 1.9 }), 0, 0.5); put(Fit.cleaning(m), X({ x: 2.7 }), 0, 0.06)
+    })
+    // The two ends of the narthex.
+    for (const [a, b, d, i] of [[[15.75, 14.8], NX[1], -1.05, 1], [NX[0], [-15.05, 14.2], 1.05, 3]]) side(g, [a, b].map(([x, z]) => [x + d, z]), 0, (L) => {
+      const lo = i === 1 ? 0 : 1.05, w = L - 1.05
+      g.at(lo, 0, 0, 0, () => revetment(g, w, 0, [{ h: 0.3, mat: [M.marble, 0xe6decf], w: 2.4, frame: false }, { h: 1.45, mat: [M.verde], w: 0.95 }, { h: 2.6, mat: [M.proconnesian, 0xf8f1e4], w: 0.9 }, { h: 0.42, mats: [[M.porphyry], [M.giallo], [M.verde]], w: 0.5 }], (nOp[i] ?? []).filter((o) => o.y < 5).map((o) => ({ ...o, x: L - o.x - lo, w: o.w + 0.1 }))))
+    })
+  })
   // ------------------------------------------------------------ lamps
   P.polykandelon(m, 'lamp-big', { r: 1.5, n: 24, drop: 15.2 })
   P.polykandelon(m, 'lamp-arch', { r: 0.42, n: 8, drop: 3 })
@@ -556,12 +692,41 @@ export default function build(m) {
   // ------------------------------------------------------------ outside: threshold paving and steps
   m.part('apron', { far: 400, solid: true }, (g) => {
     g.use(M.paving, 0xf0e8d8).prism([[-15.4, 20.2], [16, 20.8], [16, 24.6], [-15.4, 24]], -0.6, -0.02)
+    // Paved forecourt with worn edge stones; it falls gently away from the porch.
+    const r = [[-15.4, 24], [16, 24.6], [15.6, 31.4], [-15.2, 31]]
+    g.use(M.paving, 0xe6dccb).quad([r[3][0], -0.165, r[3][1]], [r[2][0], -0.185, r[2][1]], [r[1][0], -0.05, r[1][1]], [r[0][0], -0.05, r[0][1]])
     g.use(M.marble, 0xe6decf)
     for (const o of nOp[0].filter((o) => o.y < 0.5)) side(g, nRing, 0, () => g.box(o.x, -0.3, -0.35, o.w + 0.9, 0.3, 1.5, { bevel: 0.02 }))
   })
   // Porch before the doors: the church shared a court with Saints Peter and Paul (Procopius, Buildings I.4); this form of it is conjecture.
   P.column(m, 'sb-porch', { h: 3.35, r: 0.27, shaft: M.proconnesian, kind: 'ionic', cap: 0.4, impost: 0.4, base: 0.3 })
   portico(new Local(m, 'sb-porch', NX[0][0] + 0.3, 0, NX[0][1] + 0.02, -atan2(NX[1][1] - NX[0][1], NX[1][0] - NX[0][0])), 'pt', { len: nLens - 0.6, depth: 3.3, bays: 7, h: 3.35, column: 'sb-porch', rise: 0.7, dado: false, far: 900, tile: 45 })
+  m.part('porch-goods', { far: 160 }, (g) => {
+    side(g, nRing, 0, (L) => {
+      Lib.slabFloor(g, 0.2, 0.05, L - 0.2, 2.95, 0.0, { a: 1.9, b: 1, vary: 0.2, tilt: 0.003 })
+      for (const s of [0.37, 0.63]) Lib.put(m, g, Fit.wallBench(m, 2.4), L * s, 0, 0.08)
+      Lib.put(m, g, Fit.jars(m), 1.4, 0, 0.5); Lib.put(m, g, Fit.bench(m, 1.6), L - 2.2, 0, 0.45)
+    })
+    g.at(-10.4, -0.17, 28.6, () => Lib.wellhead(g, 0.55, 0.85))
+    Lib.put(m, g, Fit.drain(m), -6.6, -0.14, 28.4); Lib.put(m, g, Fit.drain(m), 9.2, -0.15, 27.6)
+    g.collidable(() => g.at(12.6, -0.2, 28.4, -PI / 2, () => g.use(M.marble, 0xe0d5c2).box(0, 0.34, 0, 2.4, 0.13, 0.52, { bevel: 0.025 }).box(-0.85, -0.05, 0, 0.26, 0.4, 0.44).box(0.85, -0.05, 0, 0.26, 0.4, 0.44)))
+  })
+  // Ground round the church: paved way along the south side, a few graves of the monks behind the apse, stores and pots along the walls. Conjecture.
+  m.part('grounds', { far: 130 }, (g) => {
+    const E = -0.12, flat = () => E, put = (n, ...a) => Lib.put(m, g, n, ...a)
+    Yard.path(g, [[17.1, 24.2], [17.2, 14.5], [16.9, -4], [16.6, -15.6], [9.5, -19.4]], 2.1, flat)
+    Yard.path(g, [[-16.7, 23.6], [-16.5, 6], [-16.1, -13]], 1.5, flat, { mat: M.gravel, tint: 0xe6d8c0, seed: 8 })
+    for (const [x, z, k, y] of [[-7.4, -17.2, 0, 0.04], [-9.0, -17.4, 1, -0.03], [-10.9, -17.1, 2, 0.03], [-12.6, -17.3, 0, -0.05], [7.6, -16.6, 3, 0.05]]) put(Yard.grave(m, k), x, E, z, y)
+    for (const [x, z, k] of [[-7.4, -18.45, 0], [-9.0, -18.65, 1], [-12.6, -18.55, 1], [7.6, -17.5, 0]]) put(Yard.marker(m, k), x, E, z, 0.03 * k)
+    put(Yard.firewood(m), -15.25, E, -3.2, -PI / 2 - 0.013); put(Yard.firewood(m), -15.2, E, -5.6, -PI / 2 - 0.013); put(Yard.tools(m), -15.3, E, 1.4, -PI / 2 - 0.013)
+    put(Yard.trough(m), -15.85, E, 6.4, PI / 2)
+    for (const z of [10.6, 3.2, -8.8]) put(Fit.wallBench(m, 2.4), 15.5 + z * 0.017 + 0.12, E, z, PI / 2 + 0.017)
+    for (const [z, k] of [[12.4, 1], [8.7, 0], [1.4, 2], [-1.2, 0], [-6.9, 1], [-10.7, 2]]) put(Yard.pot(m, k), 15.75 + z * 0.017, E, z, z)
+    for (const x of [-15.0, 15.5]) put(Yard.pot(m, x > 0 ? 1 : 0), x, 0, 20.9 + (x > 0 ? 0.55 : 0), x)
+    // Stumps of two columns of the older church of Peter and Paul, standing where they were left.
+    g.collidable(() => { for (const [x, z, h, r] of [[-10.2, 26.6, 0.95, 0.31], [5.6, 29.4, 0.5, 0.33]]) g.use(M.proconnesian, 0xddd3c2).at(x, -0.35, z, x, () => g.lathe([[r + 0.09, 0], [r + 0.09, 0.32], [r, 0.38], [r * 0.98, 0.35 + h], [r * 0.7, 0.4 + h], [0, 0.36 + h]], { seg: 18, crease: 0.5 }), { roll: 0.02 }) })
+  })
+  m.extra('trees', [['plane', -13.4, 30.2, 9], ['cypress', 14.6, 30.4, 10]])
   m.volume([-16, -0.5, -19.5], [16.5, 22.5, 21.6], 0.9)
   m.zone('Saints Sergius and Bacchus', [[-15.2, 20.4], [15.8, 21], [15.3, -14.5], [3, -18.7], [-3, -18.7], [-14.8, -14.2]])
   m.stop('west', { title: 'Saints Sergius and Bacchus', x: 0, y: 0, z: 36, yaw: 0, pitch: 0.12, note: 'Justinian and Theodora built this church beside their palace between 527 and 536, before Hagia Sophia.' })

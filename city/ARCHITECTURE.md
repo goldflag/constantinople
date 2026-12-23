@@ -18,7 +18,7 @@ Everything lives in `city/`. **Never touch anything outside `city/`** (the paren
 Year 1000, reign of Basil II. Clear, warm late afternoon in early autumn. The sun is fixed:
 direction *towards* the sun = normalize(−0.62, 0.52, 0.59) (from the south-west, about 31° high).
 The bar is a photograph: scanned materials, real mouldings, worn edges, irregularity, correct scale. No flat boxes.
-No people. No minarets, no Ottoman buttresses or later additions. Where evidence is thin, choose the best-supported option
+No minarets, no Ottoman buttresses or later additions. Where evidence is thin, choose the best-supported option
 and note it in the module header with its source.
 
 ## Folders
@@ -31,6 +31,9 @@ and note it in the module header with its source.
 | `tools/build.mjs` | `node tools/build.mjs <id…>` writes `public/models/<id>.bin` |
 | `tools/shot.mjs` | Screenshots of the running app, written to `.cache/shots` |
 | `tools/stops.mjs`, `tools/routes.mjs`, `tools/roofs.mjs`, `tools/perf.mjs`, `tools/compare.mjs` | Checks: viewpoints, ways into the small churches, gaps in roofs, frame times, frame times of two layouts |
+| `tools/layers.mjs`, `tools/floating.mjs`, `tools/afar.mjs`, `tools/levels.mjs`, `tools/behind.mjs`, `tools/scene.mjs` | Surfaces in one plane, columns and posts without support, the same for what is drawn from afar, distant versions that are larger than the near one, viewpoints inside walls, and the offline city they all read |
+| `tools/carve/`, `monuments/forums/carve.mjs` | Make sculpture once and for all: capitals, lions, reliefs, statues. Their results are committed, the models only read them |
+| `tools/figures/`, `tools/life/` | People and animals: how they look, and who is where |
 | `.cache/` | Downloads and pictures of the tools, not committed |
 | `src/` | Browser runtime |
 | `data/` | Hand-made and derived source data (committed) |
@@ -102,6 +105,17 @@ Things that matter:
 
 Tools (all finish in seconds):
 - `node tools/build.mjs <id>` builds and prints size and triangle counts per distance.
+- **Surfaces in one plane.** After building, run `node tools/layers.mjs <id>`. It finds surfaces that lie on each other, at every level of detail
+  and across models, and gives the one on top a higher layer. The layer is stored in the lower four bits of the vertex colour's fourth byte
+  (`kit/layer.js`; the upper four are `wear`). The vertex shader then moves it towards the eye, in depth only, so nothing flickers. Do not
+  shift faces by hand for this. A new build starts without layers. `--part p/9` splits a run over all models; `--check` lists what still
+  flickers and which floors the ground covers. What remains is usually a hole that crosses the outline of its wall.
+- **Nothing stands in the air.** `node tools/floating.mjs <id>` lists columns, posts and poles without support or hanging over the edge of their
+  step; `--city` does it for houses and street objects on the real slopes. Posts on open ground run on at least 1 m below it. It follows only slender
+  upright pieces: gaps between lying ones (a parapet over its cornice) have to be found by eye.
+- `node tools/afar.mjs [id…]` asks the same of what is drawn 60 m and 200 m away: a coarser level may drop the posts only together with the roof on them.
+- `node tools/levels.mjs` lists repeated pieces whose distant version reaches beyond the near one, for example a wall left standing beside its house.
+- `node tools/behind.mjs` looks round from every stop: where many sight lines first meet the back of a wall, the visitor stands inside it.
 - `node tools/shot.mjs --q "only=<id>" --out <your scratch dir> "view@<id>,dx,dy,dz,yaw,pitch" …` renders views in the site's own
   frame (dy = eye height above its floor, yaw in degrees with 0 = local −Z and 90 = local +X). Without `@id` coordinates are world ones.
   Several views in one call share one browser. Add `view=color|normal|ambient|depth|ao` to `--q` to inspect one stage.
@@ -122,7 +136,8 @@ Tools (all finish in seconds):
    `backDoors()` hangs `p-backdoor-*` there at the height the ground really has. `ways` in `yards.mjs` lists the points in front of doors
    and gates that everything else must leave free, and `tidy()` moves trees that ended up in walls.
    `paved()` in `world.mjs` lists open paved ground (round Hagia Sophia, the great crossing, under the wharf). The layout reads the stops of
-   all models and leaves 7 m in front of each one free, so build the models first. `alongWalls()` paints the road behind the land walls.
+   all models and leaves 7 m in front of each one free, so build the models first. `flights()` lays steps along the contours wherever paved ground
+   is steep; a model with steps of its own keeps them away with `m.extra('flights', [polygon, …])` (see `hagia-sophia/steps.js`). `alongWalls()` paints the road behind the land walls.
 
 Every run prints the share of houses, streets, gardens and bare ground for each built-up district. **Bare** is ground more than
 9 m from the next house or street that is no garden: it has to stay at 0–2 %. `--draft` prints the figures and draws a `--map` without
@@ -144,6 +159,20 @@ calls `garden` or `ploughed`. Afterwards run `node tools/layout/walk.mjs 300 5`:
 - After `tools/layout` has changed the ground or the plots: `node tools/plants/scatter.mjs`. After changing a plant:
   `node tools/plants/build.mjs` (needs the scans of `fetch.mjs`). `plants.json` carries the stamp of its `plants.bin`.
   `build.mjs --woods` rewrites only the tree lists of the clumps. Nothing wild grows on earth, lane, gravel, cobble or paving.
+
+## People and animals (`src/world/crowd*.js`; `?no=life` or `?people=0` leaves them out, with `?only=…` add `&people=1`)
+
+- **Files.** `kit/figure.js` describes the format: rigs (bones and clips), meshes (bodies, clothes, things carried) and dye slots, by which every person gets
+  colours of their own. `node tools/figures/people-make.mjs [id…]` makes the people and what they carry, `node tools/figures/animals.mjs [id…]` the
+  animals, loads and carts. Look at them with `people-check.mjs` and `animals-check.mjs`: feet, seams, clips, budgets.
+- **Plan of the day.** `node tools/life/build.mjs` tests every place and every route against the colliders of the finished city and writes
+  `public/data/life.{json,bin}`. Run it **last**, after models, layout and plants; then `node tools/life/check.mjs`. Kinds of people and what they do:
+  `src/world/crowd-kinds.js` (the order is a number in the file: only add at the end). Places: `places.mjs`. Routes: `guides.mjs`, `network.mjs`.
+- **Running.** `crowd-sim.js` moves everybody and knows nothing of drawing. Far away a walker's place follows from the clock alone; only the few hundred
+  round the visitor give way, wait, stop for a chat and turn their heads. `crowd-cast.js` chooses body, clothes and colours from a seed.
+  `crowd-draw.js` draws them all with one call per layer: clips lie in a storage buffer, the vertex shader poses each figure.
+  When somebody looks at the visitor, the shader turns every vertex of the bones `head` and `jaw`; a new bone in the face has to be added there.
+- A model keeps people off a place with a collider. A floor that is drawn but has no collider carries nobody.
 
 ## Interior light
 
@@ -169,6 +198,8 @@ changed, otherwise interiors are lit as if they stood in the open. Notes:
 
 ## TSL notes (three 0.188)
 
+- Metal compiles shaders with fast maths: `x.add(n).sub(n)` with a large `n` is taken for `x`, or `x` is rounded to the grid of `n`. Hashes that shift
+  texture coordinates must therefore return few digits (`hash2` in `src/engine/archmat.js` gives steps of 1/256), or every surface turns into squares.
 - `If`/`Loop` callbacks need block bodies `{ … }`: an arrow that returns a node becomes a shader `return`.
 - Inside a function with `setLayout`, pixel coordinates are unavailable; pass jitter in.
 - Wrap every uniform that is the same for all objects of a picture in `shared()` from `src/engine/shading.js`. Otherwise three.js

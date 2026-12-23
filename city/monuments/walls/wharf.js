@@ -5,13 +5,14 @@ import { PI, cos, lerp, max, random, sin } from '../../kit/geom.js'
 import { BEAM, WOOD } from '../fabric/parts.js'
 import { weather, bandRows, face } from './masonry.js'
 import { wallFace } from './quays.js'
+import { log } from '../forums/timber.js'
 
 export const BAY = 12, DECK = 6.1, TOP = 1.6 // length of a bay, depth of its deck, height above the sea
 const X = BAY / 2, BED = -4.4
 const PILE = [0x9a876f, 0x8b7860, 0xa8957c, 0x7d6b56]
 /** Pile from the bed to y1: dark and weedy between wind and water. */
 function pile(g, x, z, r, y1, L, tint) {
-  const seg = [9, 5, 4][L], y0 = BED
+  const seg = [9, 5, 4][L], y0 = BED - 0.6 // driven into the bed
   if (L > 1) return g.use(M.timber, 0x8a7862, 0.8).box(x, y0, z, r * 1.8, y1 - y0, r * 1.8, { skip: 'bottom' })
   g.use(M.timber, 0x54513c, 0.62).lathe([[r * 1.02, y0], [r * 1.02, -TOP + 0.22]], { x, z, seg })
   g.use(M.timber, tint, 0.86).lathe([[r, -TOP + 0.22], [r * 0.95, y1 - 0.04], [r * 0.7, y1], [0, y1 + 0.01]], { x, z, seg, crease: 0.9 })
@@ -42,7 +43,7 @@ const timber = (seed) => (g, L) => {
     // Waling along the piles, cross beams, a kerb of rough logs
     g.box(0, -0.42, 0.02, BAY, 0.3, 0.26, { bevel: L ? 0 : 0.02 }).box(0, -1.5, 0.2, BAY, 0.2, 0.18, { bevel: L ? 0 : 0.015 })
     if (!L) for (let i = 0; i < 4; i++) { const x = -4.5 + i * 3; g.use(M.timber, r.pick(PILE), 0.72).box(x, -0.3, -2.2, 0.24, 0.22, 4.8) }
-    for (const [a, b] of [[-5.9, -3.4], [-2.5, 1.9], [2.7, 5.9]]) g.use(M.timber, r.pick(BEAM), 0.72).at(a, 0.1, -0.12, 0, () => g.cyl(0, 0, 0, 0.115, b - a, { seg: L ? 5 : 9 }), { roll: -PI / 2 })
+    for (const [a, b] of [[-5.9, -3.4], [-2.5, 1.9], [2.7, 5.9]]) g.use(M.timber, r.pick(BEAM), 0.72).at(a, 0.1, -0.12, 0, () => log(g, 0, 0, 0, 0.115, b - a, { seg: L ? 5 : 9 }), { roll: -PI / 2 })
   }
   for (let i = 0; i < 4; i++) {
     const x = -4.5 + i * 3 + (r() - 0.5) * 0.3, high = i % 2 === seed % 2
@@ -72,8 +73,8 @@ const crib = (seed) => (g, L) => {
   g.use(M.rubble, 0xb7ab97, 0.55, 0.5).quad([-X, BED, -0.12], [X, BED, -0.12], [X, -0.05, -0.12], [-X, -0.05, -0.12])
   for (let j = 0; j < 9; j++) {
     const y = -0.17 - j * 0.31, wet = y < -TOP + 0.25
-    for (const [a, c] of j % 2 ? [[-X, 1.2], [1.2, X]] : [[-X, -2], [-2, X]]) g.use(M.timber, wet ? 0x5c5641 : r.pick(PILE), wet ? 0.66 : 0.92).at(a, y, 0, 0, () => g.cyl(0, 0, 0, 0.155, c - a, { seg: L ? 5 : 9, cap: false }), { roll: -PI / 2 })
-    if (j % 2 === 0 && !L && !wet) for (const x of [-4.4, -1.4, 1.6, 4.6]) g.use(M.timber, 0xb49c7e, 0.8).at(x, y + 0.155, -0.4, 0, () => g.cyl(0, 0, 0, 0.13, 0.75 + r() * 0.1, { seg: 9 }), { pitch: PI / 2 })
+    for (const [a, c] of j % 2 ? [[-X, 1.2], [1.2, X]] : [[-X, -2], [-2, X]]) g.use(M.timber, wet ? 0x5c5641 : r.pick(PILE), wet ? 0.66 : 0.92).at(a, y, 0, 0, () => log(g, 0, 0, 0, 0.155, c - a, { seg: L ? 5 : 9, cap: false }), { roll: -PI / 2 })
+    if (j % 2 === 0 && !L && !wet) for (const x of [-4.4, -1.4, 1.6, 4.6]) g.use(M.timber, 0xb49c7e, 0.8).at(x, y + 0.155, -0.4, 0, () => log(g, 0, 0, 0, 0.13, 0.75 + r() * 0.1, { seg: 9 }), { pitch: PI / 2 })
   }
   for (let i = 0; i < 4; i++) pile(g, -4.6 + i * 3.05, 0.3, 0.15, i % 2 ? 0.06 : 0.75 + r() * 0.2, L, r.pick(PILE))
   g.use(M.gravel, 0xc6baa4, 0.96).quad([-X, -0.012, -0.05], [X, -0.012, -0.05], [X, -0.012, -DECK], [-X, -0.012, -DECK])
@@ -112,7 +113,7 @@ const skala = ({ w, len, head = 0, root = 0, seed }) => (g, L) => {
   if (root) { g.at(0, -TOP, 0, 0, () => { for (const s of [-1, 1]) wallFace(g, [s * W, s > 0 ? 0 : root], [s * W, s > 0 ? root : 0], s, 0, BED + TOP - 1, TOP, max(L, 1), seed + s); wallFace(g, [W, root], [-W, root], 0, 1, BED + TOP - 1, TOP, max(L, 1), seed + 5) }); g.use(M.paving, 0xcfc6b6, 0.94).quad([-W, -0.004, root], [W, -0.004, root], [W, -0.004, -0.4], [-W, -0.004, -0.4]) }
   if (head) { lay(root, len - 4.4, W); g.at(0, 0.004, 0, 0, () => lay(len - 4.4, len, head / 2)); g.use(M.timber, 0x8d7a63, 0.75).box(0, -0.21, len - 0.4, head, 0.15, 0.2).box(0, -0.21, len - 4.0, head, 0.15, 0.2) } else lay(root, len, W)
   // Kerb logs and a coil of rope
-  if (!L) { for (const s of [-1, 1]) for (let z = root + 1; z < len - (head ? 6 : 2.5); z += 5.4) g.use(M.timber, r.pick(BEAM), 0.72).at(s * (W - 0.12), 0.09, z, 0, () => g.cyl(0, 0, 0, 0.09, 3.6 + r() * 0.6, { seg: 7 }), { pitch: PI / 2 }); g.use(M.reed, 0xb79a68, 0.9); for (let i = 0; i < 4; i++) g.tube(Array.from({ length: 16 }, (_, k) => [W - 0.75 + cos((k * PI) / 8) * 0.34, 0.05 + i * 0.055, len - 1.2 + sin((k * PI) / 8) * 0.34]), 0.03, { seg: 5, closed: true }) }
+  if (!L) { for (const s of [-1, 1]) for (let z = root + 1; z < len - (head ? 6 : 2.5); z += 5.4) g.use(M.timber, r.pick(BEAM), 0.72).at(s * (W - 0.12), 0.09, z, 0, () => log(g, 0, 0, 0, 0.09, 3.6 + r() * 0.6, { seg: 7 }), { pitch: PI / 2 }); g.use(M.reed, 0xb79a68, 0.9); for (let i = 0; i < 4; i++) g.tube(Array.from({ length: 16 }, (_, k) => [W - 0.75 + cos((k * PI) / 8) * 0.34, 0.05 + i * 0.055, len - 1.2 + sin((k * PI) / 8) * 0.34]), 0.03, { seg: 5, closed: true }) }
 }
 /** Widths and lengths of the landing stages. */
 export const SKALAI = { 'skala-big': { w: 5, len: 30, head: 10, root: 4, seed: 4 }, 'skala-mid': { w: 4, len: 26, root: 0, seed: 9 }, 'skala-low': { w: 3.2, len: 21, root: 0, seed: 15 } }

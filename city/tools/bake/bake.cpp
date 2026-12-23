@@ -188,7 +188,7 @@ int main(int argc, char **argv) {
     const float *s = &sky[(j * sw + i) * 3]; return V{s[0], s[1], s[2]};
   };
   FILE *o = fopen(argv[2], "wb");
-  const int MW = 64, MH = 32, MOST = 16; // reflection panoramas
+  const int MW = 64, MH = 32, MOST = std::max(16, (int)vols.size() + 6); // reflection panoramas: every room gets at least one
   vector<float> mirrorAt; vector<uint16_t> mirrors;
   std::atomic<long long> total{0};
   for (auto &v : vols) {
@@ -382,7 +382,7 @@ int main(int argc, char **argv) {
         }
       });
       vector<float> gap(n, 1e9f); vector<V> chosen;
-      int left = std::min(10, MOST - (int)mirrorAt.size() / 4);
+      int after = (int)(vols.data() + vols.size() - &v) - 1, left = std::min(10, MOST - (int)mirrorAt.size() / 4 - after);
       for (int k = 0; k < left; k++) {
         size_t best = 0; float score = 0;
         for (size_t id = 0; id < n; id++) if (room[id] > 0.5f) { float s = std::min(gap[id], 40.f) * std::min(room[id], 5.f); if (s > score) { score = s; best = id; } }

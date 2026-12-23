@@ -7,6 +7,7 @@
 import { M } from '../../kit/materials.js'
 import { PI, TAU, abs, cos, hypot, lerp, max, min, random, sin } from '../../kit/geom.js'
 import * as P from '../../kit/parts.js'
+import * as C from '../../kit/columns.js'
 import { OLD, WHITE, band, krepis, lods, pedestal, statue, text, vary } from './stone.js'
 import { drawSculpture } from './sculpture.js'
 
@@ -76,6 +77,14 @@ function obelisk(g, a, b, h, p, level) {
 }
 function theodosius(m) {
   const z = E.theodosius, build = (level) => (g) => g.at(0, 0, z, 0, () => {
+    // a relief without its flat back, which lies on the face of the block where nobody sees it; half = distance of that face from the middle
+    const relief = (name, half) => {
+      const { pos, idx } = g.b, from = idx.length, back = (i) => Math.max(Math.abs(pos[i * 3]), Math.abs(pos[i * 3 + 2] - z)) < half + 0.004
+      drawSculpture(g, name, level)
+      let n = from
+      for (let k = from; k < idx.length; k += 3) if (!(back(idx[k]) && back(idx[k + 1]) && back(idx[k + 2]))) { idx[n++] = idx[k]; idx[n++] = idx[k + 1]; idx[n++] = idx[k + 2] }
+      idx.length = n
+    }
     const r = random(12)
     let y = E.top
     if (level) g.use(M.proconnesian, OLD).box(0, 0, 0, 6.6, E.top + 0.3, 6.6).box(0, 0, 0, 5.6, E.top + 0.6, 5.6).box(0, 0, 0, 4.7, E.top + 0.9, 4.7)
@@ -84,7 +93,7 @@ function theodosius(m) {
     // lower block with the race, the raising of the obelisk and the two inscriptions
     g.use(M.marble, 0xe4d9c5).box(0, y, 0, 3.42, 1.24, 3.42, { bevel: level ? 0 : 0.03 })
     if (!level) band(g, 'base', 3.42, 3.42, y, 0.2, 0.12)
-    for (const [yaw, n] of [[0, 'base-race'], [PI, 'base-raising']]) g.at(0, y + 0.24, 0, yaw, () => g.at(0, 0, 1.712, 0, () => (level > 1 ? null : drawSculpture(g.use(M.marble, 0xe4d9c5), n, level))))
+    for (const [yaw, n] of [[0, 'base-race'], [PI, 'base-raising']]) g.at(0, y + 0.24, 0, yaw, () => g.at(0, 0, 1.712, 0, () => (level > 1 ? null : (g.use(M.marble, 0xe4d9c5), relief(n, 1.71)))))
     if (!level) {
       g.at(1.713, y + 0.24, 0, PI / 2, () => text(g, ['DIFFICILIS QVONDAM DOMINIS PARERE SERENIS', 'IVSSVS ET EXTINCTIS PALMAM PORTARE TYRANNIS', 'OMNIA THEODOSIO CEDVNT SVBOLIQVE PERENNI', 'TER DENIS SIC VICTVS EGO DOMITVSQVE DIEBVS', 'IVDICE SVB PROCLO SVPERAS ELATVS AD AVRAS'], 3.0, 0.9))
       g.at(-1.713, y + 0.24, 0, -PI / 2, () => text(g, ['ΚΙΟΝΑ ΤΕΤΡΑΠΛΕΥΡΟΝ ΑΕΙ ΧΘΟΝΙ ΚΕΙΜΕΝΟΝ ΑΧΘΟΣ', 'ΜΟΥΝΟΣ ΑΝΑΣΤΗΣΑΙ ΘΕΥΔΟΣΙΟΣ ΒΑΣΙΛΕΥΣ', 'ΤΟΛΜΗΣΑΣ ΠΡΟΚΛΟΣ ΕΠΕΚΕΚΛΕΤΟ ΚΑΙ ΤΟΣΟΣ ΕΣΤΗ', 'ΚΙΩΝ ΗΕΛΙΟΙΣ ΕΝ ΤΡΙΑΚΟΝΤΑ ΔΥΩ'], 3.0, 0.86))
@@ -94,7 +103,7 @@ function theodosius(m) {
     g.use(M.marble, 0xe2d6c1).box(0, y, 0, 3.0, 0.14, 3.0, { bevel: level ? 0 : 0.02 })
     y += 0.14
     g.box(0, y, 0, 2.86, 2.36, 2.86)
-    for (let s = 0; s < 4; s++) if (level < 2) g.at(0, y, 0, (s * PI) / 2, () => g.at(0, 0, 1.432, 0, () => drawSculpture(g.use(M.marble, 0xe6dac4), 'base-' + s, level)))
+    for (let s = 0; s < 4; s++) if (level < 2) g.at(0, y, 0, (s * PI) / 2, () => g.at(0, 0, 1.432, 0, () => (g.use(M.marble, 0xe6dac4), relief('base-' + s, 1.43))))
     y += 2.36
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.use(M.bronze, 0xd0b48c).box(sx * 0.98, y, sz * 0.98, 0.46, 0.46, 0.46, { bevel: level ? 0 : 0.03 })
     y += 0.46
@@ -150,8 +159,8 @@ function masonry(m) {
           const q = r(), x = -W / 2 + (W * (j + 0.5)) / n, pw = W / n - 0.012
           g.use(q < 0.012 ? M.bronze : M.gilt, q < 0.012 ? vary(r, 0xf0d8a8, 0.08) : vary(r, [0xf4dcb0, 0xf0d6a6, 0xe8cda0][r.int(3)], 0.05))
           g.at(x, y + h / 2, w(y + h / 2), (r() - 0.5) * 0.09, () => {
-            g.box(0, -h / 2 + 0.006, 0, pw, h - 0.012, 0.03, { bevel: level ? 0 : 0.012, skip: 'back' })
-            if (!level && i < 9) {
+            g.box(0, -h / 2 + 0.006, 0, pw, h - 0.012, 0.03, { bevel: level || i > 10 ? 0 : 0.012, skip: 'back' })
+            if (!level && i < 5) {
               g.box(0, -h / 2 + 0.13, 0.017, pw - 0.24, h - 0.26, 0.016, { bevel: 0.007, skip: 'back' })
               for (const sx of [-1, 1]) for (const v of [-1, 0, 1]) g.at(sx * (pw / 2 - 0.05), v * (h / 2 - 0.06), 0.015, 0, () => g.lathe([[0.014, 0], [0.01, 0.008], [0, 0.011]], { seg: 5 }), { pitch: PI / 2 })
             }
@@ -196,11 +205,13 @@ function laps(g, z, eggs, level) {
   g.at(0, E.top, z, 0, () => {
     for (const x of [-1.9, 1.9]) {
       pedestal(g, 0.62, 0.62, 0.8, { x, level, tint: OLD })
-      g.use(M.verde, 0xd5dbd2).lathe([[0.2, 0.8], [0.2, 0.86], [0.17, 0.9], [0.15, 3.5], [0.18, 3.56]], { x, seg: level ? 7 : 18 })
+      g.at(x, 0.8, 0, 0, () => { g.use(M.marble, WHITE); C.base(g, 0.155, 0.13, level) })
+      g.use(M.verde, 0xd5dbd2).lathe([[0, 0.92], [0.17, 0.92], [0.155, 0.99], [0.14, 3.46], [0.17, 3.54], [0, 3.56]], { x, seg: level ? 7 : 18, crease: 0.5 })
       g.at(x, 3.56, 0, 0, () => P.capital(g, 0.15, 0.42, 'corinthian', M.marble, level ? 2 : 1))
     }
     g.use(M.marble, OLD).box(0, 3.98, 0, 4.7, 0.34, 0.5, { bevel: level ? 0 : 0.02 })
-    if (!level) band(g, 'cornice', 4.7, 0.5, 4.32, 0.2, 0.18)
+    if (level) g.box(0, 4.32, 0, 4.76, 0.18, 0.56, { skip: 'top bottom' })
+    else band(g, 'cornice', 4.7, 0.5, 4.32, 0.2, 0.18)
     g.box(0, 4.5, 0, 4.86, 0.05, 0.66)
     for (let i = 0; i < 7; i++) {
       const x = -1.95 + i * 0.65

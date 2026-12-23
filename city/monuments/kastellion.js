@@ -9,10 +9,13 @@ import * as P from '../kit/parts.js'
 import { merlon } from './walls/towers.js'
 import { RING, STONE, bandRows, face, outline, reveal, weather } from './walls/masonry.js'
 import { blocks, GREY } from './walls/marble.js'
+import { bar, wallFace } from './walls/quays.js'
+import { repaint } from './forums/cistern-skin.js'
 import { riprap } from './walls/shore.js'
 import { geo, ground } from './walls/place.js'
 import { heap, n1, ruin } from './walls/ruins.js'
-import { plants } from './walls/parts.js'
+import { plants, tidy } from './walls/parts.js'
+import { beam, log } from './forums/timber.js'
 
 const LOW = { x0: -11, x1: 11, z0: -7, z1: 20, top: 9.6 }, KEEP = { x0: -11, x1: 11, z0: -20, z1: -6.8, top: 19.4 }, PORT = { z: -13.2, w: 3.2, h: 2.4, y: -0.6 }
 const sides = ({ x0, x1, z0, z1 }) => [
@@ -24,12 +27,12 @@ function mass(g, box, L, seed, holes) {
   sides(box).forEach((s, i) => g.at(s.at[0], 0, s.at[1], s.yaw, () => {
     const H = holes(s), rows = bandRows(-4.2, box.top, { top: box.top, first: 1, stone: 1.6, courses: 5, tint: 0xf0e7d8 })
     // Battered foot
-    face(g, { x0: 0, x1: s.len, rows, holes: L > 1 ? [] : H, cols: L ? 40 : 2.4, ledge: !L, u0: seed + i * 3, tone: L < 2 ? weather({ foot: -0.5, top: box.top, seed: seed + i, damp: 1.4 }) : null, arcs: L ? 5 : 12, patches: L < 2 ? [{ x0: s.len * 0.12, x1: s.len * 0.3, y0: 2.4, y1: 5.2, mat: M.rubble, tint: 0xe6dccb }] : [] })
+    face(g, { x0: 0, x1: s.len, rows, holes: L > 1 ? [] : H, cols: L ? 40 : 2.4, ledge: !L, u0: seed + i * 3, tone: L < 2 ? weather({ foot: -0.5, top: box.top, seed: seed + i, damp: 1.4 }) : null, arcs: L ? 6 : 16, patches: L < 2 ? [{ x0: s.len * 0.12, x1: s.len * 0.3, y0: 2.4, y1: 5.2, mat: M.rubble, tint: 0xe6dccb }] : [] })
     if (L < 2) { g.use(M.limestone, 0xddd4c3); g.at(0, box.top - 0.24, 0, 0, () => g.sweep(P.prof('string', 0.26, 0.18), [[-0.18, 0], [s.len + 0.18, 0]])) }
     for (const o of L < 2 ? H : []) {
       g.use(M.limestone, 0xe3dac8, 0.95, 0.55)
-      reveal(g, o, 1.2, { ground: -99, seg: L ? 5 : 12 })
-      g.use(M.limestone, 0x14110e, 1, 0.08).shape(outline(o, L ? 5 : 12), [], (a, b) => [a, b, -1.2])
+      reveal(g, o, 1.2, { ground: -99, seg: L ? 6 : 16 })
+      g.use(M.limestone, 0x14110e, 1, 0.08).shape(outline(o, L ? 6 : 16), [], (a, b) => [a, b, -1.2])
       if (o.w > 0.6 && o.arch) g.use(M.brick, 0xf0ddcc).arch(o.x, o.y + o.h, RING, o.w / 2, o.w > 2 ? 0.55 : 0.36, 0.045, { seg: L ? 6 : 16 })
       if (!L && o.w > 0.6 && o.w < 2) g.use(M.limestone, 0xe9e1d0).box(o.x, o.y - 0.16, 0, o.w + 0.5, 0.16, 0.34, { bevel: 0.02 })
     }
@@ -49,30 +52,58 @@ function floats(m, dy) {
   const links = (g, n, y, seg, r) => { for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, x = (u - 0.5) * SPAN, s = SPAN / n, a = i % 2 ? PI / 2 : 0; g.at(x, y(u), 0, 0, () => g.tube(Array.from({ length: seg }, (_, k) => { const q = (2 * PI * k) / seg, X = cos(q) * s * 0.62, Y = sin(q) * 0.17; return a ? [X, 0, Y] : [X, Y, 0] }), r, { seg: seg > 8 ? 6 : 4, closed: true }), { roll: (y(u + 0.01) - y(u - 0.01)) / 0.02 / SPAN }) } }
   const sag = (u) => 0.72 - 0.62 * (1 - (2 * u - 1) ** 2) ** 0.8
   const raft = (g, L) => {
+    const from = g.b.pos.length / 3
     // Three trunks lying across the chain, bound with iron
     for (const z of [-0.72, 0, 0.72]) g.use(M.timber, z ? 0x97826a : 0xa8927a, 0.82).tube([[-SPAN / 2 + z, 0.1, -2.1], [-SPAN / 2 + z, 0.1, 2.1]], 0.34, { seg: [12, 7, 5][L] })
     if (L < 2) g.use(M.iron, 0x5a4636)
     if (L < 2) for (const z of [-1.3, 1.3]) g.box(-SPAN / 2, 0.42, z, 2.3, 0.05, 0.12)
-    if (L < 2) g.use(M.timber, 0x8a745c).box(-SPAN / 2, 0.42, 0, 2.0, 0.24, 0.5, { bevel: L ? 0 : 0.03 })
+    if (L < 2) { g.use(M.timber, 0x8a745c); bar(g, [-SPAN / 2 - 1, 0.54, 0], [-SPAN / 2 + 1, 0.54, 0], 0.5, 0.24, { bevel: L ? 0 : 0.03 }) }
+    if (L < 2) for (const z of [-0.72, 0, 0.72]) for (const e of [-1, 1]) g.use(M.timber, 0xb59c7c, 0.9).at(-SPAN / 2 + z, 0.1, e * 2.105, e > 0 ? 0 : PI, () => g.poly(Array.from({ length: L ? 7 : 12 }, (_, i, n = L ? 7 : 12) => [0.335 * cos((i * 2 * PI) / n), 0.335 * sin((i * 2 * PI) / n), 0])))
+    if (!L) repaint(g, from, (x, y) => { const k = lerp(0.42, 1, min(1, max(0, (y + 0.05) / 0.35))); return [k, k * lerp(1.12, 1, k), k * lerp(0.8, 1, k), 1] })
   }
   const build = (L, chain = true) => (g) => g.at(0, dy, 0, 0, () => { raft(g, L); if (chain) { g.use(M.iron, 0x5e4a3c, 0.85); if (L < 2) links(g, L ? 8 : 15, sag, L ? 6 : 14, L ? 0.05 : 0.055); else for (let i = 0; i < 4; i++) g.tube([[(i / 4 - 0.5) * SPAN, sag(i / 4), 0], [((i + 1) / 4 - 0.5) * SPAN, sag((i + 1) / 4), 0]], 0.09, { seg: 4 }) } })
   m.proto('float', [{ far: 45, build: build(0) }, { far: 220, build: build(1) }, { far: 1100, build: build(2) }], { shadow: 1 })
+  m.proto('raft', [{ far: 60, build: build(0, false) }, { far: 300, build: build(1, false) }], { shadow: 1 })
   // Bare chain going down to the bed where ships pass.
   m.proto('chain', [{ far: 60, build: (g) => { g.use(M.iron, 0x5e4a3c, 0.85); links(g, 15, () => 0, 14, 0.055) } }, { far: 300, build: (g) => { g.use(M.iron, 0x5e4a3c, 0.85); links(g, 8, () => 0, 6, 0.05) } }], { shadow: 1 })
+}
+
+/** Chain of iron links along points [x, z, y]. */
+function links(g, way) {
+  let i = 0
+  const len = way.slice(1).map((b, k) => hypot(b[0] - way[k][0], b[1] - way[k][1], b[2] - way[k][2])), total = len.reduce((a, b) => a + b, 0), n = Math.round(total / 0.5)
+  for (let k = 0, at = 0, s = 0; k < n; k++) {
+    const d = ((k + 0.5) / n) * total
+    while (d > at + len[s] && s < len.length - 1) at += len[s++]
+    const a = way[s], b = way[s + 1], u = (d - at) / len[s], t = [0, 1, 2].map((c) => (b[c] - a[c]) / len[s]), flat = i++ % 2
+    g.at(lerp(a[0], b[0], u), lerp(a[2], b[2], u), lerp(a[1], b[1], u), Math.atan2(t[0], t[1]), () => g.tube(Array.from({ length: 14 }, (_, q) => { const f = (2 * PI * q) / 14; return flat ? [sin(f) * 0.17, 0, cos(f) * 0.32] : [0, sin(f) * 0.17, cos(f) * 0.32] }), 0.055, { seg: 6, closed: true }), { pitch: -Math.asin(t[2]) })
+  }
 }
 
 export default function build(m, site) {
   const c = cos(site.yaw), n = sin(site.yaw), sea = -site.y, H = ground(), here = (x, z) => H(site.x + x * c + z * n, site.z - x * n + z * c) - site.y
   const local = ([x, z]) => [(x - site.x) * c - (z - site.z) * n, (x - site.x) * n + (z - site.z) * c]
+  floats(m, sea)
+  const A = local([100, -872]), B = [11 + 9.6 + SPAN / 2, PORT.z], len = hypot(B[0] - A[0], B[1] - A[1]), N = Math.round(len / SPAN), rnd = random(8)
+  const span = (i) => {
+    const u = (i + 0.5) / N, bow = 13 * 4 * u * (1 - u), dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len, slope = Math.atan((13 * 4 * (1 - 2 * u)) / len)
+    return { x: lerp(A[0], B[0], u) - dz * bow, z: lerp(A[1], B[1], u) + dx * bow, yaw: Math.atan2(-dz, dx) - slope, w: (u - 0.27) * len }
+  }
+  // The floats end where the water gets too shallow to carry them; from there the chain lies on the beach.
+  let last = N - 1
+  while (last > 4 && here(span(last).x, span(last).z) > sea - 0.5) last--
+  const shoreEnd = (() => { const o = span(last + 1), x = o.x - (cos(o.yaw) * SPAN) / 2, z = o.z + (sin(o.yaw) * SPAN) / 2; return [x, z, max(here(x, z) + 0.3, sea) + 0.6] })()
   const body = (L) => (g) => {
     mass(g, LOW, L, 3, lowHoles)
     mass(g, KEEP, L, 9, keepHoles)
     // Quay in front of the keep, where the chain comes ashore
-    g.use(M.paving, 0xd6ccbb).quad([11, QY, 3], [19, QY, 3], [19, QY, -24], [11, QY, -24]).quad([11, QY, 3], [6, QY - 0.9, 9], [16, QY - 0.9, 9], [19, QY, 3])
-    g.at(19, 0, 3, PI / 2, () => blocks(g, 27, sea - 3.5, QY, { L, seed: 71, tints: GREY, foot: sea, soil: 2.4 }))
-    g.at(11, 0, 3, 0, () => blocks(g, 8, sea - 3.5, QY, { L, seed: 72, tints: GREY, foot: sea, soil: 2.4 }))
-    g.at(19, 0, -24, PI, () => blocks(g, 19, sea - 3.5, QY, { L, seed: 73, tints: GREY, foot: sea, soil: 2.4 }))
-    g.use(M.paving, 0xd6ccbb).quad([0, QY, -20], [11, QY, -20], [11, QY, -24], [0, QY, -24])
+    g.use(M.paving, 0xd6ccbb).quad([11, QY - 0.012, 2.3], [18.3, QY - 0.012, 2.3], [18.3, QY - 0.012, -23.3], [11, QY - 0.012, -23.3]).quad([11, QY, 3], [6, QY - 0.9, 9], [16, QY - 0.9, 9], [19, QY, 3])
+    g.at(0, sea, 0, 0, () => {
+      wallFace(g, [19, 3], [19, -24], 1, 0, -3.5, QY - sea, L, 71)
+      wallFace(g, [11, 3], [18.9, 3], 0, 1, -3.5, QY - sea, L, 72)
+      wallFace(g, [18.9, -24], [0, -24], 0, -1, -3.5, QY - sea, L, 73)
+    })
+    g.use(M.paving, 0xd6ccbb).quad([0, QY - 0.012, -20], [11, QY - 0.012, -20], [11, QY - 0.012, -23.3], [0, QY - 0.012, -23.3])
   }
   m.part('castle-near', { far: 90 }, body(0))
   m.part('castle-mid', { near: 90, far: 420 }, body(1))
@@ -85,31 +116,35 @@ export default function build(m, site) {
       g.use(M.iron, 0x5a4636)
       for (const x of [-1.2, -0.6, 0.6, 1.2]) g.box(x, PORT.y, -0.7, 0.07, 3.6, 0.07)
       for (const y of [0.6, 1.7, 2.6]) g.box(0, y, -0.7, 3.1, 0.07, 0.05)
-      g.use(M.marble, 0xcfc6b6).box(0, QY, 4.6, 1.7, 0.75, 1.5, { bevel: 0.06 })
-      g.use(M.iron, 0x5e4a3c, 0.85)
-      const path = [[-0.6, 0.75], [1.4, 0.6], [3.9, QY + 0.86], [5.3, QY + 0.86], [8.0, QY + 0.5], [9.6, sea + 0.75]]
-      for (let i = 1; i < path.length; i++) { const [a, b] = [path[i - 1], path[i]], L = hypot(b[0] - a[0], b[1] - a[1]), k = Math.round(L / 0.5); for (let j = 0; j < k; j++) { const u = (j + 0.5) / k, z = lerp(a[0], b[0], u), y = lerp(a[1], b[1], u), e = (i + j) % 2; g.at(0, y, z, 0, () => g.tube(Array.from({ length: 14 }, (_, q) => { const t = (2 * PI * q) / 14; return e ? [sin(t) * 0.17, 0, cos(t) * 0.32] : [0, sin(t) * 0.17, cos(t) * 0.32] }), 0.055, { seg: 6, closed: true }), { pitch: Math.atan2(a[1] - b[1], b[0] - a[0]) }) } }
+      // Two worn blocks with the chain in a groove between them, brown from its rust
+      for (const e of [-1, 1]) g.use(M.limestone, e < 0 ? 0xbdb6a7 : 0xaea797).box(e * 0.62, QY - 0.05, 4.6, 0.66, 0.92, 1.5 + e * 0.08, { bevel: 0.07 })
+      g.use(M.limestone, 0x9a7a5c, 0.95).box(0, QY - 0.05, 4.6, 0.62, 0.72, 1.42, { bevel: 0.05 })
     })
+    // The chain: out of the vault, over the stone, down the quay and over the beach to the last float
+    g.use(M.iron, 0x5e4a3c, 0.85)
+    const X = (d) => [11 + d, PORT.z], E = shoreEnd, way = [[...X(-0.6), 0.75], [...X(1.4), 0.6], [...X(3.9), QY + 0.8], [...X(5.3), QY + 0.8], [...X(7.2), QY + 0.12], [...X(8.0), QY + 0.1], [...X(8.28), QY - 0.12], [...X(8.5), here(19.5, PORT.z) + 0.35]]
+    for (let i = 1; i <= 14; i++) { const u = i / 14, x = lerp(19.8, E[0], u), z = lerp(PORT.z, E[1], u) + 0.42 * sin(u * 9) * (1 - u) * u * 3; way.push([x, z, i > 12 ? lerp(max(here(x, z), sea - 0.6) + 0.08, E[2], (i - 12) / 2) : here(x, z) + 0.06]) }
+    links(g, way)
     // Windlass on the quay
-    g.at(14.6, QY, -5.2, PI / 2, () => {
+    g.at(14.6, QY - 0.03, -5.2, PI / 2, () => {
       g.use(M.timber, 0x927c62)
-      for (const x of [-1.5, 1.5]) g.box(x, 0, 0, 0.3, 1.5, 0.45, { bevel: 0.03 }).box(x, 0, 0, 0.36, 0.24, 1.9, { bevel: 0.03 })
-      g.at(-1.7, 1.15, 0, () => g.cyl(0, 0, 0, 0.27, 3.4, { seg: 14 }), { roll: -PI / 2 })
+      for (const x of [-1.5, 1.5]) g.box(x, 0, 0, 0.3, 1.5, 0.45, { bevel: 0.03 }) && beam(g, [x, 0, -0.95], [x, 0, 0.95], 0.36, 0.24, { bevel: 0.03 })
+      g.at(-1.7, 1.15, 0, () => log(g, 0, 0, 0, 0.27, 3.4, { seg: 18 }), { roll: -PI / 2 })
       for (const x of [-0.9, 0.9]) for (let k = 0; k < 4; k++) g.at(x, 1.15, 0, () => g.box(0, 0.2, 0, 0.09, 1.0, 0.09, { bevel: 0.01 }), { pitch: 0.4 + (k * PI) / 2 })
-      g.use(M.cloth, 0xc9b48c).at(-0.4, 1.15, 0, () => g.cyl(0, 0, 0, 0.36, 0.8, { seg: 14 }), { roll: -PI / 2 })
+      // Three layers of rope on the drum, its end leading to the stone where the chain runs out
+      g.use(M.reed, 0xa88c60)
+      for (let q = 0; q < 2; q++) g.tube(Array.from({ length: 13 * 12 - q * 40 }, (_, k) => { const a = (k * PI) / 6, R0 = 0.297 + q * 0.05; return [-0.42 + q * 0.12 + (k / 12) * 0.058, 1.15 + R0 * sin(a), R0 * cos(a)] }), 0.028, { seg: 5 })
+      g.tube([[0.2, 1.47, 0], [1.4, 1.2, 0.35], [3.4, 0.62, 0.8], [6.3, 0.72, 1.0], [7.4, 0.86, 1.0]], 0.028, { seg: 5 })
     })
   })
   // ------------------------------------------------ chain
-  floats(m, sea)
-  const A = local([100, -872]), B = [11 + 9.6 + SPAN / 2, PORT.z], len = hypot(B[0] - A[0], B[1] - A[1]), N = Math.round(len / SPAN), rnd = random(8)
-  for (let i = 0; i < N; i++) {
-    const u = (i + 0.5) / N, bow = 13 * 4 * u * (1 - u), dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len, x = lerp(A[0], B[0], u) - dz * bow, z = lerp(A[1], B[1], u) + dx * bow
-    const slope = Math.atan((13 * 4 * (1 - 2 * u)) / len), yaw = Math.atan2(-dz, dx) - slope
+  for (let i = 0; i <= last; i++) {
+    const { x, z, yaw, w } = span(i)
     // The fairway: 58 m near the city, where the slack chain lies deep enough for ships.
-    const w = (u - 0.27) * len
     if (abs(w) < 29) { if (abs(w) > 22) m.instance('chain', x, sea - 0.4 - (29 - abs(w)) * 0.22, z, yaw); continue }
     m.instance('float', x, (rnd() - 0.5) * 0.08, z, yaw + (rnd() - 0.5) * 0.05, { pitch: (rnd() - 0.5) * 0.06 })
   }
+  { const o = span(last + 1); m.instance('raft', o.x, shoreEnd[2] - 0.66 - sea, o.z, o.yaw, { pitch: 0.05, roll: 0.04 }) } // the last float has run aground
   // Pier at the Tower of Eugenius that carries the city end.
   const E = local([100, -870.5]), face1 = Math.atan2(B[0] - A[0], B[1] - A[1])
   m.part('eugenius', { far: 900 }, (g) => g.at(E[0], sea, E[1], face1, () => {
@@ -133,6 +168,7 @@ export default function build(m, site) {
   })
   m.stop('kastellion', { title: 'Kastellion of Galata', x: 17.2, y: QY + 0.02, z: 1.2, yaw: 0.1, pitch: 0.1, note: 'From this castle the great iron chain ran to the Tower of Eugenius in the city. Wooden floats kept its links at the surface. It is first recorded in the Arab siege of 717.' })
   m.zone('Kastellion of Galata', [[-16, -26], [22, -26], [22, 26], [-16, 26]])
+  tidy(m)
 }
 /**
  * What was left of the enclosure of Sykai (Justinianopolis) about 1000. Justinian rebuilt its walls and theatre in 528 (Malalas 18.4, Chronicon

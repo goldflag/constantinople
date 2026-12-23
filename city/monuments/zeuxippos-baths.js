@@ -13,7 +13,7 @@ import { PI, abs, cos, lerp, max, random, sin, sqrt } from '../kit/geom.js'
 import * as P from '../kit/parts.js'
 import { props } from './imperial/props.js'
 import { workshop } from './imperial/silk.js'
-import { OLD, STONE, WHITE, gable, hipped, lods, noise2, onWall, patch, pedestal, tufts, vary, wallOn } from './imperial/stone.js'
+import { OLD, STONE, WHITE, brokenSlab, gable, hipped, lods, noise2, onWall, patch, pedestal, tufts, vary, wallOn } from './imperial/stone.js'
 
 const HX = 7.5, HZ = 21, T = 1.5, OX = HX + T, OZ = HZ + T, SPRING = 9.2, RISE = 7.0, TOP = 17.4, SILL = 9.9
 const bays = [-14, 0, 14], X0 = -26, X1 = 26, Z1 = 27, SIDE = 10, MID = 11.6, VX = -24.8, VZ = 5.2
@@ -32,14 +32,17 @@ function dress(g, axis, dir, c, list, r, { sill = true } = {}) {
 }
 /** Repairs, lost plaster and putlog holes on a wall seen from outside, x from a to b, y from c to d. avoid = openings. */
 function scars(g, axis, dir, wall, a, b, c, d, r, { avoid = [], n = 4, holes = true } = {}) {
-  const clear = (x, y, m) => avoid.every((o) => abs(x - o.x) > o.w / 2 + 0.8 + m || y < o.y - 0.5 - m || y > o.y + o.h + o.w / 2 + 0.8 + m)
+  const done = [], clear = (x, y, m) => avoid.every((o) => abs(x - o.x) > o.w / 2 + 0.8 + m || y < o.y - 0.5 - m || y > o.y + o.h + o.w / 2 + 0.8 + m)
   for (let i = 0, k = 0; i < n && k < 60; k++) {
     const w = r.range(0.7, 2.0), h = r.range(0.5, 1.5), x = r.range(a + w + 0.3, b - w - 0.3), y = r.range(c + h + 0.2, d - h - 0.2)
-    if (!(b - a > 2 * w + 1) || !clear(x, y, max(w, h) * 0.8)) continue
+    if (!(b - a > 2 * w + 1) || !clear(x, y, max(w, h) * 0.8) || done.some(([p, q, u, v]) => abs(x - p) < (w + u) * 1.5 && abs(y - q) < (h + v) * 1.5)) continue
     i++
+    done.push([x, y, w, h])
     const kind = r()
-    g.use(...(kind < 0.4 ? [M.rubble, vary(r, 0xdfd2bd)] : kind < 0.75 ? [M.plasterWorn, vary(r, 0xe0d2bc)] : [M.brick, vary(r, 0xd2b8a2)]))
-    onWall(g, axis, dir, x, wall, () => g.at(0, y, 0.012, 0, () => patch(g, r, 0, 0, w, h, 0, { n: 20, rough: 0.5 }), { pitch: PI / 2 }))
+    // a crumbled mortar edge round the patch, so that it does not end like a cut-out
+    const seed = 100 + i * 7 + done.length * 13, one = (k, l) => onWall(g, axis, dir, x, wall, () => g.at(0, y, l, 0, () => patch(g, random(seed), 0, 0, w * k, h * (1 + (k - 1) * w / h), 0, { n: 34, rough: 0.5 }), { pitch: PI / 2 }))
+    g.use(M.plasterWorn, vary(r, 0xcdbda6)), one(1.09, 0.01)
+    g.use(...(kind < 0.4 ? [M.rubble, vary(r, 0xdfd2bd)] : kind < 0.75 ? [M.plasterWorn, vary(r, 0xe0d2bc)] : [M.brick, vary(r, 0xd2b8a2)])), one(1, 0.016)
   }
   if (!holes) return
   g.use(M.dirt, 0x2a221d)
@@ -224,7 +227,7 @@ function floors(g, r, N) {
   for (let x = -HX; x < HX - 0.1; x += w) for (let z = -HZ; z < HZ - 0.1; z += w * 1.2) {
     if (x > -4.6 && x < 3.7 && z > -5.7 && z < 4.8) continue
     const q = N(x * 0.3, z * 0.3), e = 0.006 + r() * 0.01, y = (r() - 0.5) * 0.01
-    if (q < 0.36) continue
+    if (q < 0.36) { if (q > 0.3 || r() < 0.2) g.use(r() < 0.6 ? M.proconnesian : M.marblefloor, vary(r, 0xc0b4a0, 0.1)), brokenSlab(g, r, x + e, x + w - e, z + e, z + w * 1.2 - e, y, -0.012, r.range(0.2, 0.75)); continue }
     g.use(q > 0.6 ? M.marble : r() < 0.6 ? M.proconnesian : M.marblefloor, vary(r, 0xc6baa6, 0.1)).quad([x + e, y, z + w * 1.2 - e], [x + w - e, y, z + w * 1.2 - e], [x + w - e, y, z + e], [x + e, y, z + e])
   }
 }

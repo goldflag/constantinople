@@ -17,11 +17,14 @@ import { G, gallery } from './imperial/gallery.js'
 import { K, kathisma } from './imperial/kathisma.js'
 import { C, carceres } from './imperial/carceres.js'
 import { props } from './imperial/props.js'
+import { stands } from './imperial/stands.js'
 import { pedestal } from './imperial/stone.js'
+import { groundOf } from './palace/ground.js'
+import { weld } from './palace/weld.js'
 
 export default function build(m) {
-  cavea(m), euripus(m), arena(m), props(m), gallery(m), kathisma(m), carceres(m)
-  const r = random(5), L = S.bay
+  cavea(m), euripus(m), arena(m), props(m), gallery(m), kathisma(m), carceres(m), stands(m)
+  const r = random(5), L = S.bay, ground = groundOf('hippodrome')
   const present = { 1: [], '-1': [] }
   for (const s of [1, -1]) for (let i = 0; i < 44; i++) {
     if (s > 0 && K.bays.includes(i)) continue
@@ -30,13 +33,16 @@ export default function build(m) {
     const mid = z - (s * L) / 2, low = (s > 0 && mid > 70) || (s < 0 && mid > 118), hall = s > 0 && i >= G.first && i <= G.last
     const seats = s > 0 && i === G.gate ? 'gate' : s > 0 && i === G.slot ? 'mouth' : i % 6 === 2 ? 'vom' : i % 11 === 5 ? 'gate' : 'seats' + (1 + r.int(4))
     put(seats), put('prom' + (1 + r.int(2))), put('upper' + (1 + r.int(3)))
-    put(hall ? 'g-gallery' : r.pick(low ? ['h-open', 'h-blocked', 'h-shop'] : ['g-open', 'g-blocked', 'g-shop', 'g-blocked', 'g-stair']))
+    // where the ground outside is higher than the floor of the vault, the arch is walled up
+    const vault = r.pick(low ? ['h-open', 'h-blocked', 'h-shop'] : ['g-open', 'g-blocked', 'g-shop', 'g-blocked', 'g-stair']), floor = low ? -2.6 : -0.1
+    const buried = vault.endsWith('open') && [53, 56, 59, 61].some((q) => [0.2, 0.5, 0.8].some((t) => ground(s * q, z - s * t * L) > floor))
+    put(hall ? 'g-gallery' : buried ? vault.replace('open', 'blocked') : vault)
     if (low) put(r.pick(['l-open', 'l-blocked', 'l-stair']))
     for (const q of [colIn, colOut]) for (const t of [0.25, 0.75]) m.instance('prom-column', s * q, S.promY, z - s * t * L, r() * 6)
   }
   for (let i = 0; i < 20; i++) {
     const a = -PI / 2 + i * S.arc, put = (n) => m.instance('c-' + n, 0, 0, S.z1, a)
-    put(i % 5 === 2 ? 'vom' : 'seats' + (1 + r.int(4))), put('prom' + (1 + r.int(2))), put('upper' + (1 + r.int(3))), put(r.pick(['h-open', 'h-blocked', 'h-open', 'h-shop'])), put(r.pick(['l-open', 'l-blocked', 'l-open', 'l-stair']))
+    put(i % 5 === 2 ? 'vom' : r.int(4) < 2 ? 'seats2' : 'seats3'), put('prom' + (1 + r.int(2))), put('upper' + (1 + r.int(3))), put(r.pick(['h-open', 'h-blocked', 'h-open', 'h-shop'])), put(r.pick(['l-open', 'l-blocked', 'l-open', 'l-stair']))
     for (const t of [1, 3, 5]) { const b = a + (t / 6) * S.arc; m.instance('prom-column', sin(b) * colOut, S.promY, S.z1 + cos(b) * colOut, b) }
   }
   caveaColliders(m, { side: 1, bays: present[1], gates: [G.gate], mouths: [G.slot] })
@@ -90,4 +96,5 @@ export default function build(m) {
   m.stop('seats', { title: 'In the seats', x: -52.6, y: S.walkY + 1.2 + 0.8, z: -20, yaw: PI / 2 + 0.2, pitch: -0.06, note: 'Some rows have lost their marble and grass grows in the joints. The middle walk could be reached from stairs in the vaults below.' })
   m.stop('gallery', { title: 'Under the seats', x: 57, y: 0, z: at(28, 4), yaw: 0, pitch: 0.02, note: 'The vaults below the seats held stables, stores and workshops. A stair leads up from here to the middle walk.' })
   m.stop('kathisma', { title: 'The emperor’s box', x: 41.4, y: K.floor + 0.1, z: K.z - 2.2, yaw: -PI / 2 - 0.2, pitch: -0.05, note: 'The Kathisma belonged to the Great Palace and had no door to the public seats. The emperor watched and was acclaimed from here. Its design is conjecture.' })
+  weld(m)
 }

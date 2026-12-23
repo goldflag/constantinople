@@ -23,6 +23,7 @@ import aisles from './polyeuktos/aisles.js'
 import fittings from './polyeuktos/fittings.js'
 import crypt, { DOORX } from './polyeuktos/crypt.js'
 import atrium from './polyeuktos/atrium.js'
+import { ground, repairs } from './polyeuktos/age.js'
 import { platform, roofs, skyline, weeds } from './polyeuktos/outside.js'
 import { G, IN, OUT, T, ZE, ZF, ZW } from './polyeuktos/dims.js'
 
@@ -34,11 +35,13 @@ export default function build(m) {
   roofs(f)
   weeds(f)
   skyline(f)
+  repairs(f)
+  ground(m)
   platform(m, DOORX)
   crypt(m)
   atrium(m)
   f.volume([-OUT - 0.6, -0.9, ZE - 7.4], [OUT + 0.6, 24.4, ZF + 1.4], 0.95)
-  m.volume([-13.2, -0.6, -24.8], [13.2, T + 0.2, ZF + 1], 0.7)
+  m.volume([-13.2, -0.6, -24.8], [13.2, T - 0.25, ZF + 1], 0.7)
   m.zone('Atrium of St Polyeuktos', L.rect(-26, 24.4, 26, 58))
   f.zone('St Polyeuktos', L.rect(-26, -34, 26, 24.4), -0.6)
   m.zone('Crypt of St Polyeuktos', L.rect(-13, -25, 13, 24), -1, T - 0.8)

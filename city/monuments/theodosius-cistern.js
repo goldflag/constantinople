@@ -8,23 +8,24 @@ import { M } from '../kit/materials.js'
 import { PI, cos, floor as down, random, sin, sqrt } from '../kit/geom.js'
 import * as A from './forums/arch.js'
 import { archBand, basin, boards, boat, cover, landing, sail, stairHouse, walks, walkway, wallStair, wellYard } from './forums/cistern.js'
+import { cloud, repaint, sheet as skin, span, tideRows, vaultTone, wetColumn } from './forums/cistern-skin.js'
 import { localGround } from './forums/geo.js'
 
 const P = 5, NX = 4, NZ = 8, X0 = -12.5, Z0 = -22.5, BAND = 0.4 // half-width of the arches
 const CLEAR = P / 2 - BAND, SPAN = 2, R = sqrt(2.3 ** 2 + CLEAR ** 2) // sail vaults rest on the arches
-const HEAD = 0.25, CROWN = -1.35, SPRING = CROWN - R, FLOOR = SPRING - 8.9, WATER = FLOOR + 0.72, DECK = FLOOR + 1.5
+const HEAD = 0.25, CROWN = -1.35, SPRING = CROWN - R, FLOOR = SPRING - 8.9, WATER = FLOOR + 0.42, DECK = FLOOR + 1.5
 const cx = (i) => (i - (NX - 1) / 2) * P, cz = (j) => (j - (NZ - 1) / 2) * P
 const Q = 0.6 // half-width of a light well
 
 export default function build(m, site) {
   const rand = random(443), G = localGround(site)
-  const brick = () => { const c = rand.range(0.86, 1); return (down(255 * c) << 16) | (down(255 * c * rand.range(0.96, 1)) << 8) | down(255 * c * rand.range(0.92, 1)) }
+  const brick = () => { const c = rand.range(0.78, 1); return (down(255 * c) << 16) | (down(255 * c * rand.range(0.96, 1)) << 8) | down(255 * c * rand.range(0.92, 1)) }
   const lineX = [X0, ...Array.from({ length: NX }, (_, i) => cx(i)), -X0], lineZ = [Z0, ...Array.from({ length: NZ }, (_, j) => cz(j)), -Z0]
   const midX = (i) => (lineX[i] + lineX[i + 1]) / 2, midZ = (j) => (lineZ[j] + lineZ[j + 1]) / 2
   // ---------------------------------------------------------------- vaults; three bays along the west wall stay open for the stair
   const shaft = { x0: X0, x1: cx(0), z0: Z0, z1: cz(2) }, isShaft = (i, j) => i === 0 && j <= 2
   const wells = [[2, 0], [2, 2]], wellAt = wells.map(([i, j]) => [midX(i), midZ(j)])
-  for (const [name, well] of [['vault', 0], ['vault-well', Q / CLEAR]]) m.proto(name, [14, 6].map((seg, k) => ({ far: [26, 110][k], build: (g) => sail(g, CLEAR + 0.01, R, { seg, well, tint: 0xe6d8c8 }) })), { shadow: false })
+  for (const [name, well] of [['vault', 0], ['vault-well', Q / CLEAR]]) m.proto(name, [14, 6].map((seg, k) => ({ far: [26, 110][k], build: (g) => { const from = g.b.pos.length / 3; sail(g, CLEAR + 0.01, R, { seg, well, tint: 0xd9dad0 }); repaint(g, from, (x, y, z) => { const k = 0.6 + 0.6 * cloud(x * 0.7 + 3, z * 0.7, 6); return [k, k, k, 1] }) } })), { shadow: false })
   for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++)
     if (!isShaft(i, j)) m.instance(wells.some(([a, b]) => a === i && b === j) ? 'vault-well' : 'vault', midX(i), SPRING, midZ(j), 0, { tint: brick() })
   // arches between the columns and, half sunk in, along the walls; round the stair shaft they carry its walls
@@ -33,11 +34,11 @@ export default function build(m, site) {
   lineX.forEach((x, i) => { for (let j = 0; j <= NZ; j++) if (i || j > 2) m.instance(i === 1 && j <= 2 ? 'arch-wall' : 'arch', x, SPRING, midZ(j), PI / 2, { tint: brick() }) })
   lineZ.forEach((z, j) => { for (let i = 0; i <= NX; i++) if (i || j > 2) m.instance(!i && j === 3 ? 'arch-wall' : 'arch', midX(i), SPRING, z, 0, { tint: brick() }) })
   // ---------------------------------------------------------------- columns
-  const H = SPRING - FLOOR, wet = (mat, tint) => [[0.072, M.wetstone, 0xb9b7a4], [0.086, mat, 0xddd4c2], [0.25, mat, 0xc0b8a8], [0.257, mat, 0xdcd3c3], [0.42, mat, 0xcac2b2], [1, mat, tint]]
-  for (const [k, tint] of [0xd2ccc0, 0xc8c2b6].entries())
-    A.column(m, 'column-' + k, { h: H, r: 0.36, shaft: M.proconnesian, kind: 'corinthian', cap: 0.92, impost: 0.52, base: 0.42, ao: 0.9, stoneTint: 0xd8d0c0, zones: wet(M.proconnesian, tint), reach: [12, 32, 70], last: 110, shadow: false })
+  const H = SPRING - FLOOR, water = WATER - FLOOR, cuts = (level) => tideRows(7.6, water, level < 2).filter((h) => h > 0.42)
+  for (const [k, [mat, tint]] of [[M.proconnesian, 0xd6d2ca], [M.marble, 0xd3cec4]].entries())
+    A.column(m, 'column-' + k, { h: H, r: 0.36, shaft: mat, tint, kind: k % 2 ? 'cistern' : 'corinthian', cap: 0.92, impost: 0.52, base: 0.42, ao: 0.9, stoneTint: 0xded6c8, cuts, paint: wetColumn({ water, full: 7.6, seed: k * 4 + 3, h: H }), reach: [12, 32, 70], last: 110, shadow: false })
   for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
-    const v = down(rand.range(210, 256))
+    const v = down(rand.range(196, 256))
     m.instance('column-' + rand.int(2), cx(i), FLOOR, cz(j), rand.int(4) * (PI / 2) + rand.range(-0.02, 0.02), { tint: (v << 16) | (down(v * rand.range(0.95, 1)) << 8) | down(v * rand.range(0.9, 1)) })
   }
   // corbels where the arches meet the walls
@@ -47,8 +48,9 @@ export default function build(m, site) {
   // ---------------------------------------------------------------- floor, walls, water
   const room = [[X0, Z0], [-X0, Z0], [-X0, -Z0], [X0, -Z0]]
   const sheet = (g, y) => g.quad([X0, y, -Z0], [-X0, y, -Z0], [-X0, y, Z0], [X0, y, Z0])
-  m.part('floor', { solid: true, shadow: false, far: 110 }, (g) => sheet(g.use(M.wetstone, 0xc9c4b2, 1, 0.8), FLOOR))
-  const faces = basin(m, { lineX, lineZ, floor: FLOOR, spring: SPRING, top: CROWN + 0.4, mortar: 7.6, far: 110 })
+  m.collide((g) => sheet(g, FLOOR))
+  m.part('floor', { shadow: false, far: 110 }, (g) => skin(g.use(M.dirt, 0x8e938c, 1, 0.85), span(X0, -X0, 10), span(-Z0, Z0, 18), (x, z) => [x, FLOOR, z], { nor: () => [0, 1, 0], uv: (x, z) => [x, -z], tone: (x, z) => { const k = 0.55 + 0.75 * cloud(x * 0.31, z * 0.31, 4); return [k, k, k * 0.94, 1] } }))
+  const faces = basin(m, { lineX, lineZ, floor: FLOOR, spring: SPRING, top: CROWN + 0.4, mortar: 7.6, far: 110, water, panels: 2, step: 0.8, grain: 0.21 })
   m.part('shell', { far: 170 }, (g) => { // keeps the sun out below ground
     g.use(M.rubble)
     const a = -X0 + 0.25, b = -Z0 + 0.25, t = CROWN + 0.3
@@ -57,7 +59,7 @@ export default function build(m, site) {
   })
   m.collide((g) => { for (const [a, b] of faces) g.quad([a[0], FLOOR, a[1]], [b[0], FLOOR, b[1]], [b[0], CROWN, b[1]], [a[0], CROWN, a[1]]) })
   m.part('water', { shadow: false, far: 110 }, (g) => sheet(g.use(M.wetstone, 0x55615a, 1, 1), WATER - 0.02))
-  m.extra('water', [{ poly: room, y: WATER, ripple: 0.3, drips: true }])
+  m.extra('water', [{ poly: room, y: WATER, tint: 0xa9ab98, ripple: 0.3, murk: 0.3, drips: true, dark: [0.0011, 0.0007, 0.0004] }])
   m.zone('water:theodosius', room, FLOOR, WATER)
   m.zone('Cistern of Theodosius', room, FLOOR - 1, CROWN)
   // ---------------------------------------------------------------- stair, stage, walk
@@ -85,9 +87,9 @@ export default function build(m, site) {
   A.bracketLamp(m, 'lamp')
   const lamp = (px, pz, yaw, power, y = DECK + 2.15) => m.instance('lamp', px, y, pz, yaw).lamp(px + sin(yaw) * 0.34, y - 0.05, pz + cos(yaw) * 0.34, power)
   const S = 0.33
-  lamp(cx(0), cz(5) - S, PI, 80), lamp(cx(2), cz(4) + S, 0, 80), lamp(cx(3) - S, cz(3), -PI / 2, 80), lamp(cx(2) + S, cz(2), PI / 2, 80)
-  lamp(cx(2), cz(0) + S, 0, 80), lamp(cx(1), cz(1) - S, PI, 80), lamp(cx(1) - S, cz(3), -PI / 2, 80), lamp(cx(1), cz(7) - S, PI, 95), lamp(cx(3), cz(6) + S, 0, 95)
-  lamp(X0 + 0.02, zFoot + 1.2, PI / 2, 45)
+  lamp(cx(0), cz(5) - S, PI, 50), lamp(cx(2), cz(4) + S, 0, 50), lamp(cx(3) - S, cz(3), -PI / 2, 50), lamp(cx(2) + S, cz(2), PI / 2, 50)
+  lamp(cx(2), cz(0) + S, 0, 50), lamp(cx(1), cz(1) - S, PI, 50), lamp(cx(1) - S, cz(3), -PI / 2, 50), lamp(cx(1), cz(7) - S, PI, 55), lamp(cx(3), cz(6) + S, 0, 55)
+  lamp(X0 + 0.02, zFoot + 1.2, PI / 2, 24)
   // ---------------------------------------------------------------- above ground: cover, walled yard with two wells, stair house
   cover(m, G, { x0: X0, z0: Z0, crown: CROWN, shaft, wells: wellAt, q: Q })
   const yard = [X0 - 1, 4.2, Z0 + 0.8, -5.6], house = [X0 - 0.75, X0 + 4.5, Z0 + 1.1, Z0 + 10.56], [a, b, c, d] = house

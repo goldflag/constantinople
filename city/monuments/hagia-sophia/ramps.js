@@ -3,11 +3,13 @@ import { M } from '../../kit/materials.js'
 import { PI, TAU, abs, atan2, cos, lerp, max, min, sin } from './math.js'
 import { D, RAMP } from './dims.js'
 import { DOORS } from './openings.js'
-import { archivolt, border, crossOn, domical, mirror, patch, plane, reveal, revet, skin, stone, tile, topOf } from './lib.js'
+import { archivolt, crossOn, domical, mirror, patch, plane, reveal, revet, skin, stone, tile, topOf } from './lib.js'
 import { archCorners } from './nave.js'
 import { LEVELS, doorway, wall } from './aisles.js'
 import { course, ext, face } from './shell.js'
 import { leaves, portal } from './narthex.js'
+import { border } from './mosaic.js'
+import { basis, flags } from './marbles.js'
 
 const IN = { interior: true }
 const { x: cx, z: cz, half: H, w: CW, out: O, flights: N, rise: R } = RAMP
@@ -15,6 +17,26 @@ const C = [[cx - H, cz + H], [cx + H, cz + H], [cx + H, cz - H], [cx - H, cz - H
 const SPRING = 1.95, yawOf = (i) => { const a = C[i % 4], b = C[(i + 1) % 4]; return atan2(-(b[0] - a[0]), -(b[1] - a[1])) }
 const slitAt = (i) => i % 4 === 1 || i % 4 === 2
 
+/** Wall from u = 0 to len whose tone changes with the height: rows [[height, tone]…]. */
+function graded(g, P, len, rows, id, tint) {
+  const n = 4, c = [16, 8, 0].map((b) => (tint >> b) & 255), f = basis(P, len / 2, 1).n, ids = []
+  g.use(id)
+  for (const [v, k] of rows) for (let i = 0; i <= n; i++) {
+    const p = P((len * i) / n, v), t = k * (0.95 + 0.1 * g.rand())
+    g.rgb = c.map((x) => min(255, x * t) | 0)
+    ids.push(g.vertex(p, f, ...g.planar(p, f)))
+  }
+  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; g.face(ids[a], ids[a + 1], ids[b + 1]), g.face(ids[a], ids[b + 1], ids[b]) }
+}
+/** What is left of the plaster: a ragged field, thin and grey at its broken edge. */
+function remains(g, P, u, v, a, b) {
+  const n = 30, f = basis(P, u, v).n, w = [2, 3, 5, 9].map((q) => [q, g.rand() * TAU, 0.32 / q ** 0.75]), k = Array.from({ length: n }, (_, i) => 0.8 + w.reduce((s, [q, p, m]) => s + m * sin((i / n) * TAU * q + p), 0) + (g.rand() - 0.5) * 0.09), c = [0xfff2dc, 0xf6e6cc, 0xfff6e8][(g.rand() * 3) | 0], tone = 0.93 + g.rand() * 0.07
+  const line = (s, d, t) => k.map((r, i) => { const h = (i / n) * TAU, x = u + a * r * s * cos(h), y = v + b * r * s * sin(h); g.use(M.plaster, c, t); return g.vertex(P(x, y, d), f, x, y) })
+  const o = line(1, 0.003, 0.5), i1 = line(0.965, 0.011, tone * 0.93), i2 = line(0.55, 0.013, tone)
+  g.use(M.plaster, c, tone)
+  const m = g.vertex(P(u, v, 0.013), f, u, v)
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; for (const [p, q] of [[o, i1], [i1, i2]]) g.face(p[i], p[j], q[j]), g.face(p[i], q[j], q[i]); g.face(m, i2[i], i2[j]) }
+}
 function tower(m, sx) {
   const id = sx < 0 ? 'n' : 's'
   for (let turn = 0; turn < 4; turn++)
@@ -23,33 +45,35 @@ function tower(m, sx) {
         for (let i = turn * 4; i < min(N + 1, turn * 4 + 4); i++)
           g.at(C[i % 4][0], i * R, C[i % 4][1], yawOf(i), () => {
             const last = i === N
-            g.use(M.paving, 0xe9e2d6)
-            g.quad([-q, 0, q], [q, 0, q], [q, 0, -q], [-q, 0, -q])
-            if (!last) g.quad([-q, 0, -q], [q, 0, -q], [q, R, -q - RUN], [-q, R, -q - RUN])
-            // Landing: two outer walls, a flat domical vault.
+            // Floor of broad slabs, hollowed along the middle; on the flights the same slabs, tilted.
+            const o = { L: 1.15, W: 0.68, mat: 'lime', wear: 2.2, field: 0.9, gap: 1.5, top: 0.002, ways: [[[[0, q], [0, -q - RUN]], 0.55, 1]] }
+            flags(g, -q, q, -q, q, { ...o, along: i % 2 ? 'x' : 'z' })
+            g.use(M.limestone, 0x4a443c).quad([-q - 0.05, -0.02, q + 0.05], [q + 0.05, -0.02, q + 0.05], [q + 0.05, -0.02, -q], [-q - 0.05, -0.02, -q])
+            if (!last) g.frame([1, 0, 0, 0, 0, 1, -R / RUN, (-q * R) / RUN, 0, 0, 1, 0], () => { flags(g, -q, q, -q - RUN, -q, { ...o, along: 'x' }), g.use(M.limestone, 0x4a443c).quad([-q - 0.05, -0.02, -q], [q + 0.05, -0.02, -q], [q + 0.05, -0.02, -q - RUN], [-q - 0.05, -0.02, -q - RUN]) })
+            // Landing: two outer walls, a flat domical vault. Bare brick and stone, with what is left of the plaster.
             const back = plane([q, q], [-q, q]), right = plane([q, -q], [q, q])
-            const slit = { x: q, y: 1.0, w: 0.5, h: 1.0, arch: 1 }, W = [M.plaster, 0xf3e6d2]
+            const slit = { x: q, y: 1.0, w: 0.5, h: 1.0, arch: 1 }, W = [M.bands, 0xdde8e6], V = [M.brick, 0xd2dcd8]
             const wallOn = (P, h, deep) => {
               g.use(...W)
-              skin(g, P, 0, CW, 0, 3.1, h ? [h] : [])
-              if (h) reveal(g, P, h, -deep, { sill: h.y > 0.1, splay: 0 })
+              skin(g, P, 0, CW, -0.12, 3.1, h ? [h.y ? h : { ...h, y: -0.12, h: h.h + 0.12 }] : [])
+              if (h) { g.use(M.plaster, 0xd9c9ae); reveal(g, P, h, -deep, { sill: h.y > 0.1, splay: 0 }) }
+              else for (let k = 0; k < 2; k++) remains(g, P, 0.35 + g.rand() * (CW - 0.7), 0.7 + g.rand() * 1.1, 0.3 + g.rand() * 0.25, 0.25 + g.rand() * 0.3)
             }
             const entry = { x: q, y: 0, w: 1.4, h: 2.05, arch: 1 }
             wallOn(back, i === 0 ? entry : i % 4 === 2 ? slit : null, i === 0 ? 1.2 : 0.8)
             wallOn(right, last ? { ...entry, w: 1.5, h: 2.1 } : slitAt(i) ? slit : null, last ? 1.25 : 0.8)
             if (i === 0) wallOn(plane([-q, q], [-q, -q]), null)
             if (last) wallOn(plane([-q, -q], [q, -q]), null)
-            g.use(M.plaster, 0xeadbc2)
+            g.use(...V)
             domical(g, -q, q, SPRING, -q, q, q, { p: 7, seg: 12 })
             if (last) return
-            // Sloping corridor.
-            g.use(...W)
+            // Sloping corridor: darker at the foot, where shoulders and dust have been, and under the smoke of the lamps.
             for (const s of [-1, 1]) {
-              const f = (z) => [s * q, (-(z + q) / RUN) * R, z], a = -q, b = -q - RUN
-              const p = [f(b), f(a), [f(a)[0], f(a)[1] + SPRING, a], [f(b)[0], f(b)[1] + SPRING, b]]
-              g.quad(...(s > 0 ? p : [p[1], p[0], p[3], p[2]]))
+              const P = (u, v, d = 0) => { const z = s > 0 ? -q - RUN + u : -q - u; return [s * (q - d), (-(z + q) / RUN) * R + v, z] }
+              graded(g, P, RUN, [[-0.14, 0.7], [0.02, 0.76], [0.3, 0.92], [1.15, 1], [SPRING, 0.92]], ...W)
+              for (let k = 0; k < 3; k++) remains(g, P, 0.4 + g.rand() * (RUN - 0.8), 0.55 + g.rand() * 1.0, 0.25 + g.rand() * 0.45, 0.2 + g.rand() * 0.3)
             }
-            g.use(M.plaster, 0xeadbc2)
+            g.use(...V)
             g.surf(12, 2, (u, v) => { const t = PI * u; return [q * cos(t), SPRING + v * R + q * sin(t), -q - RUN * v] })
           })
       }))
@@ -170,7 +194,7 @@ function vestibule(m, sx, art) {
       const Q = plane([V.x0, b], [V.x0, a])
       wall(g, TV, Q, top, { cut: [{ ...nd, x: Q.len - (zN - a), h: 4.6 }] })
       const od = { x: Q.len - (zN - a), y: 0, w: DOORS.ends.w, h: 4.6 }
-      portal(g, Q, od, { w: 0.4, d: 0.18, hood: 0, mat: [M.bronze, 0xd8b27c] })
+      portal(g, Q, od, { w: 0.4, d: 0.18, hood: 0, mat: [M.gilt, 0xa08259] })
       stone(g, 'pro').box(V.x0 - 0.16, 4.59, zN, 0.3, 0.36, DOORS.ends.w + 0.3)
       const F = plane([V.xl, a], [V.xl, b]), rd = { x: C[0][1] - a, y: 0, w: 1.4, h: 2.05, arch: 1 }
       wall(g, TV, F, top, { cut: [rd] })

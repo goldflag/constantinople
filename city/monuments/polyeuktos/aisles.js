@@ -48,7 +48,7 @@ function outer(m) {
 }
 function buttress(g, x, w, h) {
   const d = g.level === 2 ? 0 : 0.02
-  g.use(...MASON).box(x, -T, 0.62, w + 0.3, T + 2.2, 1.24, { bevel: d, skip: 'bottom back' }).box(x, 2.2, 0.36, w, h - 2.2, 0.72, { bevel: d, skip: 'bottom back' })
+  g.use(...MASON).box(x, -T - 0.45, 0.62, w + 0.3, T + 2.65, 1.24, { bevel: d, skip: 'bottom back' }).box(x, 2.2, 0.36, w, h - 2.2, 0.72, { bevel: d, skip: 'bottom back' })
   const cap = (y, z, up, ww) => g.use(M.limestone, 0xd9ccb4).quad([x - ww / 2 - 0.05, y, z], [x + ww / 2 + 0.05, y, z], [x + ww / 2 + 0.05, y + up, 0], [x - ww / 2 - 0.05, y + up, 0]).quad([x - ww / 2 - 0.05, y - 0.1, z], [x + ww / 2 + 0.05, y - 0.1, z], [x + ww / 2 + 0.05, y, z], [x - ww / 2 - 0.05, y, z]).tri([x + ww / 2 + 0.05, y, z], [x + ww / 2 + 0.05, y, 0], [x + ww / 2 + 0.05, y + up, 0]).tri([x - ww / 2 - 0.05, y, 0], [x - ww / 2 - 0.05, y, z], [x - ww / 2 - 0.05, y + up, 0])
   cap(2.2, 1.28, 0.75, w + 0.3)
   cap(h, 0.76, 0.6, w)
@@ -119,7 +119,7 @@ function east(m) {
     const hole = (o) => [[o.x - o.w / 2, o.y], [o.x + o.w / 2, o.y], ...Array.from({ length: 13 }, (_, i) => [o.x + (o.w / 2) * cos((i / 12) * PI), o.y + o.h + (o.w / 2) * sin((i / 12) * PI)])]
     g.use(...GOLD).shape([[-N, y0], ...arcs, [N, y0], [N, CEIL], [-N, CEIL]], list.map(hole), (a, b) => [a, b, z])
     L.carvedCornice(g, [[-N, ZE], [N, ZE]], CEIL - 0.42, 0.42, { out: 0.5, caps: false })
-    const c = new A.Painter(g, { map: (u, v) => [u, v, ZE + 0.012] })
+    const c = new A.Painter(g, { map: (u, v) => [u, v, ZE + 0.012], lift: 0.008 })
     for (const s of [-1, 1]) c.at(s * 5.7, 19.1, 2.7, () => A.steppedCross(c, { steps: false, fill: 0x2f4f78 }))
   })
   // The same on the west side, seen when leaving.
@@ -139,7 +139,7 @@ function east(m) {
 /** Vaults, columns, floors and marble of aisles and galleries, the same on both floors. */
 function rooms(m) {
   const SHAFT = [M.verde, M.proconnesian, M.rosso]
-  SHAFT.forEach((shaft, i) => L.column(m, `aisle-${i}`, { h: SPR, r: 0.29, shaft, kind: i === 1 ? 'composite' : 'basket', impost: 0.3, cap: 0.66, interior: true }))
+  SHAFT.forEach((shaft, i) => L.column(m, `aisle-${i}`, { h: SPR, r: 0.29, shaft, kind: i === 1 ? 'basket' : 'polyeuktos', impost: 0.3, cap: 0.66, interior: true }))
   const VAULT = [GOLD, [M.mosaic, 0xdccaa2], [M.mosaic, 0xb9c4b4]], kinds = Object.fromEntries(['E', 'S', 'A', 'Z'].map((k) => [k, K.aisle(m, k, VAULT)]))
   L.hangingLamp(m, 'glass-lamp', 1.3)
   m.part('aisle-vaults', { interior: true }, (g) => {

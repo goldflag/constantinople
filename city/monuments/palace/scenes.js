@@ -27,10 +27,10 @@ const thin = (s, min) => { const q = new I.Sheet(); q.layers = s.layers.filter((
 
 /** Registers the four panels and a border strip of acanthus scrolls (4 m) as prototypes hunt-0…3 and scroll. */
 export function floorPanels(m) {
-  const opt = { step: 9, lift: 0.004, per: 0.00025 }
+  const opt = { step: 9, lift: 0.004, per: 0.00025, tol: 0.0025 }
   sheets.forEach((s, i) => m.proto('hunt-' + i, [
     { far: 26, build: (g) => I.lay(g, s, floorMap(0, 0, D / 2), opt) },
-    { far: 90, build: (g) => I.lay(g, thin(s, 0.22), floorMap(0, 0, D / 2), opt) },
+    { far: 90, build: (g) => I.lay(g, thin(s, 0.22), floorMap(0, 0, D / 2), { ...opt, tol: 0.007 }) },
   ], { shadow: false }))
   const v = new I.Sheet()
   v.rect(0x5a3a34, -2, -0.55, 2, -0.47).rect(0x5a3a34, -2, 0.47, 2, 0.55).rect(0x2f4a44, -2, -0.42, 2, 0.42)

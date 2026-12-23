@@ -8,6 +8,7 @@ import { PI, cos, sin } from '../../kit/geom.js'
 import * as P from '../../kit/parts.js'
 import * as I from './icons.js'
 import { archBands, revetment, sawtooth, scheme } from './lib.js'
+import { CRIMSON, PURPLE, furnish, velum } from './court.js'
 import { hall } from './hall.js'
 import { conch, frameFloor, roundel } from './pictures.js'
 
@@ -26,11 +27,11 @@ function stibadium(g, r, tint) {
   g.use(M.giallo).lathe([[0, 0.7], [q, 0.7], [q + 0.02, 0.67], [q, 0.63], [0, 0.63]], { start: PI / 2, sweep: PI, seg: 20, crease: 0.4 })
   g.use(M.giallo).quad([-q, 0.63, 0], [q, 0.63, 0], [q, 0.7, 0], [-q, 0.7, 0])
   g.use(M.marble, 0xf0e9da).lathe([[0.2, 0], [0.2, 0.06], [0.09, 0.14], [0.07, 0.4], [0.12, 0.6], [0.12, 0.63]], { x: 0, z: -q * 0.42, seg: 12 })
-  for (const a of [PI * 0.72, PI, PI * 1.28]) g.use(M.silver, 0xffffff).lathe([[0, 0.71], [0.1, 0.71], [0.14, 0.745]], { x: q * 0.66 * sin(a), z: q * 0.66 * cos(a), seg: 16 })
+  for (const a of [PI * 0.72, PI, PI * 1.28]) g.use(M.silver, 0xffffff).lathe([[0.07, 0.7], [0.07, 0.71], [0.15, 0.735], [0.147, 0.742], [0.1, 0.722], [0, 0.72]], { x: q * 0.66 * sin(a), z: q * 0.66 * cos(a), seg: 16 })
   g.use(M.gilt, 0xffe2a4).lathe([[0.05, 0.7], [0.02, 0.74], [0.02, 0.8], [0.06, 0.86], [0.065, 0.93]], { x: 0, z: -q * 0.3, seg: 12 })
 }
 /** One apse, opening in the plane z = 0 of the wall's outer face, hollow towards −Z. lod 0 full, 1 plain, 2 outside only. */
-function niche(g, r, h, lod, tint) {
+function niche(g, r, h, lod) {
   const t = 0.62, y1 = h + r * 0.7, step = 0.32, win = [{ x: PI * (r + t), y: 2.3, w: 1.0, h: 1.5, arch: 1 }], inner = [{ x: (PI * r) / 2, y: 2.3, w: 0.84, h: 1.5, arch: 1 }], cap = h - 0.35
   g.at(0, 0, 0.02, () => {
     if (lod > 1) g.use(...SKIN).lathe([[r + t, -0.8], [r + t, y1]], { start: PI / 2, sweep: PI, seg: 7 })
@@ -48,14 +49,13 @@ function niche(g, r, h, lod, tint) {
     })
     // A vine in the vault.
     const sh = new I.Sheet(), R = r
-    I.gemBand(sh, -R * 1.35, R * 1.35, 0.1, 0.17, { base: tint === 0x7a2038 ? 0x2f4f8f : 0x8a2a25 })
+    I.gemBand(sh, -R * 1.35, R * 1.35, 0.1, 0.17, { base: 0x2f4f8f })
     sh.limb(0x3d6a45, [[0, 0.3, 0.05], [0.05, R * 0.55, 0.05], [0, R * 1.05, 0.03]])
     for (const s of [-1, 1]) for (const [y, w] of [[0.42, 1.0], [R * 0.45, 0.8], [R * 0.78, 0.5]]) {
       sh.limb(0x3d6a45, [[0, y, 0.035], [s * w * R * 0.45, y + 0.22, 0.035], [s * w * R * 0.72, y - 0.02, 0.03], [s * w * R * 0.5, y - 0.1, 0.02]])
       for (const [a, b] of [[0.3, 0.3], [0.62, 0.24], [0.78, -0.1], [0.48, 0.02]]) sh.ellipse(a > 0.6 ? 0x7c2f52 : 0x6f9a56, s * w * R * a, y + b, 0.095, 0.12, s * 0.5, 10)
     }
     g.at(0, 0, 0, PI, () => I.lay(g, sh, conch(R, h, 0, 0.02), { R, lift: 0.012, per: 0.0005 }))
-    g.at(0, step, -0.12, () => stibadium(g, r, tint))
   })
 }
 
@@ -67,7 +67,8 @@ export function nineteenCouches(L, { w = 12.6, d = 62, h = 12.4, r = 2.55 } = {}
     windows: { left: n, right: n, front: [-3.6, 3.6] }, win: { y: 8.5, w: 1.7, h: 1.6 }, ceil: { coffer: 1.8 }, doors: [{ side: 'front', at: 0, w: 3.0, h: 5.0 }],
     lamps: [...zs.map((z) => [0, 5.4, z, 20, 1.0]), ...zs.slice(0, 4).flatMap((z) => [-4.6, 4.6].map((x) => [x, 4.2, z + 6, 8, 0.4]))],
   })
-  for (const [k, tint] of [[0, 0x7a2038], [1, 0x4a2a5c]]) m.proto('niche' + k, [{ far: 34, build: (g) => niche(g, r, H, 0, tint) }, { far: 190, build: (g) => niche(g, r, H, 1, tint) }, { build: (g) => niche(g, r, H, 2, tint) }], { shadow: 1 })
+  m.proto('niche', [0, 1, 2].map((lod) => ({ far: [34, 190, undefined][lod], build: (g) => niche(g, r, H, lod) })), { shadow: 1 })
+  for (const [k, tint] of [0x7a2038, 0x4a2a5c].entries()) m.proto('stibadium' + k, [{ far: 34, build: (g) => g.at(0, 0.32, -0.1, 0, () => stibadium(g, r, tint)) }], { interior: true })
   L.part('piers', { interior: true }, (g) => {
     // Marble between the apses, a painted and gilded zone above.
     for (const q of [-1, 1]) g.at((q * w) / 2, 0, (-q * d) / 2, (-q * PI) / 2, () => {
@@ -82,8 +83,16 @@ export function nineteenCouches(L, { w = 12.6, d = 62, h = 12.4, r = 2.55 } = {}
     })
     for (const [z, yaw] of [[d / 2, PI], [-d / 2, 0]]) g.at(yaw ? w / 2 : -w / 2, 0, z, yaw, () => { revetment(g, w, 0, scheme(H + r + 0.3, 0), yaw ? [{ x: w / 2, y: 0, w: 3.0, h: 5.0 }] : [{ x: w / 2, y: 0, w: 2 * big, h: 6.4, arch: 1 }], { clear: 0.3, fillet: 'light' }); g.use(M.marble, 0xf6f0e2).sweep(P.prof('cornice', 0.42, 0.3), [[0, 0], [w, 0]], { y: H + r + 0.3, caps: false }) })
   })
-  for (const q of [-1, 1]) for (let k = 0; k < n; k++) L.instance('niche' + (k % 2), q * X, 0, -d / 2 + ((k + 0.5) * d) / n, (-q * PI) / 2)
+  for (const q of [-1, 1]) for (let k = 0; k < n; k++) for (const p of ['niche', 'stibadium' + (k % 2)]) L.instance(p, q * X, 0, -d / 2 + ((k + 0.5) * d) / n, (-q * PI) / 2)
   L.collide((g) => { for (const q of [-1, 1]) for (let k = 0; k < n; k++) g.at(q * X, 0, -d / 2 + ((k + 0.5) * d) / n, (-q * PI) / 2, () => { g.curvedWall(r + 0.3, PI / 2, PI * 1.5, -0.5, 5, 0.4, [], { step: 1.2 }); g.lathe([[r * 0.46, 0], [r * 0.46, 1.4], [r, 1.4]], { start: PI / 2, sweep: PI, seg: 8 }); g.box(0, 0, -0.75, 1.7, 1.2, 1.2) }) })
+  // Curtains in the wide arches, candlesticks on the piers, gilded stands with bowls for the hand washing.
+  for (const [k, c] of [CRIMSON, PURPLE].entries()) m.proto('couch-velum' + k, [[12, 0], [90, 1]].map(([far, lod]) => ({ far, build: (g) => { for (const s of [-1, 1]) velum(g, s * (r - 0.12), s * (r - 1.25), H - 0.1, { tint: c, mode: 'tied', tie: 0.42, folds: 6, lod, rod: false, seed: 3 + s, spots: lod ? 0 : 2 }); g.use(M.gilt, 0xf0d9a4).tube([[-r, H - 0.06, 0], [r, H - 0.06, 0]], 0.026, { seg: lod ? 5 : 8 }) } })), { interior: true })
+  for (const q of [-1, 1]) for (let k = 0; k < n; k++) {
+    const z = -d / 2 + ((k + 0.5) * d) / n
+    L.instance('couch-velum' + (k % 2), q * (w / 2 + 0.45), 0, z, (-q * PI) / 2)
+    if (k) furnish(L, 'candelabrum', q * (w / 2 - 0.5), 0, z - d / n / 2, 0, { near: 9, h: 1.75, light: 0.9 })
+  }
+  for (const q of [-1, 1]) furnish(L, 'crater', q * 4.4, 0, -d / 2 + 1.2, 0, { near: 9, h: 1.35 }), furnish(L, 'organ', q * 4.6, 0, d / 2 - 1.5, q > 0 ? -PI / 2 - 0.6 : PI / 2 + 0.6, { near: 9 })
   // The emperor's couch in the chief apse and the floor.
   L.part('imperial-couch', { interior: true, solid: true }, (g) => g.at(0, 0.6, -d / 2 - t - 0.1, () => stibadium(g, big * 0.92, 0x6f1f4a)))
   L.part('floor-inlay', { interior: true, shadow: false }, (g) => {

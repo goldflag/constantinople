@@ -1,11 +1,13 @@
 // Aisles and galleries: the same plan twice, columns under big domical bays, marble below, gold above.
 import { M } from '../../kit/materials.js'
-import { PI, abs, cos, lerp, max, min, sin, sqrt } from './math.js'
+import { PI, abs, cos, floor, lerp, max, min, sin, sqrt } from './math.js'
 import { AI, D, EXEDRA, exedra } from './dims.js'
 import { DOORS, SOUTH, WEST_ARCHES, WIN } from './openings.js'
 import { archCorners } from './nave.js'
-import { archivolt, border, crossOn, domical, four, halo, mirror, patch, plane, reveal, revet, skin, stone, tile, topOf } from './lib.js'
+import { archivolt, crossOn, domical, four, halo, mirror, patch, plane, reveal, skin, stone, tile, topOf } from './lib.js'
 import { column } from './columns.js'
+import { flags, revet } from './marbles.js'
+import { border, groin, wound } from './mosaic.js'
 
 const IN = { interior: true }
 const gold = (g) => g.use(M.goldmosaic)
@@ -82,8 +84,8 @@ export function screen(g, T, P, u0, u1, top, arches, { t = 0.86, stiltTo = 0 } =
     const S = (u, v, d = 0) => { const a = u / r, q = r - d; return P(h.x + q * cos(a), h.y + h.h + q * sin(a), lerp(t / 2, -t / 2, v / t)) }
     border(g, S, 0, L, 0.15, t - 0.15, { kind: h.w > 5 ? 'scroll' : 'lozenge', ground: h.w > 5 ? 'deep' : 'green', du: 0.6 })
     const bands = [['red', 0.05], ['white', 0.04], ['blue', 0.09]]
-    halo(g, (u, v, d = 0) => P(u, v, d + t / 2), h, bands, { legs: false, seg: 16 })
-    halo(g, (u, v, d = 0) => P(2 * h.x - u, v, -d - t / 2), h, bands, { legs: false, seg: 16 })
+    halo(g, (u, v, d = 0) => P(u, v, d + t / 2), h, bands, { legs: false, seg: 14 })
+    halo(g, (u, v, d = 0) => P(2 * h.x - u, v, -d - t / 2), h, bands, { legs: false, seg: 14 })
   }
   // Undersides between the arches, resting on the capitals.
   const e = [u0, ...hs.flatMap((h) => [h.x - h.w / 2, h.x + h.w / 2]).sort((a, b) => a - b), u1]
@@ -97,7 +99,10 @@ export function bay(g, T, x0, x1, z0, z1, { rich = true } = {}) {
   domical(g, x0, x1, T.S, z0, z1, T.f, { p: T.p, seg })
   if (!rich) return
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, H = (a) => sqrt(max(0, 1 - a * a))
-  const Y = (x, z) => T.S + T.f * (H((x - cx) / hx) ** T.p + H((z - cz) / hz) ** T.p) ** (1 / T.p)
+  // Height on the facets of the vault as it is built, so that the bands lie on it.
+  const node = (i) => sin((i / seg - 0.5) * PI), cell = (a) => { const i = min(seg - 1, max(0, floor((Math.asin(min(1, max(-1, a))) / PI + 0.5) * seg + 1e-6))); return [i, (a - node(i)) / (node(i + 1) - node(i))] }
+  const knot = (i, j) => T.S + T.f * (H(node(i)) ** T.p + H(node(j)) ** T.p) ** (1 / T.p)
+  const Y = (x, z) => { const [i, s] = cell((x - cx) / hx), [j, t] = cell((z - cz) / hz); const a = knot(i, j), c = knot(i + 1, j + 1); return s > t ? a + s * (knot(i + 1, j) - a) + t * (c - knot(i + 1, j)) : a + t * (knot(i, j + 1) - a) + s * (c - knot(i, j + 1)) }
   const F = (u, v, d = 0) => [cx + u, Y(cx + u, cz + v) - d, cz + v] // seen from below
   const R = min(hx, hz) * 0.34
   let q = R
@@ -109,16 +114,12 @@ export function bay(g, T, x0, x1, z0, z1, { rich = true } = {}) {
   }
   crossOn(g, F, 0, 0, q * 0.86, 0.038, 'red', 1, null)
   if (min(hx, hz) < 2.5) return
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) {
-      const n = 12, l = sqrt(hx * hx + hz * hz), w = 0.14, k0 = (R * 1.2) / l
-      for (let i = 0; i < n; i++) {
-        const pt = (k, s) => F(sx * k * hx - (s * w * hz * sz) / l, sz * k * hz + (s * w * hx * sx) / l, 0.045)
-        const a = lerp(k0, 0.97, i / n), b = lerp(k0, 0.97, (i + 1) / n)
-        tile(g, ['green', 'gold', 'blue', 'white'][i % 4])
-        g.poly([pt(a, -1), pt(b, -1), pt(b, 1), pt(a, 1)])
-      }
-    }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const k = (R * 1.06) / sqrt(hx * hx + hz * hz), e = 0.975, knots = [0, ...Array.from({ length: seg }, (_, i) => node(i)).filter((a) => a > k + 0.02 && a < e - 0.01).map((a) => (a - k) / (e - k)), 1]
+    groin(g, F, [sx * hx * k, sz * hz * k], [sx * hx * e, sz * hz * e], { w: 0.34, knots })
+  }
+  // Here and there the old mosaic has come away and been made good with plaster.
+  if (g.rand() < 0.3) { const a = g.rand() < 0.5 ? 1 : -1, b = g.rand() < 0.5; wound(g, F, b ? a * hx * 0.62 : (g.rand() - 0.5) * hx * 0.3, b ? (g.rand() - 0.5) * hz * 0.3 : a * hz * 0.62, 0.28 + g.rand() * 0.35, 0.02) }
 }
 /** Quarter-round lane vault beside the nave arcade: from the column screen up to the head of the nave arches. */
 const laneY = (T, x) => { const q = min(1, max(0, (X1[0] - x) / 3.5)); return T.lane[0] + (T.lane[1] - T.lane[0]) * sqrt(1 - (1 - q) ** 2) }
@@ -252,6 +253,8 @@ export function doorway(g, P, h, t) {
   archivolt(g, P, h.x, h.y + h.h, h.w / 2, [[0, 0], [0.02, 0.06], [0.1, 0.07], [0.16, 0.04], [0.2, 0]], { legs: h.h })
 }
 
+/** Ways worn into the gallery floor: down the middle, and along the parapets where people looked down. */
+export const GWAYS = [...[-1, 1].flatMap((s) => [[[[s * 25.4, 37], [s * 25.4, -34]], 1.4, 0.9], [[[s * 18.6, -9], [s * 18.6, 9]], 0.7, 0.8], [[[s * 25.4, 34.5], [s * 34, 34.5]], 0.7, 0.9]]), [[[-30, 42.6], [30, 42.6]], 1.3, 0.8], [[[-6, 39.2], [6, 39.2]], 0.7, 0.6]]
 const galleryFloor = (sz) => {
   const p = [[16.8, 0], [16.8, 11.2], [15.6, 17]], b = sz > 0 ? 37.4 : 36.95
   for (let i = 0; i <= 14; i++) p.push(exedra(0.06 + ((PI - 0.12) * i) / 14, 6.8))
@@ -277,12 +280,25 @@ export function aisles(m) {
       ends(m, T, sx, sz, name)
     })
   }
-  four((sx, sz, name) =>
-    m.part('g-floor-' + name, { interior: true, solid: true }, (g) =>
+  four((sx, sz, name) => {
+    // The bed lies 3 cm under the slabs; people walk on a plain sheet at their level.
+    const bed = (y) => (g) => mirror(g, sx, sz, () => g.shape(galleryFloor(sz).map(([x, z]) => [x, -z]), [], (a, b) => [a, y, -b]))
+    m.part('g-floor-' + name, { interior: true }, (g) => bed(D.F2 - 0.03)(g.use(M.proconnesian, 0xa79f92)))
+    m.collide(bed(D.F2))
+    // Slabs on top of it, cut to the curve behind the exedra under its stylobate.
+    m.part('g-slabs-' + name, { interior: true, shadow: false }, (g) =>
       mirror(g, sx, sz, () => {
-        g.use(M.marblefloor, 0xf4efe6)
-        g.shape(galleryFloor(sz).map(([x, z]) => [x, -z]), [], (a, b) => [a, D.F2, -b])
-      })))
+        const o = { y: D.F2, L: 2.9, W: 1.25, ways: GWAYS, field: 1.6, top: 0.006 }, b = sz > 0 ? 36.75 : 36.75
+        flags(g, 17.2, 34.2, 0, 10.99, { ...o, along: 'z' })
+        flags(g, 20.9, 29.95, 10.99, 18.43, { ...o, along: 'x' })
+        const n = 14, z0 = 18.43
+        for (let i = 0; i < n; i++) {
+          const p = lerp(z0, b, i / n), q = lerp(z0, b, (i + 1) / n), dz = p < EXEDRA.z && q > EXEDRA.z ? 0 : min(abs(p - EXEDRA.z), abs(q - EXEDRA.z))
+          const x = max(q < 19.6 ? 20.9 : q > 32.7 ? 11.95 : 0, EXEDRA.x + sqrt(max(0, 6.9 ** 2 - dz * dz)))
+          flags(g, x, 34.2, p, q, { ...o, W: 5, along: 'x' })
+        }
+      }))
+  })
   // Colliders: outer walls, buttress piers, and a lid that tells light shafts where the roof is.
   m.collide((g) =>
     four((sx, sz) =>

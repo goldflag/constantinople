@@ -36,7 +36,8 @@ Then open the address it prints in a browser with WebGPU (a current Chrome works
 - The land around to the horizon: the Princes' Islands, the hills of Asia, the mountains in the south.
 - About 52,000 houses along lanes and round courts, with yards, gardens and fields, and walled great houses and convents among them. Some taverns, bakeries, workshops and houses are open.
 
-There are no people yet.
+About 17,000 people and 2,500 animals live in the streets, squares, harbours and churches: porters, sellers, monks, soldiers, children,
+donkeys with their loads, oxcarts, goats, dogs, cats and pigeons. `?no=life` in the address leaves them out.
 
 ## What is certain and what is not
 
@@ -56,16 +57,19 @@ say what is conjecture, and so do the comments at the top of the files in `monum
 | `tools/layout/`, `tools/plants/` | placing of houses and plants |
 | `tools/bake/` | path tracer for the light inside buildings |
 | `src/engine/` | renderer, shadows, culling, materials, physics |
-| `src/world/`, `src/ui/` | sea, plants, ships, birds; map, settings, sound |
+| `tools/figures/`, `tools/life/` | bodies, clothes and movements of people and animals; where they stand and walk |
+| `src/world/`, `src/ui/` | sea, plants, ships, birds, people and animals; map, settings, sound |
 
 After changing a building:
 
 ```sh
 node tools/build.mjs <id>        # geometry
+node tools/layers.mjs <id>       # keeps surfaces in one plane from flickering; after every build
 node tools/bake/bake.mjs <id>    # light, only for buildings with interiors
 ```
 
 After changing a footprint, a street or the ground, also run `node tools/layout/build.mjs` and `node tools/plants/scatter.mjs`.
+After any change of a building or street, run `node tools/life/build.mjs` last: it lays the ways of the people around what is there.
 
 Checks, with the development server running on port 5180:
 
@@ -75,6 +79,12 @@ node tools/stops.mjs --check     # only the problems, no pictures
 node tools/ui.mjs                # uses the interface with real keys, about 75 s
 node tools/routes.mjs            # walks from the street into every open small church
 node tools/roofs.mjs <id>        # looks for gaps in the roof of a building
+node tools/layers.mjs --check    # surfaces that could still flicker, floors under the ground
+node tools/floating.mjs          # columns and posts without support; --city for houses and street objects
+node tools/afar.mjs              # the same for what is drawn from a distance
+node tools/levels.mjs            # distant versions that are larger than the near one
+node tools/life/check.mjs        # people and animals in walls, in the air, in water or in each other
+node tools/behind.mjs            # viewpoints inside something that is only drawn from outside
 node tools/downroofs.mjs         # looks for roofs whose tiles face down
 node tools/joints.mjs            # level changes of the porticoes along the Mese
 node tools/layout/walk.mjs 600 5 # random walks along the lanes
@@ -84,5 +94,5 @@ node tools/compare.mjs <folder with older public/data files> street,-600,g1.7,20
 
 ## Credits
 
-Map data © OpenStreetMap contributors. Textures, plants, sky and the one scanned statue are listed with their licences in
+Map data © OpenStreetMap contributors. Textures, plants, sky and the scanned statues are listed with their licences in
 `data/credits.md`. The fonts are Alegreya and Alegreya Sans (SIL Open Font License).

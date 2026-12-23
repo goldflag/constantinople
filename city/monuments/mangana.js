@@ -14,22 +14,25 @@ import * as Y from './churches/court.js'
 import { amphora, barrel } from './fabric/props.js'
 import { beam as timber, chimney } from './fabric/parts.js'
 import { groundOf } from './palace/ground.js'
+import { Local } from './palace/lib.js'
+import { hang, picture, wallFields } from './palace/murals.js'
+import { BLUE, CRIMSON, furnish } from './palace/court.js'
 const { M, P, put } = L
 
 const WALL = [M.bands, 0xefe0cc], BRICK = [M.brick, 0xf0dac8], PLASTER = [M.plasterWorn, 0xf0dcc4], INNER = [M.plaster, 0xefe3cd], RUB = [M.rubble, 0xeedfca]
 const win = (x, y, w, h) => ({ x, y, w, h, arch: 1 })
 const land = groundOf('mangana')
 const X = 52, FRONT = 29, BACK = -28.4, FOOT = 33.7, PITCH = 8
-const way = (x) => land(max(-X, min(X, x)), FOOT) + 0.03 // paved way along the foot of the vaults
+const way = (x) => max(land(max(-X, min(X, x)), FOOT), land(max(-X, min(X, x)), 32.05)) + 0.07 // paved way along the foot of the vaults, on the highest ground across it (the slope of the terrain begins at z = 32)
 
 // The house by the sea: tower, loggia of two storeys, wing with a taller tower.
 const S1 = 5.2, S2 = 11.2, S3 = 15.6, Z0 = 8, ZL = 23.4, ZS = 28
 const TOWER = { x0: -13, x1: -4, z0: 15, z1: ZS, h: 17.6 }, LOGGIA = { x0: -4, x1: 36 }, WING = { x0: 36, x1: 51, z0: Z0, z1: ZS }, BELV = { x0: 38.5, x1: 48.5, z0: 17.5, z1: ZS, y: 17.2, h: 4.6 }
 
 export default function build(m) {
-  L.slimColumn(m, 'mg-col', { h: 3.4, r: 0.26, shaft: M.proconnesian, cap: 0.66 })
+  L.slimColumn(m, 'mg-col', { h: 3.4, r: 0.26, shaft: M.proconnesian, cap: 0.66, kind: 'byzantine' })
   L.slimColumn(m, 'mg-pier', { h: 2.9, r: 0.23, shaft: M.limestone, kind: 'impost', cap: 0.34 })
-  L.slimColumn(m, 'mg-slim', { h: 2.5, r: 0.13, shaft: M.verde, cap: 0.3 })
+  L.slimColumn(m, 'mg-slim', { h: 2.5, r: 0.13, shaft: M.verde, cap: 0.3, kind: 'byzantine' })
   substructure(m)
   terrace(m)
   house(m)
@@ -38,15 +41,29 @@ export default function build(m) {
   arsenal(m)
   garden(m)
   skyline(m)
+  // Seats, laurels and painted pictures in the loggia; gear of the guard and the workmen in the yard.
+  const A = new Local(m, 'mg'), out = { interior: false, near: 13, far: 90 }
+  for (const [x, n] of [[4, 'urn'], [8.1, 'wreath'], [12, 'peacock'], [17.4, 'urn'], [22.6, 'urn'], [28, 'peacock'], [31.9, 'wreath'], [36, 'basket']]) if (x < 35.5) m.instance(picture(m, n), LOGGIA.x0 + x, 2.0, ZL + 0.018, 0)
+  for (const [x, c] of [[-1.9, BLUE], [4.2, CRIMSON], [27.8, CRIMSON], [33.9, BLUE]]) furnish(A, 'settle', x, 0.014, ZL + 0.42, 0, { ...out, far: 60, cloth: c })
+  for (const x of [-3.2, 13.6, 18.4, 35.2]) furnish(A, 'tub', x, 0.014, ZS - 1.0, 0, out)
+  // painted fields on the court side of the wall between yard and house
+  let places = []
+  const CW = A.sub('cw', -13.49, 0, 7.8, PI / 2)
+  CW.part('fields', { far: 90, shadow: false }, (g) => { places = wallFields(m, g, 35, 4.9, { bay: 5, seed: 4, high: false, pics: ['urn', 'basket', 'wreath'], doors: [{ a: 10.8, b: 14.8, y: 0, h: 4.6 }] }) })
+  hang(CW, places)
+  furnish(A, 'wellhead', 33.5, 0.012, -4.5, 0, out), furnish(A, 'jars', 42.9, 0.012, 2.6, -PI / 2, out)
+  for (const [x, z, y] of [[-18.5, -3.4, -0.6], [-20.6, -4.4, -0.5]]) furnish(A, 'armsRack', x, 0, z, y, out)
+  skylineTubs(m)
   m.hole([[-53.4, 22], [53.4, 22], [53.4, FOOT], [-53.4, FOOT]])
   m.volume([-14, -0.8, 7], [37, 12, 30.5], 0.9)
   m.zone('Palace of the Mangana', L.rect(-X, BACK, X, 30), -1)
   m.zone('Foot of the Mangana terrace', L.rect(-X, 21.5, X, 36), -11, -1.2)
   m.stop('arsenal', { title: 'Mangana, the arsenal', x: -40, y: 0, z: -2.5, yaw: -1.0, pitch: 0.02, note: 'The quarter was named after the war engines (mangana) stored here. Emperor Basil I added an imperial house in the 9th century.' })
-  m.stop('loggia', { title: 'Mangana, the loggia', x: -1.5, y: 0, z: 26.2, yaw: -2.0, pitch: 0.02, note: 'Vaulted substructures were excavated on this slope in 1921–23. The palace above them is conjecture, modelled on other seaside palaces.' })
+  m.stop('loggia', { title: 'Mangana, the loggia', x: -1.5, y: 0, z: 25.4, yaw: 1.85, pitch: 0.02, note: 'Vaulted substructures were excavated on this slope in 1921–23. The palace above them is conjecture, modelled on other seaside palaces.' })
   m.stop('foot', { title: 'Mangana, foot of the terrace', x: -20, y: way(-20), z: 32.6, yaw: 0.75, pitch: 0.14, note: 'Vaults like these carried the palace terrace above the sea wall. Their number and size are estimated.' })
 }
 
+const skylineTubs = (m) => plant(m, [-3.2, 13.6, 18.4, 35.2].map((x) => ['laurel', x, ZS - 1.0, 2.3, 0.43]))
 /** Dark room behind a grille, so that closed storeys need no inside. */
 const dark = (g, list, z) => { const q = g.solid; g.solid = false; g.use(M.plaster, 0x2b221b); for (const o of list) { const w = o.w / 2 + 0.1, t = o.y + o.h + (o.arch ? w : 0.1); g.quad([o.x - w, o.y - 0.1, z], [o.x + w, o.y - 0.1, z], [o.x + w, t, z], [o.x - w, t, z]) } g.solid = q }
 /** Trees for the engine: adds to the list, as Y.grow does (m.extra alone would replace it). */
@@ -154,7 +171,7 @@ function substructure(m) {
   })
   // Paved way in front, on the natural ground.
   m.part('way', { far: 900, solid: true }, (g) => {
-    g.use(M.paving, 0xd6c8b2).surf(60, 5, (u, v) => { const x = lerp(-51.2, 51.2, u), z = lerp(FOOT + 1.1, FRONT - 1.3, v); return [x, way(x) - (z > FOOT ? 0.16 * ((z - FOOT) / 1.1) : 0) - 0.02, z] })
+    g.use(M.paving, 0xd6c8b2).surf(60, 5, (u, v) => { const x = lerp(-51.2, 51.2, u), z = lerp(FOOT + 1.1, FRONT - 1.3, v); return [x, z > FOOT ? lerp(way(x) - 0.02, land(x, z) - 0.05, (z - FOOT) / 1.1) : way(x) - 0.02, z] })
   })
   // What is kept in the vaults.
   m.part('stored', { far: 120 }, (g) => {
@@ -403,7 +420,7 @@ function things(m) {
     // Throwing arm, lashed from three poles, with sling; pulling ropes at the short end.
     for (const [y, z] of [[0, 0.07], [0, -0.07], [0.12, 0]]) g.use(M.timber, OAK[2]).tube([[2.3, 6.3 + y, z], [0, 5.35 + y, z], [-5.6, 2.9 + y, z]], 0.085, { seg: 7, end: 0.05 })
     for (let i = 0; i < 9; i++) { const t = i / 8, x = lerp(2, -5.2, t), y = x > 0 ? lerp(5.4, 6.3, x / 2.3) : lerp(5.4, 3, -x / 5.6); g.at(x, y + 0.03, 0, 0, () => g.use(M.cloth, 0xcbb487).lathe([[0.17, -0.12], [0.185, 0], [0.17, 0.12]], { seg: 10 }), { roll: x > 0 ? -1.18 : -1.13 }) }
-    for (let i = 0; i < 8; i++) g.use(M.cloth, 0xc9b48a).tube([[2.3, 6.25, (i - 3.5) * 0.12], [2.7 + 0.2 * sin(i), 3.4, (i - 3.5) * 0.28], [2.9 + 0.3 * sin(i * 2), 0.4, (i - 3.5) * 0.34]], 0.018, { seg: 4 })
+    for (let i = 0; i < 8; i++) g.use(M.cloth, 0xc9b48a).tube([[2.3, 6.25, (i - 3.5) * 0.12], [2.7 + 0.2 * sin(i), 3.4, (i - 3.5) * 0.28], [2.9 + 0.3 * sin(i * 2), 0.4, (i - 3.5) * 0.34], [3.0 + 0.35 * sin(i * 2), 0.03, (i - 3.5) * 0.36], [3.5 + 0.3 * sin(i * 3), 0.02, (i - 3.5) * 0.42]], 0.018, { seg: 4 }) // the loose ends lie on the ground
     for (const z of [-0.12, 0.12]) g.use(M.cloth, 0xc9b48a).tube([[-5.6, 2.95, z * 0.3], [-5.1, 1.2, z], [-4.4, 0.25, z * 2]], 0.02, { seg: 4 })
     g.use(M.limestone, 0xe2d8c6).ball(-4.4, 0.3, 0, 0.24, { seg: 12 })
   }))

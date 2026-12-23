@@ -18,7 +18,7 @@ export const ENT = 1.12 // height of the lower entablature
  */
 export function stoa(m, name, { L = 4, D = 7, h = 6.2, r = 0.36, two = null, R = 0, steps = 2, drop = 4, last = 1e9, kinds = ['wall'], roof = two ? 'terrace' : 'tile',
   shaft = M.proconnesian, tint = 0xf4f0ea, kind = 'corinthian', upShaft = M.marble, upTint = 0xf0e8dc, dado = [M.verde, M.rosso], paint = 0xd8b48c, out = M.bands, floor = M.marblefloor, outTint = 0xeadfcd } = {}) {
-  const y1 = h + ENT, y2 = two ? y1 + two.h : 0, top = two ? y2 + 0.85 : y1, half = r + 0.04
+  const y1 = h + ENT, y2 = two ? y1 + two.h : 0, top = two ? y2 + 0.85 : y1, half = r + 0.04, front = r * 1.4 + 0.05 // edge of the top step: just before the plinths
   const ridge = roof === 'tile' ? top + (D + 0.9) * 0.36 : top + 0.5, wallTop = ridge + 0.35, T = 0.8
   const bent = (g, dx, f) => (R ? g.warp(([x, y, z]) => { const a = x / R, q = R - z; return [q * sin(a), y, R - q * cos(a)] }, dx, f) : f(g))
   const storey = (g, level, y0, hh, what) => {
@@ -68,7 +68,7 @@ export function stoa(m, name, { L = 4, D = 7, h = 6.2, r = 0.36, two = null, R =
     // stylobate and steps
     g.use(M.marble, 0xeae0cf)
     for (let i = 0; i <= steps; i++) {
-      const z0 = i ? r + 0.1 + 0.34 * (i - 1) : -0.4, z1 = r + 0.1 + 0.34 * i
+      const z0 = i ? front + 0.34 * (i - 1) : -0.4, z1 = front + 0.34 * i
       if (level) g.box(L / 2, -0.17 * (i + 1) - (i === steps ? 0.3 : 0), (z0 + z1) / 2, L, 0.17 + (i === steps ? 0.3 : 0), z1 - z0, { skip: 'back left right bottom' })
       else for (const [a, b] of i % 2 ? [[0, 0.3], [0.3, 1]] : [[0, 0.58], [0.58, 1]]) g.box((L * (a + b)) / 2, -0.17 * (i + 1) - (i === steps ? 0.3 : 0), (z0 + z1) / 2, L * (b - a) - 0.005, 0.17 + (i === steps ? 0.3 : 0), z1 - z0, { bevel: 0.014, skip: 'back bottom' })
     }
@@ -128,10 +128,11 @@ export function stoa(m, name, { L = 4, D = 7, h = 6.2, r = 0.36, two = null, R =
     /** Square corner where two sides meet: the walls lie towards local −X and −Z. */
     corner(id, x, z, yaw, { ground = true } = {}) {
       m.part(id, { far: Math.min(last, 1500) }, (g) => g.at(x, 0, z, yaw, () => {
-        const E = D + T, wt = roof === 'tile' ? wallTop : top + 1.0, k = r + 0.4
+        const E = D + T, wt = roof === 'tile' ? wallTop : top + 1.0
         g.use(floor, 0xfaf2e6)
-        if (ground) g.collidable(() => g.quad([-D, 0, 0.4], [0.4, 0, 0.4], [0.4, 0, -D], [-D, 0, -D]))
-        g.use(M.planks, 0xb0977c, 0.75, 0.55).quad([-D, y1 - 0.12, -D], [k, y1 - 0.12, -D], [k, y1 - 0.12, k], [-D, y1 - 0.12, k])
+        if (ground) g.collidable(() => g.quad([-D, 0, 0], [0, 0, 0], [0, 0, -D], [-D, 0, -D]))
+        // the ceiling ends where those of the two sides begin
+        g.use(M.planks, 0xb0977c, 0.75, 0.55).quad([-D, y1 - 0.12, -D], [0, y1 - 0.12, -D], [0, y1 - 0.12, 0], [-D, y1 - 0.12, 0])
         g.use(M.marble, 0xf0e8d9).box(0, h, 0, half * 2, y1 - h, half * 2)
         for (const [ax, az] of [[0, -D / 2], [-D / 2, 0]]) g.use(M.timber, 0xb0947a, 0.85, 0.6).box(ax, y1 - 0.62, az, ax ? D : 0.4, 0.5, az ? D : 0.4)
         if (two) g.use(M.marblefloor, 0xe8dccb, 1, 0.9).quad([-D, y1 + 0.02, half], [half, y1 + 0.02, half], [half, y1 + 0.02, -D], [-D, y1 + 0.02, -D]).use(M.planks, 0xb0977c, 0.75, 0.6).quad([-D, top - 0.1, -D], [half, top - 0.1, -D], [half, top - 0.1, half], [-D, top - 0.1, half]).use(M.marble, 0xf0e8d9).box(0, y2, 0, two.r * 2 + 0.08, top - y2, two.r * 2 + 0.08)
@@ -178,10 +179,10 @@ export function stoa(m, name, { L = 4, D = 7, h = 6.2, r = 0.36, two = null, R =
     /** Floor, steps and back wall of one bay. */
     collider(what, x, y, z, yaw) {
       m.collide((g) => g.at(x, y, z, yaw, () => {
-        const w = R ? L * (1 + (D + T) / R) : L, e = r + 0.1 + 0.34 * steps, a = w / 2, zb = -D
-        if (what === 'bare') g.quad([-a, 0, r + 0.1], [a, 0, r + 0.1], [a, 0, -0.4], [-a, 0, -0.4])
-        else g.quad([-a, 0, r + 0.1], [a, 0, r + 0.1], [a, 0, zb - (what === 'gate' ? T + 0.05 : 0)], [-a, 0, zb - (what === 'gate' ? T + 0.05 : 0)])
-        if (steps) g.quad([-a, -0.17 * steps - 0.17, e + 0.34], [a, -0.17 * steps - 0.17, e + 0.34], [a, 0, r + 0.1], [-a, 0, r + 0.1])
+        const w = R ? L * (1 + (D + T) / R) : L, e = front + 0.34 * steps, a = w / 2, zb = -D
+        if (what === 'bare') g.quad([-a, 0, front], [a, 0, front], [a, 0, -0.4], [-a, 0, -0.4])
+        else g.quad([-a, 0, front], [a, 0, front], [a, 0, zb - (what === 'gate' ? T + 0.05 : 0)], [-a, 0, zb - (what === 'gate' ? T + 0.05 : 0)])
+        if (steps) g.quad([-a, -0.17 * steps - 0.17, e + 0.34], [a, -0.17 * steps - 0.17, e + 0.34], [a, 0, front], [-a, 0, front])
         if (what === 'open') return
         if (what === 'gate') for (const s of [-1, 1]) g.box(s * (a / 2 + 0.65), 0, zb - T / 2, a - 1.3, 4, T)
         else g.quad([-a, -1, zb], [a, -1, zb], [a, 4, zb], [-a, 4, zb])

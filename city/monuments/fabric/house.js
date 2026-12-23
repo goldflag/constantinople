@@ -136,7 +136,7 @@ function shop(g, level, o, s) {
       const f = (u, t) => [lerp(-X - 0.15, X + 0.15, u), h + 0.28 - t * 0.5 - 0.09 * sin(t * PI) - 0.03 * sin(u * 11) * t, 0.05 + t * (D + 0.35)]
       const n = level ? 3 : 10, m = level ? 2 : 5
       g.surf(n, m, (u, t) => f(u, 1 - t), { uv: (u, t) => [u * w, t * 1.4] }).surf(n, m, (u, t) => f(u, 1 - t), { flip: true, uv: (u, t) => [u * w, t * 1.4] })
-      g.surf(n, 1, (u, t) => { const p = f(u, 1); return [p[0], p[1] - 0.2 * (1 - t) * (0.8 + 0.2 * sin(u * 40)), p[2]] }, { uv: (u, t) => [u * w, t * 0.2] })
+      for (const flip of [false, true]) g.surf(n, 1, (u, t) => { const p = f(u, 1); return [p[0], p[1] - 0.2 * (1 - t) * (0.8 + 0.2 * sin(u * 40)), p[2] - (flip ? 0.003 : 0)] }, { flip, uv: (u, t) => [u * w, t * 0.2] })
       g.use(M.timber, F.BEAM[0])
       for (const q of [-1, 1]) F.beam(g, [q * (X + 0.1), h - 0.25, D + 0.38], [q * (X + 0.1), h - 0.55, 0], 0.045, 0.045)
     }
@@ -148,7 +148,7 @@ function shopShut(g, level, o, s) {
   g.at(x, y, 0, () => {
     g.use(M.timber, F.BEAM[2])
     F.beam(g, [-X - 0.25, h + 0.12, 0], [X + 0.25, h + 0.12, 0], 0.22, 0.24)
-    g.use(M.limestone, 0xd6cab6).box(0, -0.35, 0.05, w + 0.3, 0.4, 0.36, { bevel: level ? 0 : 0.02, skip: 'back bottom' })
+    g.use(M.limestone, 0xd6cab6).box(0, -1.05, 0.05, w + 0.3, 1.1, 0.36, { bevel: level ? 0 : 0.02, skip: 'back bottom' })
     const n = 4, q = w / n
     for (let i = 0; i < n; i++) g.at(-X + (i + (i % 2 ? 1 : 0)) * q, 0.05, -0.09, (i % 2 ? -1 : 1) * -0.1, () => {
       const c = ((i % 2 ? -1 : 1) * q) / 2
@@ -297,7 +297,6 @@ export function block(g, level, b, s) {
       const flat = b.roof.kind === 'flat', H = total + (flat ? b.roof.parapet ?? 0.8 : 0)
       g.use(skin.mat, skin.tint ?? 0xffffff, k, 0.9)
       const top = gableLine(b.roof, x0, x1, z0, jut, H)
-      F.facade(g, 3, w, -FOOT, H, [], { ...skin, tint: shade(skin.tint, k) }, {})
       const side = { ...skin, tint: shade(skin.tint, k) }
       g.at(x0, 0, jut, 0, () => F.facade(g, 3, w, -FOOT, H, [], side, { top: top.front }))
       if (!party[1]) g.at(x1, 0, jut, PI / 2, () => F.facade(g, 3, jut - z0, -FOOT, H, [], side, { top: top.right }))

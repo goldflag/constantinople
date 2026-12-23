@@ -1,6 +1,8 @@
 // Walled yards of churches and monasteries: gate, cells, well, board to strike, garden beds, vines.
 import { PI, cos, lerp, max, min, round, sin } from '../../kit/geom.js'
 import * as L from './lib.js'
+import * as Fit from './fittings.js'
+import * as Mural from './murals.js'
 const { M, P, put } = L
 
 /** A monk's cell under a lean-to roof: back wall on x = 0, front with door at x = 3.9, w wide along z. */
@@ -37,13 +39,17 @@ export function walls(m, name, { x0, z0, x1, z1, h = 2.6, t = 0.5, wall = [M.rub
     for (const [s, q, a, b] of runs) if (!skip.includes(s)) L.face(g, s, q, a, b, (l) => {
       const list = (q === z1 || s !== 'w' ? gates[s] ?? [] : []).map((o) => ({ y: 0, w: 1.7, h: 2.2, arch: 1, ...o })), H = list.length ? h + 0.9 : h
       g.use(...wall)
-      L.facade(m, g, { len: l, y: 0, h: H, t, openings: list })
+      L.facade(m, g, { len: l, y: 0, h: H, t, openings: list, ends: false })
+      // End faces only where the neighbouring side is left out.
+      const [p, o2] = { s: 'we', n: 'ew', w: 'ns', e: 'sn' }[s]
+      if (skip.includes(p) && !close) g.quad([0, 0, -t], [0, 0, 0], [0, H, 0], [0, H, -t])
+      if (skip.includes(o2) && !close) g.quad([l, 0, 0], [l, 0, -t], [l, H, -t], [l, H, 0])
       const f = g.solid
       g.solid = false
       for (const o of list) {
         L.voussoirs(g, o, { w: 0.32, hood: true })
         g.at(o.x, 0, 0, () => L.leaves(m, g, o.w, o.h, -0.3))
-        if (porch && g.level < 2) { // little tiled roof on brackets over the gate
+        if (porch && g.level !== 2) { // little tiled roof on brackets over the gate
           const y = o.h + o.w / 2 + 0.55, k = o.w / 2 + 0.6
           const lean = [[o.x - k, y, 0.95], [o.x + k, y, 0.95], [o.x + k, y + 0.5, 0], [o.x - k, y + 0.5, 0]]
           g.use(M.rooftile).tiles(...lean, { relief: g.level ? 0 : 1 })
@@ -63,7 +69,7 @@ export function walls(m, name, { x0, z0, x1, z1, h = 2.6, t = 0.5, wall = [M.rub
 }
 /** Raised garden bed: brick edge and soil. What grows in it is planted by `grow`. */
 export function bed(g, x0, z0, x1, z1) {
-  g.collidable(() => { for (const [a, b, c, d] of [[x0, z0, x1, z0 + 0.2], [x0, z1 - 0.2, x1, z1], [x0, z0, x0 + 0.2, z1], [x1 - 0.2, z0, x1, z1]]) g.use(M.brick, 0xe8d3bf).box((a + c) / 2, 0, (b + d) / 2, c - a, 0.26, d - b, { bevel: 0 }) })
+  g.collidable(() => { for (const [a, b, c, d] of [[x0, z0, x1, z0 + 0.2], [x0, z1 - 0.2, x1, z1], [x0, z0 + 0.2, x0 + 0.2, z1 - 0.2], [x1 - 0.2, z0 + 0.2, x1, z1 - 0.2]]) g.use(M.brick, 0xe8d3bf).box((a + c) / 2, 0, (b + d) / 2, c - a, 0.26, d - b, { bevel: 0 }) })
   g.use(M.soil).surf(5, 8, (u, v) => { const x = lerp(x0 + 0.18, x1 - 0.18, u), z = lerp(z1 - 0.18, z0 + 0.18, v); return [x, SOIL + 0.04 * sin(z * 9) + 0.02 * sin(x * 7), z] })
 }
 const SOIL = 0.2, ROW = 2.9 // a row of vegetables is one plant of the engine, 2.9 m long
@@ -83,7 +89,7 @@ void min
  * Covered walk inside a court: arcades on columns, lean-to roofs rising to the walls behind. x0…z1: inner faces of the court walls, d depth,
  * h column height, col: name of the column proto, bay: spacing, sides: which walks exist ('nsw'), n = −X, s = +X, w = +Z, e = −Z.
  */
-export function portico(m, name, { x0, z0, x1, z1, d = 3.2, h = 3.4, col, bay = 2.9, sides = 'nsw', wall = [M.brick, 0xf0dccc], inner = [M.plaster, 0xe8dcc6], beam = false, skip = null }) {
+export function portico(m, name, { goods = null, x0, z0, x1, z1, d = 3.2, h = 3.4, col, bay = 2.9, sides = 'nsw', wall = [M.brick, 0xf0dccc], inner = [M.plaster, 0xe8dcc6], beam = false, skip = null }) {
   const has = (s) => sides.includes(s), X0 = x0 + (has('n') ? d : 0), X1 = x1 - (has('s') ? d : 0), Z0 = z0 + (has('e') ? d : 0), Z1 = z1 - (has('w') ? d : 0), top = h + 1.55, up = d * 0.32
   const run = (g, len, corner) => { // arcade along x, seen from the court at +z; columns stand under it
     const k = max(2, round(len / bay)), w = len / k, list = Array.from({ length: k }, (_, i) => ({ x: (i + 0.5) * w, y: h, w: w - 0.44, h: 0.04, arch: beam ? 0 : 0.76 }))
@@ -118,6 +124,30 @@ export function portico(m, name, { x0, z0, x1, z1, d = 3.2, h = 3.4, col, bay = 
     ...(has('w') ? [[[X1 - (has('s') ? o : 0), e - 0.1, Z1 - o], [X0 + (has('n') ? o : 0), e - 0.1, Z1 - o], [x0, e + up, z1], [x1, e + up, z1]]] : []),
     ...(has('e') ? [[[X0, e - 0.1, Z0 + o], [X1, e - 0.1, Z0 + o], [x1, e + up, z0], [x0, e + up, z0]]] : []),
   ], { far: 1200 })
+  // Painted dado, benches, lamps and drains. goods: free stretches for doors on each wall, { n: [[z, width, height]…], s: […], w: [[x, width, height]…] }.
+  if (goods) {
+    L.hangingLamp(m, 'glass-lamp', 1.3)
+    const e0 = top + 0.05
+    m.part(name + '-goods', { far: 170 }, (g) => {
+      const lamp = (x, z) => { put(m, g, 'glass-lamp', x, h - 0.35, z, 0, { scale: [1, (top - h + 0.35 + up / 2) / 1.3, 1] }); L.lampAt(m, g, x, h - 0.35, z, 1.2) }
+      for (const [k, side, at, a, b, map] of [['s', 'n', x1, z0, z1, (t) => t - z0], ['n', 's', x0, z0, z1, (t) => z1 - t], ['w', 'e', z1, x0, x1, (t) => x1 - t]]) if (has(k)) L.face(g, side, at, a, b, (l) => {
+        const doors = (goods[k] ?? []).map(([t, w, dh = 3]) => ({ x: map(t), y: 0, w: w + 0.5, h: dh + 0.45 })).sort((p, q) => p.x - q.x), c = k === 'w' ? d + 0.6 : 0.8
+        // Plaster over the masonry, cut round the gates.
+        Mural.coat(g, l, 0, e0 + up - 0.06, doors, { mat: inner[0], tint: inner[1], z: 0.026 })
+        g.at(0, 0, 0.022, 0, () => Mural.dado(g, l, doors, { m, first: k === 's' ? 1 : 0, h: 1.5 }))
+        const e = k === 'w' ? l - c : l - (has('w') && k === 's' ? d : 0.4)
+        for (let q = c + 1.6, i = 0; q < e; q += 5.2, i++) if (!doors.some((o) => Math.abs(o.x - q) < o.w / 2 + 1.4)) put(m, g, Fit.wallBench(m, 2.4), q, 0, 0.03)
+      })
+      for (let q = Z0 + 3; q < Z1; q += 7) { if (has('n')) lamp(x0 + d / 2, q); if (has('s')) lamp(x1 - d / 2, q) }
+      if (has('w')) for (const q of [-1, 1]) lamp((x0 + x1) / 2 + q * (X1 - X0) * 0.27, z1 - d / 2)
+      if (has('n')) put(m, g, Fit.jars(m), x0 + 0.7, 0, z1 - 0.8, PI)
+      if (has('s')) put(m, g, Fit.cleaning(m), x1 - 0.9, 0, z1 - 0.06, PI)
+      for (const q of [-1, 1]) put(m, g, Fit.drain(m), (x0 + x1) / 2 + q * ((X1 - X0) / 2 - 1.1), 0.004, Z1 - 1.6)
+      // Slabs of marble under the walks with a kerb below the columns.
+      const flat = (a, b, c, e) => L.slabFloor(g, a, b, c, e, 0.006, { a: 1.7, b: 0.95, vary: 0.2, tilt: 0.003 })
+      if (has('n')) flat(x0, z0, X0 + 0.34, z1); if (has('s')) flat(X1 - 0.34, z0, x1, z1); if (has('w')) flat(X0 + 0.34, Z1 - 0.34, X1 - 0.34, z1)
+    })
+  }
   return { X0, X1, Z0, Z1, top: e + up }
 }
 /** Open gallery in front of a building: arcade on columns along a face, lean-to roof rising to the wall behind. side and X as in L.face, d depth. */

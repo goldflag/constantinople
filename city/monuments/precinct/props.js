@@ -317,3 +317,20 @@ export function paintedWall(g, len, h, holes = [], { dado = 1.05, foot = 0x9c4a3
   const n = max(2, round(len / 0.36)), w = len / n
   for (let i = 0; i < n; i++) { const c = (i + 0.5) * w; g.use(mat, i % 2 ? 0x3f5f6e : line).poly([[c - w * 0.36, h - 0.165, z + 0.002], [c, h - 0.245, z + 0.002], [c + w * 0.36, h - 0.165, z + 0.002], [c, h - 0.085, z + 0.002]]) }
 }
+
+/** Courses of large squared blocks under a plinth, down to the lowest ground along the wall, and corner stones at the ends of the plinth. doors: gaps at thresholds only in the top course. */
+export function footing(g, len, { y = -0.06, down = 1.2, out = 0.4, h = 0.42, corner = 0, tint = 0xddd0ba } = {}) {
+  if (g.level) return
+  const solid = g.solid
+  g.solid = false
+  for (let k = 0, t = y; t > -down; k++, t -= h) {
+    const n = max(1, round(len / 1.5)), w = (len + 2 * out) / n, s = k % 2 ? w / 2 : 0
+    for (let i = k % 2 ? -1 : 0; i < n; i++) {
+      const a = max(-out, -out + s + i * w), b = min(len + out, -out + s + (i + 1) * w), q = 0.86 + 0.2 * abs(sin(i * 12.9 + k * 7.7)), z = out + 0.012 * sin(i * 5 + k * 3)
+      g.use(M.ashlar, mixHex(0x6a5d4c, tint, min(1, q)))
+      g.quad([a + 0.006, t - h, z], [b - 0.006, t - h, z], [b - 0.006, t - 0.008, z], [a + 0.006, t - 0.008, z]).quad([a, t - 0.008, z], [b, t - 0.008, z], [b, t - 0.008, 0], [a, t - 0.008, 0])
+    }
+  }
+  if (corner) g.use(M.marble, 0xe6dfd0).box(0, y, 0, 2 * out + 0.05, corner, 2 * out + 0.05, { bevel: 0.03, skip: 'bottom' })
+  g.solid = solid
+}

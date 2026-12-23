@@ -12,6 +12,7 @@ import { church } from './palace/church.js'
 import { crown, cylinder } from './palace/pictures.js'
 import * as I from './palace/icons.js'
 import { drawSculpture } from './imperial/sculpture.js'
+import { weld } from './palace/weld.js'
 
 // Side of a barrel vault along local Z, standing on its springing: px to the right of the viewer, py up the curve.
 const vaultSide = (r, y, z, q) => (px, py, l) => [q * (r - l) * cos(py / r), y + (r - l) * sin(py / r), z + q * px]
@@ -23,11 +24,11 @@ function ceilingMosaic(g, put, { c, H, hs, hd, drumH, n }) {
     sh.ellipse(0x7c2620, 0, 0, r, r, 0, 64).ellipse(I.LIGHT, 0, 0, r * 0.96, r * 0.96, 0, 64).ellipse(0x24396e, 0, 0, r * 0.88, r * 0.88, 0, 64)
     for (let k = 1; k < 5; k++) for (let i = 0; i < k * 7; i++) { const a = ((i + k * 0.37) / (k * 7)) * PI * 2, q = r * 0.17 * k + r * 0.06; sh.ellipse(I.LIGHT, q * cos(a), q * sin(a), 0.055, 0.055, 0, 7) }
     sh.limb(I.LIGHT, [[0, -r * 0.42, 0.11], [0, r * 0.42, 0.11]], { curve: false }).limb(I.LIGHT, [[-r * 0.3, r * 0.12, 0.11], [r * 0.3, r * 0.12, 0.11]], { curve: false })
-  }, { R: c })
-  for (let i = 0; i < n; i++) put(cylinder(c - 0.02, ((i + 0.5) * 2 * PI) / n, hd + 0.3), (sh) => sh.at(0, 0, drumH * 0.8, () => I.saint(sh, { holy: false, attribute: '', mantle: court[i % 7], beard: i % 3 ? 0x5a3a26 : 0, old: i % 4 === 0 })))
+  }, { R: c, tol: 0.007 })
+  for (let i = 0; i < n; i++) put(cylinder(c - 0.02, ((i + 0.5) * 2 * PI) / n, hd + 0.3), (sh) => sh.at(0, 0, drumH * 0.8, () => I.saint(sh, { holy: false, attribute: '', mantle: court[i % 7], beard: i % 3 ? 0x5a3a26 : 0, old: i % 4 === 0 })), { R: c, round: true, tol: 0.007 })
   const RP = c * Math.SQRT2
   for (let k = 0; k < 4; k++) g.at(0, 0, 0, (k * PI) / 2, () => {
-    put((px, py, l) => { const el = 0.6 + py / RP, az = PI / 4 - px / (RP * cos(el)), r = RP - l; return [r * cos(el) * sin(az), hs + r * sin(el), r * cos(el) * cos(az)] }, (sh) => sh.at(0, 0, c * 0.52, () => I.angel(sh, { robe: 0xe6ddc8 })), { R: RP, lift: 0.02, per: 0.0004 })
+    put((px, py, l) => { const el = 0.6 + py / RP, az = PI / 4 - px / (RP * cos(el)), r = RP - l; return [r * cos(el) * sin(az), hs + r * sin(el), r * cos(el) * cos(az)] }, (sh) => sh.at(0, 0, c * 0.52, () => I.angel(sh, { robe: 0xe6ddc8 })), { R: RP, lift: 0.02, per: 0.0004, tol: 0.006 })
     const len = H - c, z = c + len / 2, h = 2.7
     for (const q of [-1, 1]) put(vaultSide(c - 0.01, hs, z, q), (sh) => {
       I.gemBand(sh, -len / 2 + 0.1, len / 2 - 0.1, 0.12, 0.2, { base: k % 2 ? 0x8a2a25 : 0x2f4f8f })
@@ -37,12 +38,12 @@ function ceilingMosaic(g, put, { c, H, hs, hd, drumH, n }) {
         sh.at(x, 0.4, i === 2 && ruler ? h * 1.08 : h, () => {
           if (i === 2 && ruler) I.emperor(sh, { woman: q < 0, gift: q < 0 ? 'purse' : 'cross' })
           else if (ruler) I.saint(sh, { holy: false, attribute: '', mantle: court[(i + k * 2 + (q > 0 ? 3 : 0)) % 7], robe: 0xe9e4d6, female: q < 0, long: q < 0, beard: q < 0 || i % 2 ? 0 : 0x5a3a26 })
-          else I.hunter(sh, { x: 0, y: 0, tunic: [0x4e6a8a, 0x8c3f3a, 0xa3703a][i % 3], shield: true, weapon: 'spear', cloak: 0x7c2620 })
+          else I.soldier(sh, { tunic: [0x4e6a8a, 0x8c3f3a, 0xa3703a, 0x5f7a52][(i + k) % 4], cloak: [0x7c2620, 0x35557a, 0x8a6a2c][(i + k * 2 + (q > 0 ? 1 : 0)) % 3], sign: (i + (q > 0 ? 1 : 0)) % 2, shield: i % 2 ? 0x2f4f8f : 0x7c2620, helmet: i !== 2, beard: i % 3 === 1 ? 0x5a3a26 : 0, hair: [0x5a3a24, 0x7a5230, 0x33221a][i % 3] })
         }, { flip: q > 0 && i % 2 === 0 })
       }
       if (ruler) sh.text(0x7c2620, q > 0 ? 'ΙΟΥΣΤΙΝΙΑΝΟΣ' : 'ΘΕΟΔΩΡΑ', q > 0 ? -1.35 : -0.75, h + 0.75, 0.24, 0.04)
       I.vine(sh, -len / 2 + 0.1, len / 2 - 0.1, h + 1.35, 0.24, { stem: 0x3d6a45, leaf: 0x6f9a56 })
-    }, { R: c, lift: 0.014, per: 0.0004 })
+    }, { R: c, lift: 0.014, per: 0.0004, round: 'y', tol: 0.0045 })
   })
 }
 
@@ -92,8 +93,9 @@ export default function build(m) {
   for (const [i, x, name] of [[0, -6.4, 'orator'], [1, -2.75, 'senator'], [2, 2.75, 'matron'], [3, 6.4, 'emperor']]) for (const [lod, near, far] of [[0, 0, 22], [1, 22, 90], [2, 90, 420]]) L.part(`statue${i}-${lod}`, { near, far }, (g) => g.use(M.bronze, 0xb48a60).at(x, 7.42, Z + 0.5, 0, () => drawSculpture(g, name, lod), { scale: 1.05 }))
   // ---------------------------------------------------------------- steps to the square and to the palace
   L.part('steps', { far: 400, solid: true, shadow: false }, (g) => {
-    slab(g, rect(-13, Z - 0.3, 13, 12.9), -0.6, 0, M.marblefloor, 0xe9e1d2)
-    for (let i = 0; i < 3; i++) g.use(M.marble, 0xe6dfd0).box(0, -0.4, 13.05 + i * 0.36 + 0.4, 26, 0.4 + (0.4 * (i + 1)) / 3, 0.36 + (i === 2 ? 0.5 : 0), { bevel: 0.015, skip: 'bottom back' })
+    slab(g, rect(-13, Z - 0.3, 13, 11.95), -0.6, 0.075, M.marblefloor, 0xe9e1d2) // a low step up from the hall: the ground of the square is a little higher here
+    // three low steps up to the square, each just above the ground that rises beneath it
+    for (const [a, b, y] of [[11.9, 13.3, 0.165], [13.28, 13.68, 0.285], [13.66, 14.6, 0.4]]) g.use(M.marble, 0xe6dfd0).box(0, -0.4, (a + b) / 2, 26, 0.4 + y, b - a, { bevel: 0.015, skip: 'bottom back' })
     slab(g, rect(-13, -14.2, 13, -Z + 0.3), -0.8, 0, M.paving, 0xf1e9da)
   })
   // ---------------------------------------------------------------- chapel of Christ Chalkites on its platform
@@ -122,4 +124,5 @@ export default function build(m) {
   L.zone('Chalke Gate', rect(-13, -13, 13, 13), -2, 26)
   L.stop('chalke', { title: 'The Chalke Gate', x: 3, y: 0.4, z: 27, yaw: 0.05, pitch: 0.14, note: 'The bronze-doored entrance of the Great Palace. The icon of Christ above it was taken down in the Iconoclast disputes and restored in 843.' })
   L.stop('chalke-inside', { title: 'Inside the Chalke', x: 0, y: 0, z: 6.5, yaw: 0, pitch: 0.42, note: 'Procopius describes the ceiling mosaic: Belisarius returning with captured cities, Justinian and Theodora rejoicing among the senators.' })
+  weld(m)
 }

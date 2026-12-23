@@ -8,6 +8,7 @@ import { M } from '../../kit/materials.js'
 import { PI, abs, cos, lerp, max, min, pow, random, sin } from '../../kit/geom.js'
 import { BEAM, WOOD, beam, board, decking, eaves, pantiles } from '../fabric/parts.js'
 import { barrel, basket, list } from '../fabric/props.js'
+import { log } from '../forums/timber.js'
 
 const FAR = [26, 95, 420]
 const proto = (m, name, build, { far = FAR, solid = 'box', shadow = 1 } = {}) => m.proto(name, far.map((f, L) => ({ far: f, build: (g) => build(g, L) })), { shadow, solid })
@@ -101,7 +102,8 @@ export function goodsProtos(m) {
     const at = (u, v, s) => [(u - 0.5) * LEN, 0.62 + 0.72 * pow(1 - v, 0.8) - 0.26 * pow(abs(2 * u - 1), 3), s * half(u) * pow(v, 0.55)]
     for (const s of [-1, 1]) { g.use(M.planks, 0xb99a74, 0.92).surf(nu, nv, (u, v) => at(u, v, s), { flip: s > 0, uv: (u, v) => [v * 1.2, u * LEN] }); g.use(M.planks, 0x5e4c3a, 0.6, 0.5).surf(nu, 1, (u, v) => { const p = at(u, v, s); return [p[0], p[1] - 0.04, p[2]] }, { flip: s < 0 }) }
     g.use(M.timber, 0x7d6850).tube(Array.from({ length: 9 }, (_, i) => { const p = at(i / 8, 0, 1); return [p[0], p[1] + 0.03, 0] }), 0.05, { seg: 4 })
-    if (L < 2) for (const x of [-1.7, 1.6]) { g.use(M.timber, 0xa18a6e).box(x, 0.52, 0, 0.13, 0.12, 2.1); for (const a of [-1, 1]) for (const b of [-1, 1]) g.tube([[x + a * 0.25, 0, b * 0.85], [x, 0.58, b * 0.75]], 0.045, { seg: 4 }) }
+    if (L > 1) for (const x of [-1.7, 1.6]) g.use(M.timber, 0xa18a6e).box(x, 0, 0, 0.3, 0.66, 1.5, { skip: 'top bottom' })
+    else for (const x of [-1.7, 1.6]) { g.use(M.timber, 0xa18a6e).box(x, 0.52, 0, 0.13, 0.12, 2.1); for (const a of [-1, 1]) for (const b of [-1, 1]) g.tube([[x + a * 0.25, 0, b * 0.85], [x, 0.58, b * 0.75]], 0.045, { seg: 4 }) }
     if (L < 2) g.use(M.iron, 0x3b332c).lathe([[0, 0.3], [0.2, 0.34], [0.26, 0.6], [0.22, 0.6], [0, 0.38]], { x: 2.6, z: 1.15, seg: L ? 7 : 14 }).use(M.rubble, 0x8d8274).box(2.35, 0, 1.15, 0.2, 0.32, 0.5).box(2.85, 0, 1.15, 0.2, 0.32, 0.5)
   }, { far: [28, 100, 500] })
   cranes(m)
@@ -117,7 +119,7 @@ function cranes(m) {
     for (const x of [-1.35, 1.35]) g.tube([[x, 0, 0], [x * 0.08, top[1] + 0.25, top[2] + 0.12]], 0.13, { seg: s, end: 0.09 })
     if (L < 2) { g.tube([[-0.95, 1.95, 0.88], [0.95, 1.95, 0.88]], 0.07, { seg: s }).tube([[-0.55, 4.1, 1.86], [0.55, 4.1, 1.86]], 0.06, { seg: s }); for (const x of [-1.35, 1.35]) g.box(x, -0.05, 0, 0.62, 0.2, 0.62, { bevel: L ? 0 : 0.03 }) }
     // Windlass between the legs
-    g.use(M.timber, 0x927b61).at(-1.55, 1.0, 0.46, () => g.cyl(0, 0, 0, 0.17, 3.1, { seg: s }), { roll: -PI / 2 })
+    g.use(M.timber, 0x927b61).at(-1.55, 1.0, 0.46, () => log(g, 0, 0, 0, 0.17, 3.1, { seg: s }), { roll: -PI / 2 })
     if (L < 2) for (const x of [-1.2, 1.2]) for (let k = 0; k < 4; k++) g.at(x * 1.2, 1.0, 0.46, () => g.box(0, 0.12, 0, 0.06, 0.85, 0.06), { pitch: 0.5 + (k * PI) / 2 })
     // Back stays to a post, fall and load
     g.use(M.timber, 0x8a745b).box(0, -0.2, -4.6, 0.3, 1.0, 0.3)
@@ -137,7 +139,7 @@ function cranes(m) {
     const n = [36, 16, 10][L]
     for (const x of [-0.62, 0.62]) { g.use(M.timber, 0xb79f80, 0.9); const p = (q) => Array.from({ length: n }, (_, i) => { const a = (i / n) * PI * 2; return [x, cy + sin(a) * q, cos(a) * q] }); g.tube(p(R), 0.075, { seg: L ? 4 : 5, closed: true }); if (L < 2) for (let k = 0; k < 3; k++) { const a = (k * PI) / 3 + 0.2; g.tube([[x, cy + sin(a) * R, cos(a) * R], [x, cy - sin(a) * R, -cos(a) * R]], 0.05, { seg: 4 }) } }
     for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; g.use(M.planks, 0xbda687, 0.75 + g.rand() * 0.3).at(0, cy + sin(a) * R, cos(a) * R, 0, () => g.box(0, -0.02, 0, 1.2, 0.04, (2 * PI * R) / n - (L ? 0 : 0.05)), { pitch: PI / 2 - a }) }
-    g.use(M.timber, 0x8a745b).at(-1.3, cy, 0, () => g.cyl(0, 0, 0, 0.15, 2.6, { seg: s }), { roll: -PI / 2 })
+    g.use(M.timber, 0x8a745b).at(-1.3, cy, 0, () => log(g, 0, 0, 0, 0.15, 2.6, { seg: s }), { roll: -PI / 2 })
     // Jib with its stay
     g.use(M.timber, 0xa88f73, 0.95); for (const x of [-0.7, 0.7]) g.tube([[x, 0.2, 2.3], [x * 0.1, tip[1], tip[2]]], 0.12, { seg: s, end: 0.085 })
     if (L < 2) for (const t of [0.35, 0.62, 0.84]) g.tube([[-0.7 * (1 - 0.9 * t), lerp(0.2, tip[1], t), lerp(2.3, tip[2], t)], [0.7 * (1 - 0.9 * t), lerp(0.2, tip[1], t), lerp(2.3, tip[2], t)]], 0.05, { seg: 5 })
@@ -155,7 +157,7 @@ export function sheds(m) {
     if (L < 2) {
       for (let i = 0; i <= n; i++) {
         const x = lerp(-X + 0.15, X - 0.15, i / n)
-        g.use(M.limestone, 0xcfc6b5, 0.9).box(x, -0.35, z1, 0.46, 0.5, 0.46, { bevel: L ? 0 : 0.03, skip: 'bottom' })
+        g.use(M.limestone, 0xcfc6b5, 0.9).box(x, -0.95, z1, 0.46, 1.1, 0.46, { bevel: L ? 0 : 0.03, skip: 'bottom' })
         g.use(M.timber, r.pick(BEAM), 0.72 + r() * 0.2).box(x, 0.12, z1, 0.2, h0 - 0.12, 0.2, { bevel: L ? 0 : 0.015, skip: 'bottom top' })
         beam(g, [x, h1 - 0.1, 0], [x, h0 - slope * 0.3, D + 0.3], 0.14, 0.18, { skip: 't' })
         if (i < n && !L) for (const s of [0, 1]) { const q = lerp(-X + 0.15, X - 0.15, (i + s) / n), k = s ? -1 : 1; beam(g, [q, h0 - 0.75, z1], [q + k * 0.7, h0 - 0.05, z1], 0.08, 0.1, { ends: false }) }
@@ -182,7 +184,8 @@ export function sheds(m) {
   // Poles and a reed mat, the poor man's shed
   add('shed-c', 6, 4.2, (g, L) => {
     const r = random(6); g.use(M.timber, 0xa48c70, 0.9)
-    if (L < 2) { for (const x of [-2.8, 0, 2.8]) g.tube([[x, -0.2, 3.9], [x + 0.05, 2.35 + 0.1 * sin(x), 3.95]], 0.06, { seg: L ? 4 : 6 }).tube([[x, 3.15, 0.05], [x + 0.05, 2.3, 4.3]], 0.045, { seg: 4 }); g.tube([[-3.1, 2.4, 3.95], [3.1, 2.36, 3.95]], 0.05, { seg: 5 }) }
+    if (L > 1) for (const x of [-2.8, 0, 2.8]) g.box(x, -0.7, 3.92, 0.11, 3.1, 0.11, { skip: 'top bottom' })
+    else { for (const x of [-2.8, 0, 2.8]) g.tube([[x, -0.7, 3.9], [x + 0.05, 2.35 + 0.1 * sin(x), 3.95]], 0.06, { seg: L ? 4 : 6 }).tube([[x, 3.15, 0.05], [x + 0.05, 2.3, 4.3]], 0.045, { seg: 4 }); g.tube([[-3.1, 2.4, 3.95], [3.1, 2.36, 3.95]], 0.05, { seg: 5 }) }
     const f = (u, v, d) => [lerp(-3.15, 3.15, u) + 0.08 * sin(v * 9), lerp(2.32, 3.25, v) + 0.05 * sin(u * 17 + v * 3) - 0.07 * sin(u * PI * 2) ** 2 + d, lerp(4.4, 0.02, v)]
     const n = [14, 5, 2][L], uv = (u, v) => [v * 4.5, u * 6]
     g.use(M.reed, 0xd6c293, 0.95).surf(n, n >> 1, (u, v) => f(u, v, 0.03), { uv }).use(M.reed, 0x9c8a62, 0.6, 0.6).surf(n, n >> 1, (u, v) => f(u, v, 0), { flip: true, uv })

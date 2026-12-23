@@ -13,7 +13,9 @@ import { bench } from './palace/garden.js'
 import { frameFloor, roundel } from './palace/pictures.js'
 import * as C from './churches/lib.js'
 import { Painter, border, jewelCross } from './churches/paint.js'
-import { doorcase, furniture, outline, paintedCeiling, paintedWall } from './precinct/props.js'
+import * as Fit from './churches/fittings.js'
+import * as Mural from './churches/murals.js'
+import { doorcase, footing, furniture, outline, paintedCeiling, paintedWall } from './precinct/props.js'
 
 export const F = 5.6
 const AX = 7.28, BAY = 3.09 // axis of the passage = middle arch of the Augustaion's north portico; spacing of its three arches
@@ -63,8 +65,8 @@ export default function build(m) {
   })
   L.part('east', { far: 230, solid: true }, (g) => {
     g.use(...SKIN)
-    walls(g, A, -1, HA + 1, 0.9, opsA, { mats, only: [1, 2, 3], tops: [null, null, gableTop(18, HA, 3.2), null] })
-    walls(g, B, -1, HB + 1, 0.85, opsB, { mats, only: [1, 2, 3], tops: [null, null, gableTop(12, HB, 2.0), null] })
+    walls(g, A, -1, HA + 1, 0.9, opsA, { mats, caps: false, only: [1, 2, 3], tops: [null, null, gableTop(18, HA, 3.2), null] })
+    walls(g, B, -1, HB + 1, 0.85, opsB, { mats, caps: false, only: [1, 2, 3], tops: [null, null, gableTop(12, HB, 2.0), null] })
     // Gable above the aisles of the great hall
     g.wallBetween([-9, -4.6], [9, -4.6], 10.0, HA - 10, 0.28, [], { topline: gableTop(18, HA, 3.2) })
   })
@@ -77,7 +79,11 @@ export default function build(m) {
       } else if (o.arch) { archBands(g, [o], { w: 0.26 }); P.glazing(g, o, -t * 0.55) }
       else if (o.leaf) { doorcase(g, o, 0.02, { t: 0.28, hood: true }); g.at(o.x, 0, -t * 0.5, () => P.doors(g, o.w, o.h, { open: o.open ?? 0, mat: M.planks, tint: 0xb08a62 })) }
     }
-    if (foot) g.at(0, -0.1, 0, () => plinth(g, len, list.filter((o) => o.y < 0.1 && !o.door), { h: 0.55 }))
+    if (foot) {
+      g.at(0, -0.1, 0, () => plinth(g, len, list.filter((o) => o.y < 0.1 && !o.door), { h: 0.55 }))
+      footing(g, len, { y: -0.08, down: i === 0 ? 0 : 1.2, out: 0.5, corner: 0.5 })
+    }
+    C.putlogHoles(g, len, 1.35, (eaves[i] || F + 0.5) - 1.6, null, list)
     if (eaves[i]) sawtooth(g, [[-0.12, 0], [len + 0.12, 0]], eaves[i] - 0.34, { closed: false })
   }) }
   L.part('trim', { far: 130 }, (g) => {
@@ -132,6 +138,7 @@ export default function build(m) {
   upstairs(m, L, opsA)
   library(m, L, opsB)
   thomaites(m, L)
+  comforts(m, L)
   // ---------------------------------------------------------------- light, places
   L.volume([-12.7, -0.4, -18.2], [12, 11, 13.1], 0.9)
   L.volume([-3.2, F - 0.4, -28.2], [9.2, F + 3.7, -17.2], 0.7)
@@ -245,6 +252,7 @@ function offices(m, L, opsW, opsA) {
     faces(g, box, 0, (len, i, u) => {
       const holes = [[{ x: u(-3.16), y: 0, w: 1.3, h: 2.45 }], [], [{ x: u(-5.4), y: 0, w: 1.4, h: 2.5 }], [-2.5, 0.3].map((z) => ({ x: u(z), y: 1.9, w: 1.15, h: 1.35, arch: 1 }))][i]
       paintedWall(g, len, 4.75, holes, { dado: 0.95 })
+      Mural.panels(g, len, 1.3, 3.55, holes, { w: 1.5, first: i, motifs: ['lozenge', 'vein', 'disc', 'vein'] }); Mural.strip(g, 0, len, 3.72, 0.32, 'scroll', { m })
       if (i === 2) doorcase(g, holes[0], 0.02, { t: 0.2 })
     })
   })
@@ -416,3 +424,22 @@ function thomaites(m, L) {
   }
   H.instance('lectern', 0, 0, -10.9, PI)
 }
+
+/** Benches, lamps, jars and carpets: small things of daily use along the lane, in the offices and in the upper rooms. */
+function comforts(m, L) {
+  L.part('comforts', { far: 160 }, (g) => {
+    // Under the portico of the lane: marble benches, a jar stand, a broom, gratings for the rain water.
+    for (const z of [20.4, -0.6, -7.6]) put(m, g, Fit.wallBench(m, 2.4), -9.03 - 0.5, 0, z, -PI / 2)
+    put(m, g, Fit.jars(m), -9.95, 0, 15.6, -PI / 2); put(m, g, Fit.cleaning(m), -9.56, 0, 0.9, -PI / 2)
+    for (let i = 0; i < 11; i += 2) put(m, g, 'pat-glass', -10.7, 2.75, AX + (i - 5) * BAY, 0, { lamps: false })
+    for (const z of [17.4, 1.6, -5.2]) put(m, g, Fit.drain(m), -13.35, 0.004, z, PI / 2)
+    for (const [x, z] of [[-9.0, 11.9], [-9.0, 2.6]]) put(m, g, Fit.wallLamp(m), x, 2.4, z, -PI / 2)
+  })
+  L.part('comforts-in', { interior: true }, (g) => {
+    put(m, g, Fit.carpet(m, 1.5, 3.4), -4.2, 0.008, -1.2, PI / 2); put(m, g, Fit.icon(m, 'mother'), 0.4, 0, -3.1, -PI / 2); put(m, g, Fit.stool(m), -2.6, 0, -1.0, 0.7)
+    put(m, g, Fit.carpet(m, 1.6, 5.0, 0x5e2140, 0x2f4660), 3, F + 0.012, -14.2); put(m, g, Fit.carpet(m, 1.6, 4.2), 3, F + 0.012, -7.7)
+    put(m, g, Fit.icon(m, 'christ'), 7.3, F, -5.6, -PI / 2 - 0.5); put(m, g, Fit.tapers(m), 6.5, F, -5.6); put(m, g, Fit.chest(m), -0.2, F, -5.3, PI); put(m, g, Fit.sideTable(m), 6.9, F, -11.4, 0.6)
+    put(m, g, Fit.carpet(m, 1.5, 3.4, 0x2f4660, 0x7c2a2c), 3, F + 0.012, -20.6); put(m, g, Fit.stool(m), 4.2, F, -24.9, 0.4); put(m, g, Fit.stool(m), 0.3, F, -20.9, 1.2)
+  })
+}
+const { put } = C

@@ -123,7 +123,7 @@ function stallRooms(g) {
     g.use(M.timber, 0xb99f82).box(x + IW - 0.32, 0.5, (z0 + z1) / 2, 0.5, 0.42, 4.2, { bevel: 0.02 })
     for (const q of [-1.8, 0, 1.8]) g.box(x + IW - 0.32, 0, (z0 + z1) / 2 + q, 0.3, 0.5, 0.14, { bevel: 0.01 })
     g.box(x - IW + 0.08, 1.15, (z0 + z1) / 2, 0.12, 0.12, 5, { bevel: 0.015 })
-    g.use(M.reed, vary(r, 0xe9d8b0)), patch(g, r, x + r.range(-0.5, 0.5), lerp(z0, z1, 0.4), 1.4, 2.6, 0.03, { rough: 0.5 })
+    g.use(M.reed, vary(r, 0xe9d8b0)), patch(g, r, x + r.range(-0.3, 0.3), lerp(z0, z1, 0.4), 1.15, 2.6, 0.035, { rough: 0.45 })
   }
   lane(0, C.gate + 0.12, C.spring + 0.02, M.plasterWorn, 0xe0d4c0)
   // paved ramp from the street down to the sand
@@ -133,7 +133,7 @@ function stallRooms(g) {
     let x = -w
     while (x < w - 0.05) { let e = min(w, x + r.range(0.8, 1.5)); if (w - e < 0.5) e = w; g.use(r() < 0.7 ? M.limestone : M.marble, vary(r, 0xc4b8a4, 0.1)).quad([x, ramp(q), q], [e - 0.01, ramp(q), q], [e - 0.01, ramp(p), p], [x, ramp(p), p]); x = e }
   }
-  g.use(M.dirt, 0x85776a).quad([-w, ramp(F + 1.2) - 0.02, F + 1.2], [w, ramp(F + 1.2) - 0.02, F + 1.2], [w, ramp(R - 1.3) - 0.02, R - 1.3], [-w, ramp(R - 1.3) - 0.02, R - 1.3])
+  g.use(M.dirt, 0x85776a).quad([-w, ramp(F + 1.2) - 0.14, F + 1.2], [w, ramp(F + 1.2) - 0.14, F + 1.2], [w, ramp(R - 1.3) - 0.14, R - 1.3], [-w, ramp(R - 1.3) - 0.14, R - 1.3])
   g.use(M.limestone, 0xc4b8a4).box(0, -0.2, R - 1.32, w * 2 + 1.4, 0.5, 0.1)
   // the great leaves stand open against the walls
   for (const s of [-1, 1]) g.at(s * (C.gate + 0.02), 0.02, R + 1.0, (s * PI) / 2, () => {
@@ -236,7 +236,7 @@ export function carceres(m) {
   for (const k of kinds) statue(m, 'car-' + k, k, { mat: M.marble, tint: 0xe3d9c6, size: 1.1, base: [0.62, 0.62, 0.3], far: 420 })
   piers.forEach((x, i) => { if (abs(x) > 5 && i % 7 !== 4) { const [a, z, yaw] = spot(x, F + 0.62); m.instance('car-' + kinds[(i * 5) % 6], a, C.up + 0.02, z, yaw) } })
   // the four gilded horses
-  lods(m, 'quadriga', [[30, 0], [90, 1], [420, 2], [1500, 3]].map(([far, level]) => [far, (g) => g.at(0, C.attic + 0.03, F - 1.2, 0, () => {
+  lods(m, 'quadriga', [[90, 1], [420, 2], [1500, 3]].map(([far, level]) => [far, (g) => g.at(0, C.attic + 0.03, F - 1.2, 0, () => {
     for (let i = 0; i < 4; i++) {
       const x = (i - 1.5) * 1.75, turn = [0.16, 0.05, -0.05, -0.16][i]
       g.use(M.marble, OLD).box(x, 0, 0, 0.95, 0.14, 3.1, { bevel: level ? 0 : 0.02, skip: 'bottom' })

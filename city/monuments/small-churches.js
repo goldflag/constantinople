@@ -3,6 +3,7 @@
 import { PI, abs, cos, max, min, random, sin } from '../kit/geom.js'
 import * as L from './churches/lib.js'
 import * as Y from './churches/court.js'
+import * as Fit from './churches/fittings.js'
 import { art, cross } from './churches/cross.js'
 import { basilica, furnish } from './churches/basilica.js'
 import { rotunda, spring } from './churches/round.js'
@@ -30,11 +31,9 @@ const long = (o, f2) => (m) => L.bundle(m, o.id, (f) => {
   o2.apse = { conch: [M.fresco, 0x7c9cc0], ...o.apse }
   k = basilica(f, o2)
   furnish(f, o2, k, f2)
-  f.part('panels', { interior: true }, (g) => { // saints between the aisle windows and medallions over the columns
-    const who = [['bishop', { age: 0.8, beard: 'long', mantle: 0xd9cfc0 }], ['apostle', { beard: 'round', mantle: 0xb5654a }], ['warrior', { mantle: 0x9b3a35 }], ['monk', { age: 0.7, beard: 'long', mantle: 0x5c4532 }]]
+  f.part('panels', { interior: true }, (g) => { // medallions over the columns
     for (const s of [-1, 1]) for (let i = 1; i <= o.n; i++) {
       const z = o.z0 + i * k.s
-      put(f, g, art.saint(f, ...who[(i + (s > 0 ? 1 : 0)) % 4], paint), s * (k.X - 0.05), 2.62 > k.HA - 1.5 ? 1.5 : 2.62, z, s > 0 ? -PI / 2 : PI / 2, { scale: [1.15, 1.15, 1.15] })
       if (i < o.n && k.HL - k.A0 > 1.1) put(f, g, art.medal(f, (i + (s > 0 ? 2 : 0)) % 4, paint), s * (o.nw - (o.nt ?? 0.68) / 2 - 0.012), (k.A0 + k.HL) / 2 + 0.2, z + k.s / 2, s > 0 ? -PI / 2 : PI / 2, { scale: [0.42, 0.42, 0.42] })
     }
   })
@@ -53,12 +52,12 @@ const TYPES = {
   ha: domed({ id: 'ha', hall: true, r: 2.3, b: 0.4, e: 1.15, d: 2.2, h: 3.7, w: 0.3, t: 0.75, piers: true, wall: BRICK, drum: drum(8, 2.2, BRICK), dado: [{ h: 0.9, w: 1.1, mats: [M.proconnesian] }], steps: 2, lamps: 1.1 }),
   hb: domed({ id: 'hb', hall: true, r: 1.9, b: 0.35, e: 1.1, d: 0, h: 3.0, w: 0.3, t: 0.7, piers: true, gable: 'tile', roof: [M.rooftile, 0xf0e0d2], wall: RUB, drum: drum(8, 1.7, BRICK, { cap: [M.rooftile, 0xf2e2d6] }), dado: [{ h: 0.7, w: 1.2, mats: [M.limestone] }], steps: 1, first: 3, lamps: 1 }),
   // timber-roofed basilicas, small, middling and large
-  bs: long({ id: 'bs', nw: 2.75, aw: 1.9, nt: 0.5, t: 0.7, z0: -9, z1: 4, n: 5, col: { h: 3.0, r: 0.19, shafts: [M.proconnesian], kind: 'corinthian' }, clear: 2.0, narthex: 2.4, door: [1.4, 2.6], wall: RUB, inner: [M.plaster, 0xeadcc3], apse: { r: 1.9, h: 3.4 }, dado: false, sideDoor: false, band: 'scroll' }, { d: 3.2, lamps: 2, templon: { n: 2, h: 2.4, shaft: M.proconnesian }, altar: { size: 1.7, h: 3.4, w: 1.1 } }),
+  bs: long({ id: 'bs', nw: 2.75, aw: 1.9, nt: 0.5, t: 0.7, z0: -9, z1: 4, n: 5, col: { h: 3.0, r: 0.19, shafts: [M.proconnesian], kind: 'ionic' }, clear: 2.0, narthex: 2.4, door: [1.4, 2.6], wall: RUB, inner: [M.plaster, 0xeadcc3], apse: { r: 1.9, h: 3.4 }, dado: false, sideDoor: false, band: 'scroll' }, { d: 3.2, lamps: 2, templon: { n: 2, h: 2.4, shaft: M.proconnesian }, altar: { size: 1.7, h: 3.4, w: 1.1 } }),
   bm: long({ id: 'bm', nw: 3.7, aw: 2.7, nt: 0.6, t: 0.8, z0: -12, z1: 6.5, n: 6, col: { h: 3.9, r: 0.26, shafts: [M.verde, M.proconnesian], kind: 'corinthian' }, clear: 2.6, narthex: 3.2, door: [1.7, 3.1], wall: BANDS, inner: [M.plaster, 0xeadfc9], apse: { r: 2.65, h: 4.5 }, floor: 'opus', dado: [M.proconnesian, M.verde, M.proconnesian, M.rosso] }, { d: 4.2, lamps: 3, templon: { n: 4, h: 2.7 }, altar: { size: 2.1, h: 4 } }),
   bl: long({ id: 'bl', nw: 5.4, aw: 4.0, nt: 0.68, t: 0.9, z0: -21, z1: 7, n: 9, col: { h: 5.0, r: 0.34, shafts: [M.proconnesian, M.verde], kind: 'corinthian' }, clear: 3.4, narthex: 4.0, door: [2, 3.6], wall: BANDS, inner: [M.plaster, 0xeadfc9], apse: { r: 4.0, h: 6.2, sides: 5, conch: [M.goldmosaic, 0xffffff] }, floor: 'opus', dado: [M.proconnesian, M.verde, M.proconnesian, M.rosso], synthronon: 3 }, { d: 5.4, lamps: 4, ambo: -6 }),
   // martyr shrines: a round one with a columned ring, a six-sided one on piers
-  ro: ring({ id: 'ro', r: 4.3, n: 12, round: true, a: 2.5, h: 3.9, t: 0.95, columns: [M.verde], wall: BANDS, drum: drum(12, 2.6, BRICK), centre: 'altar', apse: 2.1, paint: M.mosaic, vault: [M.goldmosaic, 0xffffff], conch: [M.goldmosaic, 0xffffff], reveal: [M.marble, 0xeee6d7], lamps: 1.6 }),
-  he: ring({ id: 'he', r: 3.6, n: 6, a: 2.2, h: 3.6, t: 0.85, columns: null, wall: BRICK, drum: drum(12, 2.4, BRICK), centre: null, apse: 1.8, paint: M.fresco, lamps: 1.3 }),
+  ro: ring({ id: 'ro', r: 4.3, n: 12, round: true, a: 2.5, h: 3.9, t: 0.95, columns: [M.verde], wall: BANDS, drum: drum(12, 2.6, BRICK, { tight: true }), centre: 'altar', apse: 2.1, paint: M.mosaic, vault: [M.goldmosaic, 0xffffff], conch: [M.goldmosaic, 0xffffff], reveal: [M.marble, 0xeee6d7], lamps: 1.6 }),
+  he: ring({ id: 'he', r: 3.6, n: 6, a: 2.2, h: 3.6, t: 0.85, columns: null, wall: BRICK, drum: drum(12, 2.4, BRICK, { tight: true }), centre: null, apse: 1.8, paint: M.fresco, lamps: 1.3 }),
 }
 // id, type, half width and half length of the plot, options: open (can be entered), s scale, tint, cells, monastery things, title, note
 const LIST = [
@@ -125,7 +124,6 @@ function yardKit(m) {
   L.piece(m, 'sc-semantron', small, (g) => L.semantron(g))
   L.piece(m, 'sc-bed', small, plain((g) => Y.bed(g, -1.8, -2.4, 1.8, 2.4), (g) => g.box(0, 0, 0, 3.6, 0.3, 4.8)))
   L.piece(m, 'sc-vines', small, plain((g) => Y.bed(g, -1.8, -2.6, 1.8, 2.6), (g) => { for (let z = -2; z < 2.2; z += 1.3) g.box(0, 0, z, 3.4, 1.2, 0.3) }))
-  L.piece(m, 'sc-bench', small, (g) => { g.use(M.marble, 0xe3d9c7).box(0, 0, 0, 2.0, 0.42, 0.45, { bevel: g.level ? 0 : 0.03 }) })
   L.piece(m, 'sc-spring', small, (g) => spring(m, g, 1.3))
   L.piece(m, 'sc-shrine', { interior: true, plain: 0, far: 90 }, (g) => { // reliquary under a canopy
     g.collidable(() => g.use(M.marble, 0xece4d4).lathe([[1.9, 0], [1.9, 0.15], [1.6, 0.15], [1.6, 0.3], [0, 0.3005]], { seg: 32, crease: 0.4 }))
@@ -134,7 +132,7 @@ function yardKit(m) {
     L.candlestick(m)
     for (const s of [-1, 1]) { put(m, g, 'candlestick', s * 1.35, 0.3, 0.9); L.lampAt(m, g, s * 1.35, 1.85, 0.9, 3) }
   })
-  L.column(m, 'sc-court', { h: 3.2, r: 0.22, shaft: M.proconnesian, kind: 'doric' })
+  L.column(m, 'sc-court', { h: 3.2, r: 0.22, shaft: M.proconnesian, kind: 'byzantine' })
 }
 function place(f, id, type, c, s, hx, hz, o) {
   const r = random(id.length * 31 + (hx * 10 | 0)), X = hx - 0.3, z0 = -hz + 0.3, z1 = hz - 0.3, zc = min(z0 + 1.3 - c.east * s, z1 - 3 - c.west * s), front = zc + c.west * s, sc = [s, s, s], tint = o.tint ?? 0xffffff
@@ -157,10 +155,13 @@ function place(f, id, type, c, s, hx, hz, o) {
     const side = gx > 0 ? -1 : 1 // the side of the yard away from the gate
     if (deep > 4.5) {
       put(f, g, 'sc-well', side * (X * 0.55), 0, front + (deep > 9 ? min(deep * 0.45, deep - 7) : deep * 0.45), r() * 3) // clear of the bed
-      for (const q of [-1, 1]) put(f, g, 'sc-bench', q * min(X - 1.6, c.half * s * 0.62), 0, front + 0.36)
+      for (const q of [-1, 1]) put(f, g, Fit.wallBench(f, 1.8), q * min(X - 1.6, c.half * s * 0.66), 0, front + 0.08)
       if (o.monks) put(f, g, 'sc-semantron', -side * min(X - 1.8, c.half * s * 0.7), 0, front + 1.9, 0.2)
       if (deep > 9) for (const q of [-1, 1]) put(f, g, q === side ? 'sc-vines' : 'sc-bed', q * (X - 2.6), 0, z1 - 3.4)
     }
+    // Jars, a broom and a stool by the door, a drain in the yard.
+    if (deep > 3.4) { const e = side * min(X - 0.8, c.half * s * 0.92); put(f, g, Fit.jars(f), e, 0, front + 0.62, r() * 0.8 - 0.4); if (r() < 0.7) put(f, g, Fit.cleaning(f), -e, 0, front + 0.1); if (o.monks || r() < 0.4) put(f, g, Fit.stool(f), -e + side * 0.7, 0, front + 0.6, r()) }
+    if (o.court) for (const q of [-1, 1]) put(f, g, Fit.drain(f), q * 4.2, -0.026, front + 1.6)
     if (o.centre) put(f, g, o.centre, 0, 0, zc)
     if (o.spring) put(f, g, 'sc-spring', side * 5.6, 0, front + deep * 0.5)
     // cells of the monks along the free flanks
@@ -177,7 +178,7 @@ function place(f, id, type, c, s, hx, hz, o) {
   })
   if (court) {
     Y.walls(f, 'court', { x0: -X, x1: X, z0: front - 0.4, z1, h: 5.6, t: 0.6, wall: BANDS, skip: 'e', close: c.half * s - 0.2, porch: false, gates: { w: [{ x: X, w: 2.4, h: 2.9 }] } })
-    Y.portico(f, 'walk', { x0: -X + 0.6, x1: X - 0.6, z0: front + 0.02, z1: z1 - 0.6, d: 2.8, h: 3.2, col: 'sc-court', sides: 'nsw', skip: () => false })
+    Y.portico(f, 'walk', { x0: -X + 0.6, x1: X - 0.6, z0: front + 0.02, z1: z1 - 0.6, d: 2.8, h: 3.2, col: 'sc-court', sides: 'nsw', goods: { w: [[0, 2.4, 2.9]] }, skip: () => false })
   }
   if (deep > 9) for (const q of [-1, 1]) (gx > 0 ? -1 : 1) === q ? Y.grow(f, q * (X - 2.6) - 1.8, z1 - 6, q * (X - 2.6) + 1.8, z1 - 0.8, 'vines') : Y.grow(f, q * (X - 2.6) - 1.8, z1 - 5.8, q * (X - 2.6) + 1.8, z1 - 1)
   const trees = [[hx > 9 ? 'cypress' : 'laurel', -X + 1.8, z1 - 2, hx > 9 ? 8 : 3.6], ['cypress', X - 1.3, z0 + 1.4, 9], [r() < 0.5 ? 'fig' : 'olive', X - 2.2, front + deep * 0.6, 3.6]].slice(0, hx < 8 ? 2 : 3)

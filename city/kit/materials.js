@@ -46,6 +46,8 @@ const table = [
   ['fresco', 3.0], // 41 painted plaster, faded, tintable
   ['opusfloor', 4.0], // 42 pebble and tessera pavement for porticoes
   ['silver', 1.0, { metal: 1 }], // 43 polished silver plate, slightly tarnished in the hollows
+  ['capitals', 0.37], // 44 carved capitals: an atlas, made by tools/carve. The size must stay 0.37: instances shift their texture by multiples of it (archmat.js), so an atlas does not move
+  ['capitals2', 0.37], // 45 the second sheet of the same
 ]
 
 export const materials = table.map(([name, size, o = {}], id) => ({ id, name, size, metal: 0, kind: 'solid', ...o }))

@@ -80,7 +80,7 @@ export async function createWorld(canvas, { report = () => {}, query = new URLSe
   const wanted = ids.filter((id) => id !== 'houses' && id !== 'ships' && (only ? only.includes(id) : !id.startsWith('test-')))
   if (only ? only.includes('houses') : true) await addFabric(world, report).catch((e) => console.error('Houses failed: ' + e.message))
   let done = 0
-  const probes = []
+  const probes = (world.probes = []) // baked light of the rooms, also for those who walk in them
   await Promise.all(
     wanted.map(async (id) => {
       const site = world.sites.find((s) => s.id === id) ?? { id, x: 0, z: 0, y: id.startsWith('test-') ? heights.at(0, 0) : 0, yaw: 0 } // no site: built in world coordinates

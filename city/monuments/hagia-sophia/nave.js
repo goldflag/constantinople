@@ -3,8 +3,11 @@ import { M } from '../../kit/materials.js'
 import { PI, TAU, abs, acos, asin, atan2, ceil, clamp, cos, hypot, lerp, max, min, pow, round, sin, smooth, sqrt } from './math.js'
 import { D, DOME, EXEDRA, BEMA, NAVE_COLS, GAL_COLS, EX_COLS, EX_GAL, exedra, semi } from './dims.js'
 import { DOORS, WIN } from './openings.js'
-import { annulus, archivolt, bar, border, crossOn, decal, disc, drumIn, fillet, four, halo, mirror, opus, patch, plane, reveal, revet, ribbon, skin, stone, tile, topOf, tunnel } from './lib.js'
+import { annulus, archivolt, bar, crossOn, decal, disc, drumIn, fillet, four, halo, mirror, opus, patch, plane, reveal, skin, stone, tile, topOf, tunnel } from './lib.js'
 import { column } from './columns.js'
+import { basis, clip, revet } from './marbles.js'
+import { field, fields } from './silver.js'
+import { border, vine } from './mosaic.js'
 
 const IN = { interior: true }
 // ---------------------------------------------------------------- revetment schemes, from the skirting to each cornice
@@ -82,14 +85,14 @@ export function arcade(g, P, u0, u1, y0, y1, centres, r, d, { stilt = 0.12, fron
 function rinceau(g, P, u, y, w, h, d) {
   const curl = (x, yy, r, s, dir) => {
     const p = []
-    for (let k = 0; k <= 16; k++) {
-      const t = k / 16, a = dir * (PI * 0.5 + t * PI * 2.4), q = r * lerp(1, 0.18, t)
+    for (let k = 0; k <= 13; k++) {
+      const t = k / 13, a = dir * (PI * 0.5 + t * PI * 2.4), q = r * lerp(1, 0.18, t)
       p.push([x + s * q * cos(a), yy + q * sin(a)])
     }
-    ribbon(g, P, p, r * 0.24, d, r * 0.14)
+    vine(g, P, p, (t) => lerp(r * 0.24, r * 0.14, t), d)
   }
   stone(g, 'white')
-  ribbon(g, P, [[u, y], [u + 0.02, y + h * 0.5], [u, y + h * 0.95]], 0.07, d, 0.03)
+  vine(g, P, [[u, y], [u + 0.02, y + h * 0.5], [u, y + h * 0.95]], (t) => lerp(0.07, 0.03, t), d)
   for (const s of [-1, 1]) {
     curl(u + s * w * 0.24, y + h * 0.66, h * 0.2, s, 1)
     curl(u + s * w * 0.13, y + h * 0.3, h * 0.12, s, -1)
@@ -127,8 +130,8 @@ const carved = (g) => g.use(M.carved, 0xf6f0e4)
 const exWall = () => drumIn(EXEDRA.x, EXEDRA.z, EXEDRA.r, EXEDRA.yaw - PI / 2, EXEDRA.yaw + PI / 2)
 
 function parapet(g, P, u0, u1, y) {
-  // Closure slab between two columns: sunk panels with a lozenge and disc, on a low stylobate.
-  const n = P.flat ? 1 : 3, H = 1.17
+  // Closure slab between two columns, on a low stylobate; the carved fields are repeated pieces (silver.js).
+  const n = P.flat ? 1 : 10, H = 1.17
   stone(g, 'white')
   const box = (a, b, c, e, d0, d1) => {
     g.surf(n, 1, (s, t) => P(lerp(a, b, s), lerp(c, e, t), d1))
@@ -136,14 +139,15 @@ function parapet(g, P, u0, u1, y) {
     g.surf(n, 1, (s, t) => P(lerp(a, b, s), e, lerp(d1, d0, t)))
   }
   box(u0, u1, y, y + 0.12, -0.66, -0.46)
-  box(u0, u1, y + 0.12, y + H - 0.13, -0.62, -0.5)
+  g.surf(n, 1, (s, t) => P(lerp(u0, u1, s), y + H - 0.13, lerp(-0.5, -0.62, t)))
   box(u0, u1, y + H - 0.13, y + H, -0.68, -0.44)
   for (const f of [1, -1]) {
     const Q = f > 0 ? (u, v, d = 0) => P(u, v, -0.5 + d) : (u, v, d = 0) => P(u0 + u1 - u, v, -0.62 - d)
-    g.use(M.carved, 0xf1ebdf)
-    patch(g, Q, u0 + 0.12, u1 - 0.12, y + 0.24, y + H - 0.24, n, 1, { d: 0.012, off: [g.rand() * 9, g.rand() * 9] })
-    stone(g, 'white')
-    for (const [a, b, c, e] of [[u0 + 0.06, u1 - 0.06, y + 0.17, y + 0.23], [u0 + 0.06, u1 - 0.06, y + H - 0.23, y + H - 0.17]]) patch(g, Q, a, b, c, e, n, 1, { d: 0.03 })
+    // The slab, sunk by 2 cm behind the carved fields, so that no two surfaces share a plane.
+    const k = fields(u1 - u0 - 0.2), w = (u1 - u0 - 0.2) / k, holes = Array.from({ length: k }, (_, i) => ({ x: u0 + 0.1 + (i + 0.5) * w, y: y + 0.12 + (H - 0.25) / 2 - 0.28, w: w - 0.06, h: 0.56 })), flat = (r, d) => { const m = P.flat ? 1 : max(1, ceil((r[2] - r[0]) / 0.2)); g.surf(m, 1, (s, t) => Q(lerp(r[0], r[2], s), lerp(r[1], r[3], t), d)) }
+    for (const r of clip([u0, y + 0.12, u1, y + H - 0.13], holes)) flat(r, 0)
+    for (const h of holes) flat([h.x - h.w / 2, h.y, h.x + h.w / 2, h.y + h.h], -0.02)
+    field(g, Q, u0 + 0.1, u1 - 0.1, y + 0.12 + (H - 0.25) / 2, P.flat ? 0.001 : 0.003, P.flat ? 0 : f, (u, v) => basis(Q, u, v).n)
   }
 }
 function sideArcades(m) {
@@ -237,7 +241,7 @@ function piers(m) {
         ]
         for (const P of faces) {
           revet(g, P, 0, P.len, LOW)
-          revet(g, P, 0, P.len, HIGH)
+          revet(g, P, 0, P.len, HIGH, [], { bare: 0 })
         }
         // Behind the sharp corner of the lesser pier, where a curved and a flat face meet.
         stone(g, 'pro')
@@ -246,7 +250,7 @@ function piers(m) {
         const zE = west ? D.EZ : D.AZ, W = plane([D.BR, BEMA.z], [D.BR, zE])
         const pass = { x: 34.2 - BEMA.z, y: 0, w: 1.7, h: 2.9, arch: 1 }
         revet(g, W, 0, W.len, LOW, [pass])
-        revet(g, W, 0, W.len, HIGH)
+        revet(g, W, 0, W.len, HIGH, [], { bare: 0 })
         archCorners(g, W, pass)
         stone(g, 'white')
         archivolt(g, W, pass.x, pass.y + pass.h, pass.w / 2, [[0, 0], [0.02, 0.07], [0.12, 0.08], [0.15, 0.04], [0.24, 0.05], [0.26, 0]], { legs: pass.h })
@@ -660,7 +664,7 @@ function bema(m, art) {
       revet(g, P, 0, P.len, LOW, rows[0])
       stone(g, 'white')
       for (const y of [D.C1, D.C2]) skin(g, P, 0, P.len, y, y + 0.12)
-      revet(g, P, 0, P.len, HIGH, rows[1])
+      revet(g, P, 0, P.len, HIGH, rows[1], { bare: 0 })
       const ap = 8.15, RR = ap / cos(PI / 6), v = [-90, -30, 30, 90].map((d) => [RR * sin((d * PI) / 180), D.AZ + RR * cos((d * PI) / 180)])
       v[0][1] = v[3][1] = 37.5
       rows.flat().forEach((h, i) => {

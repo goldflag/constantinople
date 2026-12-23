@@ -5,7 +5,21 @@ import { If, Loop, dot, equirectUV, float, int, max, min, mix, normalize, smooth
 import { shared } from './shading.js'
 import { archMaterial } from './archmat.js'
 
-const LUMA = vec3(0.2126, 0.7152, 0.0722)
+const LUMA = vec3(0.2126, 0.7152, 0.0722), half = THREE.DataUtils.fromHalfFloat
+
+/**
+ * Irradiance from the coefficients of one spot (three vec4: mean and slope per colour). sharp: more than 1 for reflections.
+ * Facing away from a window the sum can fall to zero and below, blue first. Let brightness decide how dark that
+ * side gets, about a third at the least because walls throw light back, and give it the average colour of the spot instead of whatever is left.
+ */
+export const spread = (coefficient) => {
+  const mean = vec3(...coefficient.map((t) => t.x)).toVar()
+  return (d, sharp = 1) => {
+    const raw = vec3(...coefficient.map((t) => t.x.add(dot(t.yzw, d).mul(sharp)))).toVar()
+    const f = dot(raw, LUMA).div(max(dot(mean, LUMA), 1e-6)).toVar(), dim = f.add(sqrt(f.mul(f).add(0.36))).mul(0.5)
+    return mix(mean.mul(dim), max(raw, vec3(0)), smoothstep(0, 0.9, f))
+  }
+}
 
 export async function loadLight(url, site) {
   const r = await fetch(url).catch(() => null)
@@ -65,6 +79,32 @@ export async function loadLight(url, site) {
       }
       return 0
     },
+    /**
+     * The same on the processor, for one point in open space, such as somebody who walks through the room (src/world/crowd.js).
+     * Writes mean and slope of red, green and blue, in world directions, to out[i…i + 11] and returns how much they count (blend).
+     */
+    sample(px, py, pz, out, i = 0) {
+      const dx = px - site.x, dz = pz - site.z, qx = dx * c - dz * s, qy = py - site.y, qz = dx * s + dz * c
+      let blend = 0, V = null, N = null
+      for (let k = 0; k < place.length; k++) {
+        const v = place[k], n = shape[k], w = v.w, e = Math.min(qx - v.x, qy - v.y, qz - v.z, v.x + (n.x - 1) * w - qx, v.y + (n.y - 1) * w - qy, v.z + (n.z - 1) * w - qz), t = Math.min(1, Math.max(0, e / (1.5 * w) + 1)), b = t * t * (3 - 2 * t)
+        if (b > 0 && b >= blend) (blend = b), (V = v), (N = n)
+      }
+      if (!V) return 0
+      const at = (q, o, n) => Math.min(n - 1, Math.max(0, (q - o) / V.w)), gx = at(qx, V.x, N.x), gy = at(qy, V.y, N.y), gz = at(qz, V.z, N.z), x0 = Math.floor(gx), y0 = Math.floor(gy), z1 = Math.floor(gz)
+      let outside = 0
+      out.fill(0, i, i + 12)
+      for (let k = 0; k < 8; k++) {
+        const x = x0 + (k & 1), y = y0 + ((k >> 1) & 1), z = z1 + (k >> 2), w = (k & 1 ? gx - x0 : 1 - gx + x0) * (k & 2 ? gy - y0 : 1 - gy + y0) * (k & 4 ? gz - z1 : 1 - gz + z1)
+        if (w <= 0) continue
+        const a = ((N.w + z) * Y + y) * X + x
+        outside += (open[a] / 255) * w
+        for (let q = 0; q < 3; q++) for (let h = 0; h < 4; h++) out[i + q * 4 + h] += half(light[q][a * 4 + h]) * w
+      }
+      for (let q = i; q < i + 12; q += 4) { const a = out[q + 1], b = out[q + 3]; out[q + 1] = a * c + b * s; out[q + 3] = b * c - a * s }
+      const t = Math.min(1, Math.max(0, (outside - 0.5) / 0.14))
+      return blend * (1 - t * t * (3 - 2 * t))
+    },
     /** Light at a surface point p with unbent normal geo: { blend, irradiance(n), specular(r, rough) }. */
     at(p, geo) {
       const q = turn(p.sub(origin)).toVar(), out = turn(geo).toVar()
@@ -95,13 +135,7 @@ export async function loadLight(url, site) {
       blend.mulAssign(smoothstep(0.5, 0.64, outside).oneMinus())
       const spot = where(out.mul(0.6)).toVar(), coefficient = maps.map((m) => texture3D(m, spot).level(0).toVar())
       const mean = vec3(...coefficient.map((t) => t.x)).toVar()
-      const light = (n, sharp) => {
-        const d = turn(n), raw = vec3(...coefficient.map((t) => t.x.add(dot(t.yzw, d).mul(sharp)))).toVar()
-        // Facing away from a window the sum can fall to zero and below, blue first. Let brightness decide how dark that
-        // side gets, about a third at the least because walls throw light back, and give it the average colour of the spot instead of whatever is left.
-        const f = dot(raw, LUMA).div(max(dot(mean, LUMA), 1e-6)).toVar(), dim = f.add(sqrt(f.mul(f).add(0.36))).mul(0.5)
-        return mix(mean.mul(dim), max(raw, vec3(0)), smoothstep(0, 0.9, f))
-      }
+      const from = spread(coefficient), light = (n, sharp) => from(turn(n), sharp)
       return {
         blend,
         irradiance: (n) => light(n, 1),

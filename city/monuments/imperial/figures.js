@@ -342,6 +342,3 @@ export const list = {
   'serpent-head': () => ({ clay: serpentHead(new Clay()), lo: [-0.2, -0.12, -0.15], hi: [0.2, 0.9, 1.1], cell: 0.007, counts: [7000, 1400, 200] }),
   wolf: () => ({ clay: wolf(new Clay()), lo: [-0.35, -0.02, -0.75], hi: [0.3, 1.15, 0.9], cell: 0.009, counts: [6800, 2000, 360] }),
 }
-export const scans = {
-  lion: { file: 'lion.stl', up: 'z', h: 1.0, counts: [9000, 2200, 380] },
-}

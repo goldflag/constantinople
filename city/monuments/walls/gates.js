@@ -4,8 +4,8 @@ import { M } from '../../kit/materials.js'
 import * as P from '../../kit/parts.js'
 import { PI, abs, ceil, lerp, max, min, random, sin, smooth } from '../../kit/geom.js'
 import { RING, STONE, bandRows, face, outline, reveal, weather } from './masonry.js'
-import { D, road, berm } from './ground.js'
-import { G, RANGE } from './theodosian.js'
+import { D, road } from './ground.js'
+import { G, RANGE, terraces } from './theodosian.js'
 import { letters, slab } from './parts.js'
 
 export const GATE = { half: 3.6, block: 7.6, lane: 3.3, door: 4 }
@@ -43,7 +43,7 @@ export function leaves(g, w, h, { open = 1.42, L = 0, mat = M.planks, tint = 0x8
         for (let i = 0; i < n; i++) {
           const y = 0.2 + (i * (h - 0.4)) / (n - 1)
           g.box(x, y - 0.045, f * 0.066, l - 0.03, 0.09, 0.016)
-          for (let k = 0; k < 6; k++) g.at(x - l / 2 + 0.12 + (k * (l - 0.24)) / 5, y, f * 0.074, f > 0 ? 0 : PI, () => g.ball(0, 0, 0, 0.022, { seg: 5 }), {})
+          for (let k = 0; k < 6; k++) g.at(x - l / 2 + 0.12 + (k * (l - 0.24)) / 5, y, f * 0.074, f > 0 ? 0 : PI, () => g.ball(0, 0, 0, 0.022, { seg: 6 }), {})
         }
     })
 }
@@ -158,15 +158,11 @@ export function gate(m, run, q, id, { seed = 1, ranges = RANGE, lines = null, in
       if (!only) {
       g.use(M.ashlar, STONE, 0.97).box(x, -1.2, dO, w, O + 1.2, 2 * ot, { skip: 'bottomtop' })
       g.use(M.paving, 0xd8cebc).quad([x - w / 2, O, dO + ot], [x + w / 2, O, dO + ot], [x + w / 2, O, dO - ot], [x - w / 2, O, dO - ot])
-      const pad = [seam(s, () => t - 0.1, 'P', 0.02), seam(s, plus(cO, -ot + 0.1), 'P', 0.02), [s * (half + 0.4), 0.02, dO - ot], [s * (half + 0.4), 0.02, t]]
-      g.use(M.drygrass, 0xe0d3b8).quad(...(s < 0 ? pad : pad.reverse()))
       } else {
         // The road comes down from the threshold on a low embankment.
         const e = lane + 0.45, za = dO + ot - 0.2, q = [[s * e, Q - 0.3, za], [s * e, Q - 0.3, dS], [s * e, R(dS) + 0.02, dS], [s * e, R(za) + 0.02, za]]
         g.use(M.rubble, 0xe4dccd).quad(...(s < 0 ? q : q.reverse()))
       }
-      const lo = max(0, open - 0.3), low = [seam(s, plus(cO, ot - 0.1), 'Q', 0.02), seam(s, cS, 'Q', 0.02), [s * lo, Q + 0.02, dS], [s * lo, Q + 0.02, dO + ot]]
-      g.use(M.gravel, 0xe2d6c2).quad(...(s < 0 ? low : low.reverse()))
       // Breastwork up to the causeway
       const bw = block - open
       g.use(M.ashlar, STONE).box(s * (open + bw / 2), Q - 0.4, dS - G.bt / 2, bw, 0.4 + G.breast, G.bt, { bevel: bev, skip: 'bottom' })
@@ -177,11 +173,14 @@ export function gate(m, run, q, id, { seed = 1, ranges = RANGE, lines = null, in
       const zs = dS - 0.4, ze = dC + 0.7, yq = (z) => R(z) + 0.02, m1 = L ? 2 : 6
       for (const s of [-1, 1]) {
         // Solid masonry fill; the shoulders outside the parapets end at the dams of the moat.
-        g.use(M.gravel, 0xd9ccb4)
         for (let i = 0; i < m1; i++) {
           const e = (k) => { const d = (st) => lerp(cS(st), cC(st), k), o = seam(s, d, 'P'), z = lerp(dS, dC, k), y = yq(z) - 0.42; return [[o[0], y, o[2]], [s * (lane + 0.2), y, z]] }
           const [a0, a1] = e(i / m1), [b0, b1] = e((i + 1) / m1), f = [a0, b0, b1, a1]
-          g.quad(...(s < 0 ? f : f.reverse()))
+          g.use(M.rubble, 0xe2d8c6, 0.9 + 0.08 * sin(i * 2.7 + s)).quad(...(s < 0 ? f : f.reverse()))
+          // Coping of long slabs on the outer edge
+          if (abs(a0[0] - a1[0]) < 0.7) continue
+          const dx = b0[0] - a0[0], dy = b0[1] - a0[1], dz = b0[2] - a0[2], l = Math.hypot(dx, dz), q = L ? 1 : max(1, Math.round(l / 1.3))
+          for (let k = 0; k < q; k++) { const v = (k + 0.5) / q; g.use(M.limestone, 0xe0d7c6, 0.92 + 0.08 * sin(i * 5.1 + k * 2.3)).at(a0[0] + dx * v - s * 0.2, a0[1] + dy * v, a0[2] + dz * v, Math.atan2(dx, dz), () => g.box(0, -0.14, 0, 0.5, 0.24, l / q - 0.012, { bevel: bev, skip: 'bottom' }), { pitch: -Math.atan2(dy, l) }) }
         }
         // Parapets follow the slope.
         const m0 = 8
@@ -220,17 +219,16 @@ export function gate(m, run, q, id, { seed = 1, ranges = RANGE, lines = null, in
         g.use(M.ashlar, 0xe0d7c6)
         strip(plus(cC, 0.5), plus(cC, 0.5), 0.42, -0.3, dC + 0.5, dC + 0.5)
         strip(cC, cC, -0.7, 0.42, dC, dC)
-        g.use(M.dirt, 0xdac8aa)
-        for (let i = 0; i < 5; i++) {
-          const d = (k) => lerp(0.4, D.berm, k), [k0, k1] = [i / 5, (i + 1) / 5], f = [seam(s, plus(cC, d(k0)), 'K', berm(k0)), seam(s, plus(cC, d(k1)), 'K', berm(k1)), [s * lo, K + berm(k1), dC + d(k1)], [s * lo, K + berm(k0), dC + d(k0)]]
-          g.quad(...(s < 0 ? f : f.reverse()))
-        }
         if (bridge) continue
         const w = block, x = s > 0 ? 0 : -block
         g.at(x, Q, dS, 0, () => face(g, { x0: 0, x1: w, rows: bandRows(-8.4, -0.3, { top: -0.4, first: 0.7, mat: M.rubble, tint: 0xeee6d8, stone: 1.9 }), cols, ledge: !L, map: (a, y, o) => [a, y, o - 0.05 * y], tone: tone({ foot: F - Q, top: 0.9, seed: seed + 22, damp: 1.5 }) }))
         g.at(x + w, K, dC, PI, () => face(g, { x0: 0, x1: w, rows: bandRows(-9.5, -0.3, { top: 0, first: 0.6, mat: M.rubble, tint: 0xe9e0d0, brick: 0, stone: 2.2 }), cols, ledge: !L, map: (a, y, o) => [a, y, o - 0.05 * y], tone: tone({ foot: F - K, top: 0.5, seed: seed + 23, damp: 1.5 }) }))
       }
   })
+  // Ground beside the road, up to its shoulders
+  for (const s of [-1, 1]) for (const [only2, inner] of only ? [['QK', open - 0.3]] : [['P', half + 0.4], ['QK', max(0, open - 0.3)]]) {
+    if (!only || bridge) terraces(m, run, min(s0 - s * inner, s0 - s * block), max(s0 - s * inner, s0 - s * block), id + '-pad' + only2 + (s > 0 ? 1 : 0), { ditch, only: only2, r0: ranges[0] })
+  }
   m.part(id + '-near', { far: ranges[0] + 10 }, build(0))
   m.part(id + '-mid', { near: ranges[0] + 10, far: ranges[1] }, build(1))
   m.part(id + '-far', { near: ranges[1] }, build(2))

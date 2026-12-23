@@ -1,47 +1,16 @@
 // Church furniture after Paul the Silentiary (563): ambo, solea, templon, altar and ciborium, synthronon, lamps.
 import { M } from '../../kit/materials.js'
 import * as K from '../../kit/parts.js'
-import { PI, TAU, abs, atan2, cos, hypot, lerp, max, min, round, sin, sqrt } from './math.js'
+import { PI, TAU, abs, atan2, cos, floor, hypot, lerp, max, min, round, sin, sqrt } from './math.js'
 import { D } from './dims.js'
-import { mirror, plane, revet, stone } from './lib.js'
-import { capital, column } from './columns.js'
-import { slabs } from './floor.js'
+import { mirror, plane, stone } from './lib.js'
+import { column } from './columns.js'
+import { flags, trims } from './marbles.js'
+import { DULL, GILT, SILVER, bead, chased, closure, crux, frieze, leafy, metalwork } from './silver.js'
+import { put, wares } from './furnish.js'
+import { places } from './places.js'
 
 const IN = { interior: true }
-const SILVER = [M.silver, 0xc6c8cb], GILT = [M.gilt, 0xf6e2bc], WHITE = [M.marble, 0xf4eee3]
-/** Slender column at x,z standing on y. */
-function shaft(g, x, y, z, h, r, mat, { cap = r * 2.6, base = r * 1.8, metal = false, fine = true } = {}) {
-  g.at(x, y, z, 0, () => {
-    g.use(...(metal ? SILVER : WHITE))
-    g.box(0, 0, 0, r * 2.9, base * 0.3, r * 2.9, { bevel: 0.006 })
-    g.lathe([[r * 1.4, base * 0.3], [r * 1.42, base * 0.48], [r * 1.2, base * 0.6], [r * 1.28, base * 0.78], [r * 1.05, base]], { seg: 16 })
-    g.use(...mat).lathe([[r, base], [r, base + (h - cap - base) * 0.5], [r * 0.9, h - cap]], { seg: 18, crease: 1 })
-    g.at(0, h - cap, 0, 0, () => {
-      if (!metal) return capital(g, r * 0.88, cap, r * 3.1, fine ? 0 : 1, { boss: false })
-      K.capital(g, r * 0.88, cap, 'basket', M.gilt, 1)
-      g.use(...GILT).lathe([[r * 0.92, -r * 0.5], [r * 1.12, -r * 0.45], [r * 1.12, -r * 0.1], [r * 0.95, 0]], { seg: 18 })
-    })
-  })
-}
-/** Closure slab from a to b (plan), standing on y: framed panel with lozenge and disc. */
-function closure(g, a, b, y, h, { mat = 'verde', frame = 'white', t = 0.12 } = {}) {
-  const l = hypot(b[0] - a[0], b[1] - a[1]), yaw = atan2(-(b[1] - a[1]), b[0] - a[0])
-  g.at((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, yaw, () => {
-    stone(g, mat)
-    g.box(0, 0.06, 0, l, h - 0.14, t * 0.7)
-    stone(g, frame)
-    g.box(0, 0, 0, l, 0.1, t * 1.3, { bevel: 0.01 })
-    g.box(0, h - 0.1, 0, l + 0.04, 0.1, t * 1.5, { bevel: 0.015 })
-    for (const s of [-1, 1]) {
-      g.box((s * (l - 0.1)) / 2, 0.08, 0, 0.1, h - 0.16, t * 1.1, { bevel: 0.01 })
-      g.at(0, h * 0.5, s * t * 0.36, s > 0 ? 0 : PI, () => {
-        const q = h * 0.26
-        g.lathe([[q, 0], [q * 0.98, 0.02], [q * 0.84, 0.02], [q * 0.82, 0]], { seg: 24 })
-      }, { pitch: PI / 2 })
-    }
-  })
-  g.collider(() => g.at((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, yaw, () => g.box(0, 0, 0, l, max(h, 0.9), t)))
-}
 /** Small silver tree of lamps, 1.25 m high. */
 const lampTree = (level) => (g) => {
   const h = 1.25
@@ -95,9 +64,18 @@ function ambo(m) {
       for (let k = 0; k < N; k++) {
         const a = pt(k), b = pt(k + 1), l = hypot(b[0] - a[0], b[1] - a[1])
         g.at((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, atan2(-(b[1] - a[1]), b[0] - a[0]), () => {
-          g.use(M.gilt, k % 2 ? 0xf6e6cc : 0xffffff).box(0, 0.05, 0, l + 0.02, 0.95, 0.07)
-          g.use(M.carved, 0xe9cf9c).box(0, 0.2, 0, l * 0.8, 0.62, 0.095)
-          g.use(...SILVER).box(0, 0.98, 0, l + 0.05, 0.08, 0.16, { bevel: 0.015 })
+          g.use(M.silver, 0xb4b6b8).box(0, 0.05, 0, l + 0.02, 0.95, 0.07)
+          for (const f of [-1, 1]) g.at(0, 0.53, f * 0.035, f > 0 ? 0 : PI, () => {
+            const e = l / 2 - 0.05
+            g.use(...GILT), bead(g, [[-e, -0.38], [e, -0.38], [e, 0.38], [-e, 0.38]], 0.03, 0.018, 0.001, { closed: true })
+            if (k % 2) return crux(g, 0.11, 0.002, { foot: 2, w0: 0.008, w1: 0.03, h: 0.016 }), leafy(g, -0.015, -0.3, 0.001, 0.13, 0.05, 2.2), leafy(g, 0.015, -0.3, 0.001, 0.13, 0.05, 0.94)
+            // A palmette rising from a stem.
+            bead(g, [[0, -0.33], [0, 0.02]], 0.02, 0.012, 0.001)
+            for (let i = -2; i <= 2; i++) leafy(g, 0, -0.02, 0.002, 0.27 - 0.03 * abs(i), 0.055, PI / 2 + i * 0.36)
+            for (const q of [-1, 1]) leafy(g, 0, -0.16, 0.002, 0.12, 0.05, PI / 2 + q * 1.05)
+          })
+          g.use(...SILVER)
+          g.box(0, 0.98, 0, l + 0.05, 0.08, 0.16, { bevel: 0.015 })
           g.box(0, 0, 0, l + 0.03, 0.08, 0.14)
           g.collider(() => g.box(0, 0, 0, l, 1.05, 0.12))
         })
@@ -147,7 +125,7 @@ function ambo(m) {
       for (let i = 0; i < 3; i++) {
         if (i === 1) continue
         const M2 = 4
-        for (let k = 0; k < M2; k++) closure(g, at(lerp(A[i] + 0.07, A[i + 1] - 0.07, k / M2)), at(lerp(A[i] + 0.07, A[i + 1] - 0.07, (k + 1) / M2)), 0.1, 1.05, { mat: k % 2 ? 'verde' : 'ros' })
+        for (let k = 0; k < M2; k++) closure(m, g, at(lerp(A[i] + 0.07, A[i + 1] - 0.07, k / M2)), at(lerp(A[i] + 0.07, A[i + 1] - 0.07, (k + 1) / M2)), 0.1, 1.05, { mat: k % 2 ? 'verde' : 'ros' })
       }
       for (const a of A) { const [x, zz] = at(a); tree(m, x, 5.3, zz) }
       for (const a of [(A[0] + A[1]) / 2, PI / 2, (A[2] + A[3]) / 2]) { const [x, zz] = at(a); g.at(x, 5.3, zz, PI / 2, () => K.cross(g, 1.0)) }
@@ -157,7 +135,7 @@ function ambo(m) {
   const z0 = z - rz * 0.93 - run - 0.9, z1 = TEMPLON.z + 0.75
   m.part('t-solea', IN, (g) => {
     const W = 1.45
-    slabs(g, -W, W, z1, z0, { y: 0.16, along: 'z', L: 2.2, W: 0.96, mat: 'pro' })
+    flags(g, -W, W, z1, z0, { y: 0.16, along: 'z', L: 2.2, W: 0.96, ways: [[[[0, -14], [0, -28]], 0.55, 1]] })
     stone(g, 'white')
     for (const s of [-1, 1]) g.box(s * (W + 0.05), 0, (z0 + z1) / 2, 0.36, 0.168, z0 - z1, { bevel: 0.01 })
     g.box(0, 0, z0 + 0.12, 2 * W + 0.4, 0.168, 0.3, { bevel: 0.01 })
@@ -165,7 +143,7 @@ function ambo(m) {
     for (const s of [-1, 1])
       for (let i = 0; i < N; i++) {
         const a = lerp(z0 - 0.1, z1 + 0.2, i / N), b = lerp(z0 - 0.1, z1 + 0.2, (i + 1) / N)
-        closure(g, [s * (W + 0.05), a - 0.1], [s * (W + 0.05), b + 0.1], 0.16, 1.0)
+        closure(m, g, [s * (W + 0.05), a - 0.1], [s * (W + 0.05), b + 0.1], 0.16, 1.0)
         stone(g, 'white').box(s * (W + 0.05), 0.16, a, 0.2, 1.08, 0.2, { bevel: 0.012 })
       }
     g.collider(() => g.box(0, 0, (z0 + z1) / 2, 2 * W + 0.4, 0.164, z0 - z1 + 0.3))
@@ -174,18 +152,13 @@ function ambo(m) {
 
 // ---------------------------------------------------------------- sanctuary
 
-function medallion(g, r, face = 0) {
-  // Chased silver disc with a bust.
-  g.lathe([[r, 0], [r, 0.03], [r * 0.9, 0.045], [r * 0.86, 0.025], [0, 0.025]], { seg: 16 })
-  g.ball(0, 0.03, -r * 0.22, r * 0.24, { seg: 10, sy: 0.35 })
-  g.ball(0, 0.03, r * 0.42, r * 0.5, { seg: 12, sy: 0.18 })
-}
+const BEMAWAYS = [[[[0, -26], [0, -31]], 0.7, 1], [[[0, -31], [3.2, -32], [3.2, -36.5], [0, -37.5]], 0.6, 0.8], [[[0, -31], [-3.2, -32], [-3.2, -36.5], [0, -37.5]], 0.6, 0.8]]
 function sanctuary(m, art) {
   const T = TEMPLON, Y = T.y, X = T.x, F = T.z, B = T.back
   m.part('t-bema-floor', { interior: true }, (g) => {
     // Raised floor with three steps before each of the three doors.
-    slabs(g, -X - 0.3, X + 0.3, -36.95, F + 0.3, { y: Y, along: 'x', L: 2.4, W: 1.1, mat: 'pro' })
-    slabs(g, -6.6, 6.6, -43.6, -36.95, { y: Y, along: 'x', L: 2.4, W: 1.1, mat: 'pro' })
+    flags(g, -X - 0.3, X + 0.3, -36.95, F + 0.3, { y: Y, along: 'x', L: 2.4, W: 1.1, ways: BEMAWAYS })
+    flags(g, -6.6, 6.6, -43.6, -36.95, { y: Y, along: 'x', L: 2.4, W: 1.1, ways: BEMAWAYS })
     stone(g, 'white')
     const out = [[X + 0.3, B], [X + 0.3, F + 0.3], [-X - 0.3, F + 0.3], [-X - 0.3, B]]
     g.sweep([[0, 0], [0.06, 0], [0.06, 0.08], [0.02, 0.12], [0.02, Y - 0.1], [0.06, Y - 0.06], [0.06, Y + 0.006], [0, Y + 0.006]], out, { y: 0, crease: 0.4 })
@@ -204,42 +177,29 @@ function sanctuary(m, art) {
   })
   m.part('t-templon', IN, (g) => {
     const cols = [[-X, F], [-4.05, F], [-1.35, F], [1.35, F], [4.05, F], [X, F], ...[-1, 1].flatMap((s) => [F - 1.35, F - 2.7, B].map((z) => [s * X, z]))]
-    for (const [x, z] of cols) shaft(g, x, Y, z, T.h, 0.17, SILVER, { metal: true, cap: 0.46 })
+    for (const [x, z] of cols) m.instance('s-column', x, Y, z)
     const y1 = Y + T.h, path = [[X, B - 0.1], [X, F], [-X, F], [-X, B - 0.1]]
     g.use(...SILVER).sweep([[-0.2, 0], [0.2, 0], [0.2, 0.12], [0.25, 0.15], [0.25, 0.55], [0.42, 0.68], [0.42, 0.78], [-0.42, 0.78], [-0.42, 0.68], [-0.25, 0.55], [-0.25, 0.15], [-0.2, 0.12], [-0.2, 0]], path, { y: y1, crease: 0.3 })
     g.use(...GILT).sweep([[0.42, 0.66], [0.44, 0.68], [0.44, 0.78], [0.42, 0.8]], path.slice().reverse(), { y: y1, crease: 0.3 })
     // Relief medallions: Christ over the doors, the Virgin, angels, prophets and apostles.
-    g.use(M.gilt, 0xffe2b0)
-    for (let i = -4; i <= 4; i++) for (const f of [-1, 1]) g.at(i * 1.5, y1 + 0.35, F + f * 0.26, f > 0 ? 0 : PI, () => medallion(g, i ? 0.17 : 0.2), { pitch: PI / 2 })
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) for (const f of [-1, 1]) g.at(s * X + f * 0.26, y1 + 0.35, F - 0.75 - i * 1.4, (f * PI) / 2, () => medallion(g, 0.17), { pitch: PI / 2 })
+    for (let i = -4; i <= 4; i++) for (const f of [-1, 1]) m.instance('s-medal', i * 1.5, y1 + 0.35, F + f * 0.262, f > 0 ? 0 : PI, { scale: i ? 0.9 : 1.05 })
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) for (const f of [-1, 1]) m.instance('s-medal', s * X + f * 0.262, y1 + 0.35, F - 0.75 - i * 1.4, (f * PI) / 2, { scale: 0.9 })
+    const e = 0.25
+    frieze(m, [-X - e, F], [X + e, F], y1 + 0.16, e), frieze(m, [X - e, F], [-X + e, F], y1 + 0.16, e)
+    for (const s of [-1, 1]) frieze(m, [s * X, s > 0 ? F + e : B - 0.1], [s * X, s > 0 ? B - 0.1 : F + e], y1 + 0.16, e), frieze(m, [s * X, s > 0 ? B - 0.1 : F - e], [s * X, s > 0 ? F - e : B - 0.1], y1 + 0.16, e)
     // Silver-plated closure slabs between the columns, leaving three doors.
     const slabG = (a, b) => {
-      const l = hypot(b[0] - a[0], b[1] - a[1]) - 0.34
-      g.at((a[0] + b[0]) / 2, Y, (a[1] + b[1]) / 2, atan2(-(b[1] - a[1]), b[0] - a[0]), () => {
-        g.use(...SILVER).box(0, 0.05, 0, l, 0.95, 0.1)
-        g.use(...GILT).box(0, 0.98, 0, l + 0.1, 0.09, 0.2, { bevel: 0.015 })
-        g.box(0, 0, 0, l + 0.1, 0.1, 0.18, { bevel: 0.01 })
-        g.use(M.gilt, 0xffdca0)
-        for (const f of [-1, 1]) {
-          g.at(0, 0.52, f * 0.05, f > 0 ? 0 : PI, () => {
-            g.lathe([[0.3, 0], [0.3, 0.02], [0.25, 0.025], [0.24, 0]], { seg: 24 })
-          }, { pitch: PI / 2 })
-          for (const e of [-1, 1]) g.at(0, 0.52, f * 0.065, 0, () => g.box(0, -0.2, 0, 0.05, 0.4, 0.02), { roll: e > 0 ? 0 : PI / 2 })
-        }
-        g.collider(() => g.box(0, 0, 0, l + 0.3, 1.08, 0.12))
-      })
+      const l = hypot(b[0] - a[0], b[1] - a[1]) - 0.36, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, yaw = atan2(-(b[1] - a[1]), b[0] - a[0]), long = l > 1.5
+      m.instance(long ? 's-slab' : 's-slab-short', x, Y, z, yaw, { scale: [l / (long ? 2.36 : 1.02), 1, 1] })
+      g.collider(() => g.at(x, Y, z, yaw, () => g.box(0, 0, 0, l + 0.3, 1.08, 0.12)))
     }
     slabG([-X, F], [-4.05, F]), slabG([-4.05, F], [-1.35, F]), slabG([1.35, F], [4.05, F]), slabG([4.05, F], [X, F])
     for (const s of [-1, 1]) slabG([s * X, F], [s * X, F - 1.35]), slabG([s * X, F - 2.7], [s * X, B])
     // Holy doors, half open, and hangings behind the wings.
     g.at(0, Y, F, 0, () => K.doors(g, 2.3, 1.35, { open: 1.35, mat: M.gilt, tint: 0xffe6bc, panels: 2, thick: 0.05 }))
-    const veil = (x0, x1, y0, y2, z, tint, folds) => {
-      for (const f of [0, 1]) g.use(M.cloth, tint).surf(round(abs(x1 - x0) * 14), 4, (u, v) => [lerp(x0, x1, u), lerp(y0, y2, v), z + 0.05 * sin(u * folds * TAU) * (1 - v * 0.55)], { flip: !!f, uv: (u, v) => [u * abs(x1 - x0) * 1.5, v * 3] })
-    }
-    for (const s of [-1, 1]) {
-      veil(s > 0 ? 0.72 : -1.18, s > 0 ? 1.18 : -0.72, Y + 0.25, y1 - 0.06, F - 0.12, 0x6d1f33, 4)
-      g.use(M.gilt).tube([[s * 0.7, y1 - 0.07, F - 0.12], [s * 1.2, y1 - 0.07, F - 0.12]], 0.015, { seg: 5 })
-    }
+    const Q = put(m), rod = (a, b, y) => g.use(...GILT).tube([[a[0], y, a[1]], [b[0], y, b[1]]], 0.016, { seg: 6 })
+    Q.pair(0, Y, F - 0.24, 0, 2.3, T.h - 0.5, { kind: 'purple', wide: 0.95 }), rod([-1.3, F - 0.24], [1.3, F - 0.24], Y + T.h - 0.48)
+    for (const s of [-1, 1]) Q.pair(s * (X - 0.02), Y, F - 2.02, (s * PI) / 2, 1.0, T.h - 0.5, { wide: 0.46 }), rod([s * (X - 0.02), F - 1.4], [s * (X - 0.02), F - 2.65], Y + T.h - 0.48)
     // Lamps and the great cross on top.
     g.at(0, y1 + 0.78, F, PI / 2, () => K.cross(g, 1.7))
     for (const x of [-5.4, -4.05, -2.7, -1.35, 1.35, 2.7, 4.05, 5.4]) tree(m, x, y1 + 0.78, F, 0.95)
@@ -280,7 +240,7 @@ function sanctuary(m, art) {
         for (const x of [-1.05, 1.05]) g.at(x, 1.01, -0.2, 0, () => { g.use(M.gilt).lathe([[0.1, 0], [0.09, 0.03], [0.02, 0.07], [0.03, 0.2], [0.018, 0.42], [0.06, 0.46]], { seg: 14 }); g.use(M.cloth, 0xf4e6c4).cyl(0, 0.46, 0, 0.02, 0.2, { seg: 8 }); g.use(M.flame, 0xffb45a).lathe([[0, 0.66], [0.011, 0.69], [0, 0.75]], { seg: 6 }) })
       })
       // Ciborium: four columns, four arches, an eight-sided spire, a globe and a cross.
-      for (const x of [-c, c]) for (const z of [-c, c]) shaft(g, x, 0.32, z, h, 0.15, SILVER, { metal: true, cap: 0.4 })
+      for (const x of [-c, c]) for (const z of [-c, c]) m.instance('s-column', x, Y + 0.32, az + z, 0, { scale: [0.88, h / 4.6, 0.88] })
       const y0 = 0.32 + h, r = c - 0.2, top = r + 0.42
       for (let k = 0; k < 4; k++)
         g.at(0, y0, 0, (k * PI) / 2, () => {
@@ -293,7 +253,14 @@ function sanctuary(m, art) {
           for (let i = 0; i < 16; i++) g.quad([arc[i][0], arc[i][1], o], [arc[i][0], arc[i][1], o - 0.4], [arc[i + 1][0], arc[i + 1][1], o - 0.4], [arc[i + 1][0], arc[i + 1][1], o])
           g.use(...GILT)
           for (const q of [r + 0.02, r + 0.14]) g.surf(16, 1, (u, v) => { const a = PI * (1 - u), w = lerp(q, q + 0.05, v); return [w * cos(a), 0.08 + w * sin(a), o + 0.018] })
-          g.at(0, top - 0.17, o + 0.02, 0, () => medallion(g, 0.13), { pitch: PI / 2 })
+          // Chased spandrels: a stem that climbs from the capital to the crown, with leaves; studs along the edge of the arch.
+          g.at(0, 0, o + 0.001, 0, () => {
+            for (const s of [-1, 1]) {
+              const st = Array.from({ length: 9 }, (_, i) => { const t = i / 8, a = lerp(0.12, 1.02, t), q = r + 0.34 + 0.05 * sin(t * 13) + 0.1 * sin(PI * t); return [s * q * cos(a), 0.08 + q * sin(a)] })
+              g.use(...GILT), bead(g, st, 0.03, 0.016)
+              for (let i = 1; i < 8; i++) { const a = atan2(st[i + 1][1] - st[i][1], st[i + 1][0] - st[i][0]); leafy(g, ...st[i], 0, 0.13, 0.055, a + (i % 2 ? 0.75 : -0.75)) }
+            }
+          })
         })
       g.at(0, y0 + top, 0, 0, () => {
         g.use(...SILVER).box(0, 0, 0, 2 * c + 0.86, 0.16, 2 * c + 0.86, { bevel: 0.03 })
@@ -301,7 +268,7 @@ function sanctuary(m, art) {
         const R0 = 1.92, H = 2.6
         for (let i = 0; i < 8; i++) {
           const a0 = (i - 0.5) * (PI / 4), a1 = (i + 0.5) * (PI / 4)
-          g.use(M.marble, i % 2 ? 0xc9ced4 : 0xb4bbc4)
+          g.use(M.silver, i % 2 ? 0xdfe1e2 : 0xc4c7ca)
           g.poly([[R0 * sin(a0), 0.16, R0 * cos(a0)], [R0 * sin(a1), 0.16, R0 * cos(a1)], [0, H, 0]])
           g.use(...GILT).tube([[R0 * sin(a1), 0.18, R0 * cos(a1)], [0, H, 0]], 0.03, { seg: 5, caps: false })
         }
@@ -309,7 +276,13 @@ function sanctuary(m, art) {
         g.at(0, H + 0.42, 0, PI / 2, () => K.cross(g, 1.15))
       })
       g.collider(() => { for (const x of [-c, c]) for (const z of [-c, c]) g.box(x, 0.3, z, 0.4, 3, 0.4) })
+      // The four veils of the altar, drawn back to the columns.
+      g.use(...GILT)
+      for (const s of [-1, 1]) g.tube([[-c, 0.32 + h - 0.42, s * c], [c, 0.32 + h - 0.42, s * c]], 0.015, { seg: 6 }), g.tube([[s * c, 0.32 + h - 0.42, -c], [s * c, 0.32 + h - 0.42, c]], 0.015, { seg: 6 })
     }))
+  for (let k = 0; k < 4; k++) put(m).pair(c * sin((k * PI) / 2), Y + 0.32, az + c * cos((k * PI) / 2), (k * PI) / 2, 2 * c - 0.34, h - 0.42, { kind: 'purple', wide: 1.15 })
+  // Friezes of silver above the arches.
+  for (let k = 0; k < 4; k++) { const a = (k * PI) / 2, o = c + 0.24, p = (u, v) => [u * cos(a) + v * sin(a), az - u * sin(a) + v * cos(a)]; frieze(m, p(-o, o), p(o, o), Y + 0.32 + h + c + 0.22 - 0.37, 0.001, 0.92), m.instance('s-medal', p(0, o)[0], Y + 0.32 + h + c + 0.03, p(0, o)[1], a, { scale: 0.8 }) }
   // Synthronon: seven steps round the apse with the patriarch's throne in the middle.
   m.part('t-synthronon', IN, (g) => {
     const cx = D.AZ, n = 7, r0 = 6.68, tr = 0.43, ri = 0.4
@@ -325,12 +298,25 @@ function sanctuary(m, art) {
     })
     g.at(0, Y + 5 * ri, -cx - r0 + 0.62, 0, () => {
       stone(g, 'por').box(0, 0, 0.1, 1.1, 0.5, 0.75, { bevel: 0.02 })
-      stone(g, 'white').box(0, 0, -0.32, 1.3, 1.85, 0.2, { bevel: 0.04 })
-      for (const s of [-1, 1]) g.box(s * 0.58, 0.45, 0.05, 0.14, 0.4, 0.7, { bevel: 0.03 })
+      // Silver throne, gilt in parts, as Paul the Silentiary has it; the pattern is conjecture.
+      stone(g, 'white').box(0, 0, -0.34, 1.34, 1.85, 0.16, { bevel: 0.04 })
+      g.at(0, 1.18, -0.255, 0, () => chased(g, 1.2, 1.26, 0))
+      for (const s of [-1, 1]) {
+        g.use(...DULL).box(s * 0.58, 0.45, 0.05, 0.14, 0.4, 0.7, { bevel: 0.03 })
+        g.use(...GILT).ball(s * 0.58, 0.9, 0.36, 0.06, { seg: 10 }), g.ball(s * 0.62, 1.98, -0.32, 0.07, { seg: 10 })
+        g.at(s * 0.652, 0.65, 0.05, (s * PI) / 2, () => (g.use(...SILVER), bead(g, [[-0.3, -0.15], [0.3, -0.15], [0.3, 0.15], [-0.3, 0.15]], 0.03, 0.018, 0, { closed: true }), crux(g, 0.11, 0.001)))
+      }
       g.use(M.gilt).box(0, 1.85, -0.32, 1.36, 0.08, 0.26, { bevel: 0.02 })
       g.at(0, 1.92, -0.32, PI / 2, () => K.cross(g, 0.5))
-      g.use(M.cloth, 0x6d1f33).box(0, 0.5, 0.1, 0.8, 0.09, 0.62, { bevel: 0.04 })
+      g.use(M.cloth, 0x6d1f33).box(0, 0.5, 0.1, 0.9, 0.09, 0.62, { bevel: 0.04 })
+      g.use(...GILT).box(0, 0.535, 0.1, 0.915, 0.02, 0.635, { bevel: 0.006 })
     })
+    // Long cushions on the priests' bench, to both sides of the throne.
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const y = Y + 6 * ri, r = r0 - tr * 1.45, a0 = 0.2 + i * 0.27, a1 = a0 + 0.24, p = [[-0.17, 0.002], [-0.2, 0.04], [-0.16, 0.085], [0, 0.1], [0.16, 0.085], [0.2, 0.04], [0.17, 0.002]]
+      g.use(M.cloth, [0x7a2436, 0x5b2450, 0x7a2436][i])
+      g.surf(8, 6, (u, v) => { const a = s * lerp(a0, a1, u), q = v * 6, j = min(5, floor(q)), k = [lerp(p[j][0], p[j + 1][0], q - j), lerp(p[j][1], p[j + 1][1], q - j)], e = 1 - 0.35 * abs(2 * u - 1) ** 8; return [(r + s * k[0]) * sin(a), y + k[1] * e, -cx - (r + s * k[0]) * cos(a)] })
+    }
     g.collider(() => { for (let i = 0; i < n; i++) { const r = r0 - (n - 1 - i) * tr, y = Y + (i + 1) * ri; g.lathe([[r - tr, y - ri], [r - tr, y], [r + 0.1, y]], { z: -cx, seg: 14, start: PI / 2, sweep: PI, flip: true }) } })
   })
 }
@@ -338,31 +324,22 @@ function sanctuary(m, art) {
 function metatorion(m) {
   m.part('t-metatorion', IN, (g) => {
     const x0 = 23.0, x1 = 28.6, z0 = -35.4, z1 = -32.9 + 0.2, y = 0.2, h = 3.6, zf = -32.55
-    stone(g, 'por').box((x0 + x1) / 2, 0, (z0 + zf) / 2, x1 - x0 + 0.3, y, zf - z0 + 0.3, { bevel: 0.02 })
-    g.collider(() => g.box((x0 + x1) / 2, 0, (z0 + zf) / 2, x1 - x0 + 0.3, y, zf - z0 + 0.3))
+    stone(g, 'por').box((x0 + x1) / 2, 0, (z0 + zf) / 2, x1 - x0 + 0.44, y, zf - z0 + 0.44, { bevel: 0.02 })
+    g.collider(() => g.box((x0 + x1) / 2, 0, (z0 + zf) / 2, x1 - x0 + 0.44, y, zf - z0 + 0.44))
     const xs = [x0, lerp(x0, x1, 0.33), lerp(x0, x1, 0.67), x1]
     for (const x of xs) m.instance('c-meta', x, y, zf)
     for (const x of [x0, x1]) m.instance('c-meta', x, y, z0 + 0.1)
-    closure(g, [xs[0] + 0.1, zf], [xs[1] - 0.1, zf], y, 1.0, { mat: 'por' })
-    closure(g, [xs[2] + 0.1, zf], [xs[3] - 0.1, zf], y, 1.0, { mat: 'por' })
+    closure(m, g, [xs[0] + 0.1, zf], [xs[1] - 0.1, zf], y, 1.0, { mat: 'por' })
+    closure(m, g, [xs[2] + 0.1, zf], [xs[3] - 0.1, zf], y, 1.0, { mat: 'por' })
     g.use(M.gilt, 0xffecc8).sweep([[-0.15, 0], [0.15, 0], [0.15, 0.2], [0.25, 0.28], [0.25, 0.36], [-0.25, 0.36], [-0.25, 0.28], [-0.15, 0.2], [-0.15, 0]], [[x1, z0], [x1, zf], [x0, zf], [x0, z0]], { y: y + h, crease: 0.3 })
-    const drape = (a, b, tint) => {
-      const l = hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
-      for (const f of [false, true]) g.use(M.cloth, tint).surf(round(l * 14), 6, (u, v) => { const w = 0.055 * sin(u * l * 11) * (1.1 - v * 0.6); return [lerp(a[0], b[0], u) + n[0] * w, lerp(y + 0.04, y + h - 0.03, v), lerp(a[1], b[1], u) + n[1] * w] }, { flip: f, uv: (u, v) => [u * l * 1.6, v * h] })
-    }
-    drape([x0, z0], [x0, zf - 0.12], 0x5c1b3c)
-    drape([x1, zf - 0.12], [x1, z0], 0x5c1b3c)
-    drape([xs[0] + 0.12, zf - 0.16], [xs[0] + 0.75, zf - 0.16], 0x6d2147)
-    drape([xs[3] - 0.75, zf - 0.16], [xs[3] - 0.12, zf - 0.16], 0x6d2147)
-    // Throne with footstool.
-    g.at((x0 + x1) / 2, y, z0 + 0.75, 0, () => {
-      g.use(M.gilt).box(0, 0.12, 0, 0.95, 0.4, 0.7, { bevel: 0.02 })
-      g.box(0, 0.12, -0.34, 1.05, 1.75, 0.1, { bevel: 0.04 })
-      for (const s of [-1, 1]) g.box(s * 0.47, 0.5, 0.02, 0.09, 0.3, 0.68, { bevel: 0.03 }), g.ball(s * 0.47, 1.95, -0.34, 0.07, { seg: 10 })
-      g.use(M.cloth, 0x7a2440).box(0, 0.52, 0.02, 0.8, 0.1, 0.62, { bevel: 0.045 })
-      stone(g, 'por').box(0, 0, 0.55, 0.9, 0.14, 0.4, { bevel: 0.02 })
-      g.collider(() => g.box(0, 0, 0, 1.0, 1.2, 0.9))
-    })
+    const Q = put(m), rod = (a, b) => g.use(...GILT).tube([[a[0], y + h - 0.06, a[1]], [b[0], y + h - 0.06, b[1]]], 0.015, { seg: 6 })
+    for (const s of [0, 1]) for (let i = 0; i < 3; i++) Q.at('q-hang-purple', s ? x1 : x0, y + 0.03, lerp(z0 + 0.2, zf - 0.2, (i + 0.5) / 3), s ? -PI / 2 : PI / 2, { scale: [0.82, (h - 0.1) / 3, 1] })
+    for (const x of [x0, x1]) rod([x, z0], [x, zf])
+    Q.pair((xs[1] + xs[2]) / 2, y, zf - 0.17, 0, xs[2] - xs[1] - 0.2, h - 0.1, { kind: 'purple', wide: 0.8 }), rod([xs[1], zf - 0.17], [xs[2], zf - 0.17])
+    Q.at('q-carpet', (x0 + x1) / 2, y, z0 + 1.75, 0)
+    Q.solid('q-seat', (x0 + x1) / 2, y, z0 + 0.62, 0, 1.0, 1.2, 0.9)
+    Q.solid('q-chest', x1 - 0.72, y, z0 + 0.45, 0, 1.15, 0.7, 0.56)
+    Q.solid('q-book', x0 + 0.8, y, z0 + 1.0, 0.7, 0.62, 1.3, 0.5)
   })
 }
 
@@ -393,8 +370,12 @@ function lamps(m) {
   m.lamp(0, 2.6, -33.7, 4)
 }
 export function fittings(m, art) {
+  metalwork(m)
+  wares(m)
   ambo(m)
   sanctuary(m, art)
   metatorion(m)
   lamps(m)
+  places(m)
+  trims(m)
 }

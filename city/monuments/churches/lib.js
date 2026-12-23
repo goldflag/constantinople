@@ -2,6 +2,7 @@
 import { M } from '../../kit/materials.js'
 import { PI, TAU, abs, atan2, ceil, clamp, cos, floor, hypot, lerp, max, min, pow, random, round, sin, smooth, sqrt } from '../../kit/geom.js'
 import * as P from '../../kit/parts.js'
+import * as K from '../../kit/columns.js'
 import { Painter } from './paint.js'
 
 // ------------------------------------------------------------------ placing repeated pieces from inside a part
@@ -161,6 +162,7 @@ export function bentWall(g, r, a0, a1, y, h, t, openings = [], { step = 0.8, mat
 
 /** Pair of wooden door leaves as a shared piece, standing in the opening w × h. */
 export function leaves(m, g, w, h, z, open = 1.35, { mat = M.planks, tint = 0xa8825c, ...o } = {}) {
+  if (abs(open) < 0.05) doorBack(g, w, h, z, mat, tint)
   if (g.level) return
   // One leaf hinged at x = 0 and reaching to −x serves for both sides and every angle.
   const big = w > 1.65, W = big ? 1.1 : 0.6, H = big ? 3.6 : 2.4, name = `leaf-${big ? 'large' : 'small'}-${mat}`
@@ -174,7 +176,7 @@ export function leaves(m, g, w, h, z, open = 1.35, { mat = M.planks, tint = 0xa8
       for (const f of [-1, 1]) for (let i = 0; i < n; i++) {
         const y = i * ph + ph * 0.12, d = (f * T) / 2
         q.box(x, y, d, l * 0.78, ph * 0.76, 0.035, { bevel: 0.014 }).box(x, y + ph * 0.09, d + f * 0.012, l * 0.6, ph * 0.58, 0.035, { bevel: 0.014 })
-        q.box(x, y + ph * 0.18, d + f * 0.03, l * 0.055, ph * 0.4, 0.022, { bevel: 0.006 }).box(x, y + ph * 0.42, d + f * 0.03, l * 0.3, l * 0.055, 0.022, { bevel: 0.006 })
+        q.box(x, y + ph * 0.18, d + f * 0.03, l * 0.055, ph * 0.4, 0.022).box(x, y + ph * 0.42, d + f * 0.03, l * 0.3, l * 0.055, 0.022)
       }
       if (s) q.collider(() => q.box(x, 0, 0, l, H, 0.1))
     }
@@ -186,8 +188,19 @@ export function leaves(m, g, w, h, z, open = 1.35, { mat = M.planks, tint = 0xa8
   put(m, g, name, -w / 2, 0, z, PI + open, { scale: sc, tint })
 }
 
+/**
+ * Board inside the thickness of a pair of closed leaves. The leaves stop a centimetre short of each other, of the lintel and of the sill, and the
+ * sun throws a sharp line through such a joint across the dark floor. The board overlaps the opening all round and shows only as a dark joint.
+ */
+export function doorBack(g, w, h, z, mat = M.planks, tint = 0xa8825c) {
+  const s = g.solid
+  g.solid = false
+  g.use(mat, shadeOf(tint, 0.55)).box(0, -0.03, z, w + 0.05, h + 0.07, 0.03, { bevel: 0 })
+  g.solid = s
+}
+
 /** Pierced marble window slab, w wide, h to the springing, with real openings that let the light through. Origin: middle of the sill. */
-export function transenna(m, w, h, { arch = 1, kind = 'round', cell = 0.27, mat = M.marble, tint = 0xf0ead9 } = {}) {
+export function transenna(m, w, h, { arch = 1, kind = 'round', cell = min(0.27, (w - 0.08) / 3), mat = M.marble, tint = 0xf0ead9 } = {}) {
   const name = `transenna-${kind}-${w.toFixed(2)}x${h.toFixed(2)}-${arch}`
   return need(m, name, () => {
     const W = w / 2, top = (x) => h + (arch ? W * arch * sqrt(max(0, 1 - (x / W) ** 2)) : 0)
@@ -246,17 +259,69 @@ export function sill(g, o, { z = 0, h = 0.12, out = 0.09, mat = M.marble } = {})
   if (g.level) return
   soft(g, () => g.with(mat, 0xe9e2d2, () => g.box(o.x, o.y - h, z + out / 2 - 0.15, o.w + 0.3, h, out + 0.3, { skip: 'back bottom' })))
 }
+/** Skin of a window reveal in the material of the room, from depth z0 (the pane) to z1 (inner face), with a marble sill. */
+export function lining(g, o, z0, z1, mat, { e = 0.012, slab = true } = {}) {
+  if (g.level || z0 - z1 < 0.06) return
+  const W = o.w / 2 - e, n = o.arch ? 9 : 0, l = [[o.x + W, o.y], [o.x + W, o.y + o.h]]
+  for (let i = 1; i < n; i++) l.push([o.x + W * cos((PI * i) / n), o.y + o.h + W * o.arch * sin((PI * i) / n)])
+  if (!o.arch) l[1][1] -= e
+  l.push([o.x - W, l[1][1]], [o.x - W, o.y])
+  soft(g, () => g.with(...[].concat(mat), () => {
+    for (let i = 0; i < l.length - 1; i++) { const [a, b] = [l[i], l[i + 1]]; g.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]) }
+    if (slab) g.use(M.marble, 0xe9e2d2).box(o.x, o.y - 0.035, (z0 + z1) / 2 - 0.02, 2 * W, 0.05, z0 - z1 + 0.04, { skip: 'bottom' })
+  }))
+}
+/** Open scaffold holes in a masonry wall of the local XY plane, from y0 to y + h, clear of the given openings. */
+export function putlogHoles(g, len, y0, h, topline, holes, y = 0) {
+  const r = random(round(len * 613) + round((y0 + h) * 97)), n = floor((len - 0.9) / 2.3) + 1, top = (x) => { if (!topline) return y + h; for (let i = 0; i < topline.length - 1; i++) { const [a, b] = [topline[i], topline[i + 1]]; if (x >= a[0] && x <= b[0]) return lerp(a[1], b[1], (x - a[0]) / max(1e-6, b[0] - a[0])) } return y0 }
+  if (len < 1.6) return
+  soft(g, () => g.with(M.dirt, 0x1c1713, () => {
+    for (let q = y0; q < y0 + h + 12; q += 1.65) for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * (len / n) + (r() - 0.5) * 0.3, v = q + (r() - 0.5) * 0.07, s = 0.055 + r() * 0.02
+      if (r() < 0.22 || top(x) < v + 0.6 || holes.some((o) => { const d = abs(x - o.x); return d < o.w / 2 && v > o.y - 0.3 && v < o.y + o.h + (o.arch ? (o.w / 2) * o.arch * sqrt(max(0, 1 - (d / (o.w / 2)) ** 2)) : 0) })) continue
+      g.quad([x - s, v - s, 0.004], [x + s, v - s, 0.004], [x + s, v + s, 0.004], [x - s, v + s, 0.004])
+    }
+  }))
+}
+/** Projecting base course of squared stones along a wall, from x0 to x1, with a sloping top. */
+export function baseCourse(g, x0, x1, y, h, { out = 0.07, mat = M.ashlar, tint = 0xe6dac6 } = {}) {
+  if (g.level) return
+  soft(g, () => g.with(mat, tint, () => {
+    const n = max(1, round((x1 - x0) / 1.4)), w = (x1 - x0) / n, r = random(round((x1 - x0) * 977) + round(h * 100))
+    for (let i = 0; i < n; i++) {
+      const a = x0 + i * w, b = a + w, z = out + (r() - 0.5) * 0.016, t = y + h + (r() - 0.5) * 0.02, e = 0.008
+      g.use(mat, shadeOf(tint, 0.9 + 0.14 * r()))
+      g.quad([a + e, y - 0.12, z], [b - e, y - 0.12, z], [b - e, t - 0.05, z], [a + e, t - 0.05, z]).quad([a + e, t - 0.05, z], [b - e, t - 0.05, z], [b, t, 0], [a, t, 0])
+      if (!i) g.quad([a + e, y - 0.12, 0], [a + e, y - 0.12, z], [a + e, t - 0.05, z], [a, t, 0])
+      if (i === n - 1) g.quad([b - e, y - 0.12, z], [b - e, y - 0.12, 0], [b, t, 0], [b - e, t - 0.05, z])
+    }
+    g.use(mat, shadeOf(tint, 0.55)).quad([x0, y - 0.12, out - 0.03], [x1, y - 0.12, out - 0.03], [x1, y + h - 0.06, out - 0.03], [x0, y + h - 0.06, out - 0.03])
+  }))
+}
 /**
  * Masonry wall with stepped recessed arches (the interior vaults drawn on the outside).
  * bays: [{ x, w, y, h, arch = 1, steps = 2, windows: [o…] }], openings run through everything (doors). Other options as in g.wall.
+ * A bay wider than its wall is narrowed to fit. ends: draw the two end faces (not needed where another wall runs on at the corner).
+ * putlogs: small square holes where the beams of the masons' scaffold sat, left open as on most Byzantine walls.
+ * line: material of the window reveals behind the panes, as seen from the room (default: mats.back). socle: height of a projecting base course.
  */
-export function facade(m, g, { len, y, h, t = 0.8, bays = [], openings = [], step = 0.13, topline, mats = {}, arches = true, glass = true, back, archTint = 0xf2dccb, sills = true, seg = 12 }) {
+export function facade(m, g, { len, y, h, t = 0.8, bays = [], openings = [], step = 0.13, topline, mats = {}, arches = true, glass = true, back, archTint = 0xf2dccb, sills = true, seg = 12, ends = true, line = mats.back, socle = 0, putlogs = !mats.front && [M.brick, M.bands, M.ashlar, M.rubble].includes(g.id) }) {
+  bays = bays.map((b) => { const room = 2 * min(b.x, len - b.x) - 0.16, cut = b.w - room; return cut > 0 ? { ...b, w: room, h: b.h + (cut / 2) * (b.arch ?? 1) } : b })
   const N = max(0, ...bays.map((b) => b.steps ?? 2)), solid = g.solid
+  // One layer of the wall. Without end faces only the top edge is drawn.
+  const layer = (own, list, o) => {
+    if (ends) return g.wall(len, y, h, own, list, o)
+    const cur = [g.id, g.rgb, g.wear], top = topline ?? [[0, y + h], [len, y + h]]
+    g.wall(len, y, h, own, list, { ...o, caps: false })
+    if (o.mats.top) g.use(...[].concat(o.mats.top))
+    for (let i = 0; i < top.length - 1; i++) { const [a, b] = [top[i], top[i + 1]]; g.quad([a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], -own], [a[0], a[1], -own]) }
+    ;[g.id, g.rgb, g.wear] = cur
+  }
   if (solid) g.collider(() => g.wall(len, y, h, t, openings, { topline, seg: 4 }))
   g.solid = false
   if (g.level) {
     const list = bays.flatMap((b) => b.windows ?? [])
-    g.wall(len, y, h, t, g.level === 1 ? [...openings, ...list] : openings, { topline, mats, seg: 6 })
+    layer(t, g.level === 1 ? [...openings, ...list] : openings, { topline, mats, seg: 6 })
     if (g.level === 2) darkWindows(g, list)
     g.solid = solid
     return
@@ -270,7 +335,7 @@ export function facade(m, g, { len, y, h, t = 0.8, bays = [], openings = [], ste
     }
     const last = k === N, own = last ? t - N * step : step
     g.at(0, 0, -k * step, () => {
-      g.wall(len, y, h, own, list, { topline, mats: last ? mats : { ...mats, back: mats.front }, seg })
+      layer(own, list, { topline, mats: last ? mats : { ...mats, back: mats.front }, seg })
       if (arches) for (const b of bays) if (k < (b.steps ?? 2)) voussoirs(g, { x: b.x, y: b.y ?? y, w: b.w - 2 * k * step * 1.15, h: b.h, arch: b.arch ?? 1 }, { w: 0.3, tint: archTint, hood: k === 0 && b.hood !== false, d: 0.12, seg: 16 })
     })
   }
@@ -281,6 +346,15 @@ export function facade(m, g, { len, y, h, t = 0.8, bays = [], openings = [], ste
       if (sills && o.y > y + 0.3) sill(g, o, { z })
     }
     if (glass) glaze(m, g, (b.windows ?? []).filter((o) => o.glass !== false && o.y > y + 0.3), z - 0.22)
+    if (line) for (const o of b.windows ?? []) lining(g, o, z - 0.24, -t, line)
+  }
+  if (putlogs) putlogHoles(g, len, y + max(1.5, socle + 1), h, topline, [...bays.map((b) => ({ x: b.x, w: b.w + 0.7, y: b.y ?? y, h: b.h + 0.35, arch: b.arch ?? 1 })), ...openings.map((o) => ({ ...o, w: o.w + 1, h: o.h + 0.7 }))], y)
+  if (socle) {
+    const cuts = openings.filter((o) => o.y < y + socle).map((o) => [o.x - o.w / 2 - 0.24, o.x + o.w / 2 + 0.24]).sort((a, b) => a[0] - b[0])
+    let x = 0
+    for (const [a, b] of [...cuts, [len, len]]) { if (a - x > 0.08) baseCourse(g, x, a, y, socle); x = max(x, b) }
+    // It runs on in front of the recesses and ends there in a sloping ledge.
+    for (const b of bays) if ((b.y ?? y) < y + socle && !openings.some((o) => abs(o.x - b.x) < (o.w + b.w) / 2 && o.y < y + socle)) { const q = -(b.steps ?? 2) * step, e = b.w / 2; g.use(M.ashlar, 0xd6cab6).quad([b.x - e, y + socle - 0.01, 0.004], [b.x + e, y + socle - 0.01, 0.004], [b.x + e, y + socle + 0.03, q], [b.x - e, y + socle + 0.03, q]) }
   }
   g.solid = solid
 }
@@ -299,11 +373,12 @@ export function doorframe(g, w, h, { f = 0.32, depth = 0.8, mat = M.marble, tint
   g.quad([-w / 2 + q, 0, 0], [-w / 2 + q, 0, -depth], [-w / 2 + q, h, -depth], [-w / 2 + q, h, 0])
   g.quad([w / 2 - q, 0, -depth], [w / 2 - q, 0, 0], [w / 2 - q, h, 0], [w / 2 - q, h, -depth])
   g.quad([-w / 2, h - q, 0], [-w / 2, h - q, -depth], [w / 2, h - q, -depth], [w / 2, h - q, 0])
-  if (crown) for (const [z, a] of back ? [[0, 0], [-depth, PI]] : [[0, 0]]) g.at(0, h + f, z, a, () => g.sweep(P.prof('cornice', f * 0.8, f * 0.75), [[-w / 2 - f, 0], [w / 2 + f, 0]]).sweep(P.prof('cornice', f * 0.8, f * 0.75), [[-w / 2 - f, -0.02], [-w / 2 - f, 0]], { caps: false }))
+  if (crown) for (const [z, a] of back ? [[0, 0], [-depth, PI]] : [[0, 0]]) g.at(0, h + f, z, a, () => g.sweep(P.prof('cornice', f * 0.8, f * 0.75), [[-w / 2 - f, -0.04], [-w / 2 - f, 0], [w / 2 + f, 0], [w / 2 + f, -0.04]], { caps: false }))
   g.use(M.marble, 0xe3dac8)
   // Threshold hollowed by feet.
   g.surf(10, 2, (u, v) => [(u - 0.5) * w * 1.02, 0.045 - wear * sin(PI * u) ** 2 * (0.6 + 0.4 * sin(PI * v)), 0.06 - (depth + 0.12) * v])
-  g.quad([-w / 2, -0.1, 0.06], [w / 2, -0.1, 0.06], [w / 2, 0.02, 0.06], [-w / 2, 0.02, 0.06])
+  // Its two faces follow the worn edge: open below, the sunlit ground outside would shine in as a bright line at the foot of the door.
+  for (const [k, z] of [[1, 0.06], [-1, -depth - 0.06]]) g.surf(10, 1, (u, v) => [k * (u - 0.5) * w * 1.02, lerp(-0.1, 0.045 - wear * 0.6 * sin(PI * u) ** 2, v), z])
   g.solid = solid
 }
 
@@ -364,6 +439,8 @@ export function pendentives(g, y, r, seg, rows = 10) {
     return [px, y + sqrt(max(0, 2 * r * r - px * px - pz * pz)), pz]
   }, { flip: true }))
 }
+/** Closes the hair of light between the top of the pendentives (radius r, height y) and the many-sided foot of the drum: a ring facing down, just above the joint. */
+export const domeFoot = (g, y, r, seg = 48) => g.surf(seg, 1, (u, v) => { const a = u * TAU, q = lerp(r - 0.004, r + 0.45, v); return [q * sin(a), y + 0.006, q * cos(a)] })
 /** A flat roof slope with no underside, for roofs that lie close over a vault. Corners as in g.tiles. */
 export const slope = (g, a, b, c, d) => {
   const l = (p, q) => hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), W = l(a, b), H = max(l(a, d), l(b, c))
@@ -401,9 +478,10 @@ export const shadeOf = (c, k) => [16, 8, 0].reduce((s, b) => s | (clamp(round(((
  * Drum and dome over the circle of inner radius r, springing at y. Every opening is real.
  * n windows; sides: 0 round, else polygon; h window zone height; t wall thickness; ripple: eaves waving over the window arches;
  * shell: outer cap rise factor; lobes: umbrella dome inside. inner / outer: [material, tint].
- * Draws the masonry with g (outer) and gi (interior faces).
+ * Draws the masonry with g (outer) and gi (interior faces). tight: the flat back of a many-sided wall stays behind the round skin inside (without it
+ * strips of brick show under and over the windows), and a ring closes the joint between skin and dome.
  */
-export function drumDome(m, g, gi, { x = 0, z = 0, y = 0, r, n = 8, h = 2.4, t = 0.7, w = null, sides = n, ripple = 0, outer = [M.brick, 0xf0dccc], inner = [M.goldmosaic, 0xffffff], cap = [M.lead, 0xffffff], colonnettes = true, rise = 1, shell = 0.9, lobes = 0, sillY = 0.25, seg = null, cross = 1.1, glass = 'round', toothed = true, innerRise = 1, marbleShafts = false, ribs = 0, wh = null } = {}) {
+export function drumDome(m, g, gi, { x = 0, z = 0, y = 0, r, n = 8, h = 2.4, t = 0.7, w = null, sides = n, ripple = 0, outer = [M.brick, 0xf0dccc], inner = [M.goldmosaic, 0xffffff], cap = [M.lead, 0xffffff], colonnettes = true, rise = 1, shell = 0.9, lobes = 0, sillY = 0.25, seg = null, cross = 1.1, glass = 'round', toothed = true, innerRise = 1, marbleShafts = false, ribs = 0, wh = null, tight = false } = {}) {
   const R = (r + t) / (sides ? cos(PI / sides) : 1), ap = r + t
   const side = sides ? 2 * R * sin(PI / sides) : (TAU * ap) / n
   w ??= min(1.25, side * 0.42)
@@ -437,7 +515,7 @@ export function drumDome(m, g, gi, { x = 0, z = 0, y = 0, r, n = 8, h = 2.4, t =
           const big = { x: side / 2, y: 0, w: min(side * 0.74, w + 0.5), h: sillY + wh + 0.02, arch: 1 }
           g.wall(side, 0, h, deep, win ? [big] : [{ ...big, back: false, depth: deep - 0.02 }], { topline: top, seg: 10 })
           voussoirs(g, big, { w: min(0.26, (side - big.w) / 2), d: 0.1, tint: outer[1], seg: 10 })
-          g.at(0, 0, -deep, () => { g.wall(side, 0, h, t - deep + 0.02, win ? [o(side / 2)] : [], { seg: 10, caps: false }); if (win) voussoirs(g, o(side / 2), { w: 0.22, d: 0.1, tint: outer[1], seg: 10 }) })
+          g.at(0, 0, -deep, () => { g.wall(side, 0, h, t - deep + (tight ? -0.05 : 0.02), win ? [o(side / 2)] : [], { seg: 10, caps: false }); if (win) { voussoirs(g, o(side / 2), { w: 0.22, d: 0.1, tint: outer[1], seg: 10 }); lining(g, o(side / 2), -0.22, deep - t - 0.01, inner) } })
           if (win && glass) glaze(m, g, o(side / 2), -deep - 0.2, { kind: glass })
         }))
         if (colonnettes) {
@@ -452,7 +530,7 @@ export function drumDome(m, g, gi, { x = 0, z = 0, y = 0, r, n = 8, h = 2.4, t =
       }
     } else {
       const list = Array.from({ length: n }, (_, i) => o((i + 0.5) * side))
-      bentWall(g, ap, -PI / n, TAU - PI / n, 0, h, t - 0.01, list, { step: max(0.5, ap * 0.12), mats: { front: outer, reveal: outer, back: inner } })
+      bentWall(g, ap, -PI / n, TAU - PI / n, 0, h, t - 0.01, list, { step: max(0.5, ap * 0.12), mats: { front: outer, reveal: tight ? inner : outer, back: inner } })
       for (let i = 0; i < n; i++) g.at(0, 0, 0, (i / n) * TAU, () => g.at(0, 0, ap - 0.03, () => { voussoirs(g, { ...o(0) }, { w: 0.24, d: 0.1, tint: outer[1] }); if (glass) glaze(m, g, o(0), -0.3, { kind: glass }) }))
     }
     // Eaves.
@@ -492,6 +570,7 @@ export function drumDome(m, g, gi, { x = 0, z = 0, y = 0, r, n = 8, h = 2.4, t =
       const list = Array.from({ length: n }, (_, i) => o(((i + 0.5) / n) * TAU * r))
       skin(gi.use(...inner), r, -PI / n, TAU - PI / n, 0, h, list, { step: r * 0.14, inside: true, arcs: gi.level ? 5 : 10 })
     }
+    if (tight) gi.use(...inner).surf(gi.level ? 24 : S, 1, (u, v) => { const a = -u * TAU, q = r + 0.035; return [q * sin(a), h - 0.12 + 0.3 * v, q * cos(a)] }, { uv: (u, v) => [u * TAU * r, v * 0.3] })
     gi.use(...inner)
     if (lobes) gi.surf(lobes * 8, 14, (u, v) => { const a = u * TAU, e = v * (PI / 2), s = abs(sin((a * lobes) / 2 + PI / 2)), q = r * cos(e) * (1 - 0.03 * smooth(0, 0.2, v)) * (1 + 0.075 * (s - 0.45) * smooth(0, 0.12, v)); return [q * sin(a), h + r * innerRise * sin(e), q * cos(a)] }, { flip: true, uv: (u, v) => [u * TAU * r, v * r * 1.57] })
     else gi.dome(0, h, 0, r, { seg: gi.level ? 24 : S, rows: gi.level ? 7 : round(S / 4), rise: innerRise })
@@ -507,7 +586,7 @@ export function drumDome(m, g, gi, { x = 0, z = 0, y = 0, r, n = 8, h = 2.4, t =
  * Apse opening towards local −Z from the chord z = 0 (model frame: put it with g.at so that −Z is outwards… it already is).
  * r inner radius, sides 3, 5 or 7 outside (0 = round), y floor, h springing of the conch, windows per side with sill wy, width ww, height wh.
  */
-export function apse(m, g, gi, { x = 0, z = 0, y = 0, r, h, t = 0.8, sides = 3, windows = null, outer = [M.brick, 0xf0dccc], inner = [M.marble, 0xffffff], conch = [M.goldmosaic, 0xffffff], roofMat = [M.rooftile, 0xffffff], roofRise = null, deep = 0.12, teeth = true, base = 0, stilt = 0, niches = false, glass = 'round', seg = 48, parapetH = 0.5 } = {}) {
+export function apse(m, g, gi, { x = 0, z = 0, y = 0, r, h, t = 0.8, sides = 3, windows = null, outer = [M.brick, 0xf0dccc], inner = [M.marble, 0xffffff], conch = [M.goldmosaic, 0xffffff], roofMat = [M.rooftile, 0xffffff], roofRise = null, deep = 0.12, teeth = true, base = 0, stilt = 0, niches = false, glass = 'round', seg = 48, parapetH = 0.5, socle = 0 } = {}) {
   const ap = r + t, R = sides ? ap / cos(PI / 2 / sides) : ap, H = h + parapetH
   const W = windows ?? { y: 1.6, w: 0.9, h: 1.4 }
   g?.at(x, y, z - stilt, PI, () => {
@@ -520,7 +599,8 @@ export function apse(m, g, gi, { x = 0, z = 0, y = 0, r, h, t = 0.8, sides = 3, 
         const bay = { x: len / 2, w: bw, y: base, h: W.y + W.h - base + 0.12, steps: deep > 0.1 ? 2 : 1, windows: k ? [o] : [] }
         g.use(...outer)
         g.at(a[0], 0, a[1], -atan2(b[1] - a[1], b[0] - a[0]), () => {
-          facade(m, g, { len, y: base, h: H - base, t: i % 2 || sides === 3 ? t * 0.98 : t * 0.98, bays: [bay], archTint: outer[1], glass: false, step: deep, seg: 10 })
+          facade(m, g, { len, y: base, h: H - base, t: t * 0.98, bays: [bay], archTint: outer[1], glass: false, step: deep, seg: 10, ends: false, socle: base ? 0 : socle })
+          if (k) lining(g, o, -t * 0.75 - 0.02, -t, inner)
           if (k && glass) glaze(m, g, o, -t * 0.75, { kind: glass })
           if (niches) for (const s of [-1, 1]) { }
         })
@@ -554,7 +634,7 @@ export function apse(m, g, gi, { x = 0, z = 0, y = 0, r, h, t = 0.8, sides = 3, 
     const list = []
     for (let i = 0; i < n; i++) if (W.only ? W.only.includes(i) : true) list.push({ x: sides ? (i + 0.5) * step : (L * (i + 1)) / (n + 1), y: W.y, w: W.w, h: W.h, arch: 1 })
     skin(gi.use(...inner), r, -PI / 2, PI / 2, 0, h, list, { step: max(0.25, r * 0.1), inside: true, arcs: gi.level ? 5 : 10 })
-    gi.use(...conch).dome(0, h, 0, r, { a0: -PI / 2, sweep: PI, seg, rows: 16 })
+    gi.use(...conch).dome(0, h, 0, r, { a0: -PI / 2, sweep: PI, seg, rows: max(16, round(r * 5)) })
     if (!gi.level) gi.collider(() => { gi.dome(0, h, 0, r, { a0: -PI / 2, sweep: PI, seg: 8, rows: 3 }); gi.curvedWall(r + 0.02, -PI / 2, PI / 2, 0, h, 0.02, [], { step: r * 0.3 }) })
     if (stilt) for (const s of [-1, 1]) {
       gi.use(...inner)
@@ -625,9 +705,8 @@ export function revet(g, len, y0, y1, holes = [], { rows = null, z = 0.03, seed 
 export function slimColumn(m, name, { h, r, shaft = M.marble, tint = 0xffffff, cap = r * 2.3, base = r * 1.1, kind = 'corinthian', interior = false, stone = M.marble } = {}) {
   return need(m, name, () => m.proto(name, [0, 1, 2].map((l) => ({ far: [16, 70, 600][l], build: (g) => {
     const seg = [22, 10, 6][l], t = h - cap
-    g.use(stone, 0xf2ede2).box(0, 0, 0, r * 2.7, base * 0.4, r * 2.7, { bevel: l ? 0 : 0.01 })
-    if (l < 2) g.lathe([[r * 1.3, 0.4], [r * 1.36, 0.52], [r * 1.24, 0.64], [r * 1.14, 0.7], [r * 1.22, 0.84], [r * 1.08, 1]].map(([a, b]) => [a, b * base]), { seg })
-    g.use(shaft, tint).lathe([[r, l < 2 ? base * 0.9 : base * 0.4], [r * 0.98, h * 0.4], [r * 0.86, t - r * 0.25], ...(l ? [] : [[r * 0.97, t - r * 0.2], [r * 0.97, t - r * 0.02]]), [r * 0.86, t]], { seg })
+    K.base(g.use(stone, 0xf2ede2), r, base, l, { seg, plinth: 2.75, bevel: 0.01 })
+    g.use(shaft, tint).lathe(K.shaft(r, base, t, l, { n: [4, 2, 1][l] }), { seg, crease: 0.9 })
     g.at(0, t, 0, () => P.capital(g, r * 0.88, cap, kind, stone, l === 2 ? 2 : 1))
   } })), { shadow: 1, solid: 'cylinder', solidScale: 0.85, interior }))
 }
@@ -676,10 +755,13 @@ export function hangingLamp(m, name = 'glass-lamp', drop = 2) {
 /** Ring of lamps hanging at x, y, z on a chain `drop` long. One ring for all sizes and one metre of chain, both scaled. */
 export function hangRing(m, g, x, y, z, { r = 0.75, n = 12, drop = 4 } = {}) {
   need(m, `lamp-ring-${n}`, (nm) => P.polykandelon(m, nm, { r: 0.75, n, drop: 1.4 }))
-  need(m, 'chain', (nm) => m.proto(nm, [{ far: 60, build: (q) => q.use(M.iron, 0x9a8a76).tube([[0, 0, 0], [0, 1, 0]], 0.009, { seg: 4, caps: false }) }], { interior: true }))
   const k = r / 0.75
   put(m, g, `lamp-ring-${n}`, x, y, z, 0, { scale: k })
-  if (drop > 1.4 * k) put(m, g, 'chain', x, y + 1.38 * k, z, 0, { scale: [1, drop - 1.38 * k, 1] })
+  if (drop > 1.4 * k) chain(m, g, x, y + 1.38 * k, z, y + drop)
+}
+/** Iron chain straight up from height y0 to y1. */
+export function chain(m, g, x, y0, z, y1) {
+  put(m, g, need(m, 'chain', (nm) => m.proto(nm, [{ far: 60, build: (q) => q.use(M.iron, 0x9a8a76).tube([[0, 0, 0], [0, 1, 0]], 0.009, { seg: 4, caps: false }) }], { interior: true })), x, y0, z, 0, { scale: [1, y1 - y0, 1] })
 }
 export function candlestick(m) {
   return need(m, 'candlestick', (n) => m.proto(n, [0, 1].map((l) => ({ far: l ? 200 : 16, build: (g) => {
@@ -697,7 +779,7 @@ export function templon(m, g, w, { h = 2.9, slab: sh = 1.05, n = 4, door = 1.2, 
     q.use(mat, 0xf0e8d8).box(0, 0, 0, 0.24, sh + 0.02, 0.22, { bevel: l ? 0 : 0.012 })
     q.lathe([[0.115, sh], [0.12, sh + 0.05], [0.09, sh + 0.09]], { seg: l ? 8 : 20 })
     q.use(shaft).lathe([[r, sh + 0.09], [r * 0.88, h - 0.52]], { seg: l ? 8 : 20 })
-    q.at(0, h - 0.54, 0, () => P.capital(q, r * 0.95, 0.24, 'impost', mat, l ? 2 : 1))
+    q.at(0, h - 0.54, 0, () => P.capital(q, r * 0.95, 0.24, 'byzantine', mat, l ? 2 : 1))
   } })), { shadow: 1, interior: true }))
   const xs = []
   for (let i = 0; i <= per; i++) xs.push(-w / 2 + i * d, w / 2 - i * d)
@@ -730,7 +812,7 @@ export function altar(m, g, { size = 2.6, h = 4.6, w = 1.5, d = 0.95, canopy = t
   for (const f of [0, PI]) g.at(0, 0, 0, f, () => g.surf(26, 1, (u, v) => [(u - 0.5) * w, 0.16 + v * 0.9, d / 2 + 0.018 + 0.014 * sin(u * 60) * (1 - v)]))
   g.use(M.gilt)
   for (const f of [0, PI]) g.at(0, 0, f ? 0 : 0, f, () => { g.box(0, 0.94, d / 2 + 0.026, w, 0.07, 0.012); g.at(0, 0.34, d / 2 + 0.03, () => P.cross(g, 0.5, { t: 0.01 })) })
-  g.at(0, 1.06, -d * 0.22, () => { g.use(M.gilt).lathe([[0.12, 0], [0.1, 0.03], [0.03, 0.06], [0.025, 0.16]], { seg: 12 }); g.at(0, 0.16, 0, () => P.cross(g, 0.55, { t: 0.025 })) })
+  g.at(0, 1.06, -d * 0.22, () => { g.use(M.gilt).lathe([[0.13, 0], [0.11, 0.03], [0.03, 0.06], [0.025, 0.12], [0.085, 0.145], [0.085, 0.16], [0, 0.16]], { seg: 12 }); g.at(0, 0.16, 0, () => P.cross(g, 0.55, { t: 0.025 })) })
   g.use(M.gilt, 0xf0d9b0).box(w * 0.22, 1.06, d * 0.12, 0.34, 0.07, 0.26, { bevel: 0.012 })
   g.collider(() => g.box(0, 0, 0, w + 0.1, 1.2, d + 0.1))
   if (!canopy) return
@@ -742,7 +824,7 @@ export function altar(m, g, { size = 2.6, h = 4.6, w = 1.5, d = 0.95, canopy = t
   const y = ch + size * 0.44 + 0.22, a = s + 0.12
   if (dome) g.use(roofMat).dome(0, y, 0, a * 0.98, { outside: true, seg: 24, rows: 8 })
   else for (let q = 0; q < 8; q++) { const A = (q / 8) * TAU, B = ((q + 1) / 8) * TAU, k = (t) => a / max(abs(sin(t)), abs(cos(t))); g.use(roofMat).tri([k(A) * sin(A), y, k(A) * cos(A)], [k(B) * sin(B), y, k(B) * cos(B)], [0, y + size * 0.55, 0]) }
-  g.at(0, y + (dome ? a * 0.95 : size * 0.55), 0, () => { g.use(M.gilt).ball(0, 0.02, 0, 0.09, { seg: 10 }); P.cross(g, 0.6) })
+  g.at(0, y + (dome ? a * 0.95 : size * 0.55), 0, () => { g.use(M.gilt).lathe([[0.17, -0.12], [0.15, -0.03], [0.09, 0], [0.12, 0.05], [0.09, 0.11], [0.09, 0.13], [0, 0.13]], { seg: 14 }); g.at(0, 0.13, 0, () => P.cross(g, 0.6)) })
 }
 /** Concentric benches for the clergy in an apse of radius r (−Z outwards from the chord centre), with a bishop's throne. */
 export function synthronon(g, r, n = 3, { rise = 0.42, run = 0.55, mat = M.marble, throne = true, tint = 0xeae2d2, gap = 0 } = {}) {
@@ -760,8 +842,8 @@ export function synthronon(g, r, n = 3, { rise = 0.42, run = 0.55, mat = M.marbl
     }
   })
 }
-/** Pulpit on small columns with a stair on two sides (long axis along Z). */
-export function ambo(m, g, { h = 1.9, r = 1.15, shaft = M.verde, mat = M.marble } = {}) {
+/** Pulpit on small columns with a stair on two sides (long axis along Z). panels: carved slabs in raised frames on the cheeks of the stairs. */
+export function ambo(m, g, { h = 1.9, r = 1.15, shaft = M.verde, mat = M.marble, panels = false } = {}) {
   slimColumn(m, 'ambo-column', { h: h - 0.25, r: 0.11, shaft, cap: 0.26, interior: true })
   for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * TAU; put(m, g, 'ambo-column', r * 0.82 * sin(a), 0, r * 0.82 * cos(a)) }
   g.collidable(() => g.use(mat, 0xf0e8d9).lathe([[0, -0.25], [r * 0.95, -0.25], [r, -0.18], [r, -0.03], [r * 0.97, 0], [0, 0.001]], { y: h, seg: 32 }))
@@ -777,6 +859,20 @@ export function ambo(m, g, { h = 1.9, r = 1.15, shaft = M.verde, mat = M.marble 
         const pts = [[0, h * 0.12], [0, h + 0.86], [-0.12, h + 0.9], [-z1, 0.95], [-z1 - 0.05, 0], [-z1 + 0.3, 0]]
         g.at(x, 0, 0, PI / 2, () => g.prismY(pts, 0.1))
         g.collider(() => g.at(x, 0, 0, PI / 2, () => g.prismY(pts, 0.1)))
+        if (panels && !g.level) for (const f of [-1, 1]) g.at(x, 0, 0, f > 0 ? PI / 2 : -PI / 2, () => {
+          // Lower and upper edge of the cheek at t (0 at the platform, 1 at the foot of the stair)
+          const X = (t) => -f * lerp(0.07, z1 + 0.02, t), lo = (t) => f * f * max(0.06, lerp(h * 0.12, 0, t)), hi = (t) => lerp(h + 0.88, 0.95, t)
+          for (const [a, b, plain] of [[0, 0.46, false], [0.5, 0.94, true]]) {
+            const quad = (e, z) => [[a, lo(a) + e, e], [b, lo(b) + e, -e], [b, hi(b) - e, -e], [a, hi(a) - e, e]].map(([t, y, k]) => [X(t) - f * k, y, z])
+            const out = quad(0.03, 0.074), inn = quad(0.13, 0.074), back = quad(0.13, 0.055), T = (l) => (f > 0 ? l : l.slice().reverse())
+            g.use(mat, 0xf4ecdd)
+            for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.quad(...T([out[j], out[i], inn[i], inn[j]])); g.quad(...T([inn[j], inn[i], back[i], back[j]])); const o2 = quad(0.03, 0.05); g.quad(...T([out[i], out[j], o2[j], o2[i]])) }
+            g.use(plain ? M.carved : M.verde, plain ? 0xf0e8d8 : 0xffffff).quad(...T([back[1], back[0], back[3], back[2]]))
+            if (!plain) g.at((X(a) + X(b)) / 2, (lo(a) + hi(b)) / 2 + 0.12, 0.06, () => { g.use(mat, 0xf6eedf).arch(0, 0, 0, 0.34, 0.045, 0.035, { seg: 28, sweep: TAU }); for (const e of [0, PI / 2, PI, -PI / 2]) g.at(0, 0, 0, () => g.prismY([[-0.02, 0], [0.02, 0], [0.055, 0.33], [-0.055, 0.33]], 0.035), { roll: e }) })
+          }
+          g.use(mat, 0xf1e9da) // rail along the top edge
+          g.at(X(0.5), (hi(0) + hi(1)) / 2 + 0.03, -0.05, () => g.box(0, -0.04, 0, hypot(X(1) - X(0), hi(0) - hi(1)), 0.1, 0.17, { bevel: 0.025 }), { roll: atan2(hi(1) - hi(0), X(1) - X(0)) + (f > 0 ? PI : 0) })
+        })
       }
     })
   }
@@ -889,23 +985,18 @@ export function sarcophagus(m, mat = M.porphyry, { l = 2.6, w = 1.35, h = 1.5, l
 }
 
 /** Full column in two pieces: the shaft and a capital that all columns of the model with the same order share. Place it with put(). */
-export function column(m, name, { h, r, kind = 'corinthian', cap = r * 2.5, impost = 0, interior = false, stone = M.marble, ...o }) {
-  const top = `capital-${kind}-${stone}`, H = 2.84, R = 1
-  need(m, top, () => m.proto(top, [0, 1, 2].map((l) => ({ far: [18, 60, 900][l], build: (g) => P.capital(g, R, H, kind, stone, l) })), { shadow: 1, interior }))
+export function column(m, name, { h, r, kind = 'corinthian', cap = r * (kind === 'ionic' ? 1.5 : 2.5), impost = 0, interior = false, stone = M.marble, ...o }) {
+  // An ionic capital carries its impost in one piece: here only the cushion, the block above it is the impost.
+  const low = kind === 'ionic' && impost ? r * 0.95 : cap, y = h - cap - impost, H = low < cap ? 1 : 2.84, top = `capital-${kind}${low < cap ? '-low' : ''}-${stone}`
+  need(m, top, () => m.proto(top, [0, 1, 3].map((l, i) => ({ far: [18, 60, 900][i], build: (g) => P.capital(g, 1, H, kind, stone, l) })), { shadow: 1, interior }))
   return need(m, name, () => {
-    const y = h - cap - impost
-    // The kit's column without its capital: a plain stub stands in for it, hidden inside the real one.
-    P.column(m, name, { h: y + 0.02 + impost * 0, r, cap: 0.02, kind: 'doric', stone, interior, ...o })
+    P.column(m, name, { h: y, r, cap: 0, kind: 'none', stone, interior, ...o })
     const p = m.protos.get(name), l = p.lods
     l[1].far = 60
     l[2].far = 900
-    p.extra = [{ name: top, y, scale: [r * 0.88, cap / H, r * 0.88] }]
-    if (impost) p.extra.push({ name: need(m, `impost-${stone}`, (n) => m.proto(n, [0, 1].map((q) => ({ far: q ? 900 : 40, build: (g) => { // square block, 1 high, for a shaft of radius 1
-      const a = 1.25, b = 1.75
-      g.use(stone, 0xf0eadd)
-      for (let k = 0; k < 4; k++) g.at(0, 0, 0, (k * PI) / 2, () => g.quad([-a, 0, a], [a, 0, a], [b, 0.72, b], [-b, 0.72, b]))
-      g.box(0, 0.72, 0, b * 2.02, 0.28, b * 2.02, { bevel: q ? 0 : 0.02 })
-    } })), { shadow: 1, interior })), y: h - impost, scale: [r, impost, r] })
+    p.extra = [{ name: top, y, scale: [r * 0.88, low / H, r * 0.88] }]
+    const flat = kind === 'cistern' || impost + cap - low < r * 0.3
+    if (impost) p.extra.push({ name: need(m, `impost-${flat ? 'plain-' : ''}${stone}`, (n) => m.proto(n, [0, 1, 3].map((q, i) => ({ far: [18, 60, 900][i], build: (g) => P.imposed(g.use(stone, 0xf0eadd), 1, 1, q, flat) })), { shadow: 1, interior })), y: y + low, scale: [r, h - y - low, r] })
   })
 }
 /** One painted figure (or anything) on the inside of a dome, as a piece to be turned round the axis. draw(painter) with y up the meridian. */
@@ -988,7 +1079,7 @@ export function houseInto(m, g, { x0, z0, x1, z1, h, t = 0.55, y = 0, open = {},
           if (o.shut) g.at(o.x, o.y, -0.16, () => g.use(M.planks, 0xa98c6c).box(0, 0, 0, o.w, o.h, 0.04, { bevel: 0 }))
           else if (glass && o.glass !== false) glaze(m, g, [o], -t * 0.5, { cell: 0.2 })
         }
-        for (const o of doors) if (frames) g.at(o.x, o.y, 0, () => { if (!o.arch) doorframe(g, o.w, o.h, { depth: t, f: 0.2, crown: false }); if (o.leaf !== false) g.at(0, 0, -t * 0.6, () => P.doors(g, o.w, o.h, { open: o.leaf ?? 1.3 })) })
+        for (const o of doors) if (frames) g.at(o.x, o.y, 0, () => { if (!o.arch) doorframe(g, o.w, o.h, { depth: t, f: 0.2, crown: false }); if (o.leaf !== false) { if (abs(o.leaf ?? 1.3) < 0.05) doorBack(g, o.w, o.h, -t * 0.6, M.planks, 0x8a7050); g.at(0, 0, -t * 0.6, () => P.doors(g, o.w, o.h, { open: o.leaf ?? 1.3 })) } })
       }
       g.solid = solid
     })

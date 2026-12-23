@@ -34,6 +34,8 @@ export const ambientOut = property('vec3', 'AmbientOut')
 export const normalOut = property('vec4', 'NormalOut') // view normal 0..1, roughness
 /** 0 = steady surface, 1 = picture changes by itself (water): the temporal filter then trusts new frames more. */
 export const restlessOut = property('float', 'RestlessOut')
+/** 1 where the shadow of a walking figure lies or lay a moment ago: the ground does not move, but its picture does. Filled in by lit(). */
+export const shadeOut = property('float', 'ShadeOut')
 /** Screen motion of a point that is `before` metres away from where it was last frame (0 for static things). */
 export const motion = (p, before = vec3(0)) => {
   const a = u.curVP.mul(vec4(p, 1)), b = u.prevVP.mul(vec4(p.add(before), 1))
@@ -123,23 +125,40 @@ export async function loadSky(base) {
 // ------------------------------------------------------------------ shadows (maps are drawn by shadows.js)
 
 export const LEVELS = [22, 80, 300, 1200, 5200] // half-widths in metres
+export const MOVING = [15, 110] // the same for people and animals: two more layers behind the cached ones, drawn anew every frame (src/world/crowd-draw.js)
 export const SHADOW_SIZE = 2048
 export const SHADOW_BIAS = 20000
-export const shadowMap = new THREE.RenderTarget(SHADOW_SIZE, SHADOW_SIZE, { depth: LEVELS.length, type: THREE.FloatType, format: THREE.RedFormat })
+export const shadowMap = new THREE.RenderTarget(SHADOW_SIZE, SHADOW_SIZE, { depth: LEVELS.length + MOVING.length, type: THREE.FloatType, format: THREE.RedFormat })
 shadowMap.texture.minFilter = shadowMap.texture.magFilter = THREE.NearestFilter
 shadowMap.texture.isArrayTexture = true
 shadowMap.texture.generateMipmaps = false
 export const right = new THREE.Vector3(0, 1, 0).cross(SUN).normalize()
 export const up = SUN.clone().cross(right).normalize()
-export const levels = shared(uniformArray(LEVELS.map((r) => new THREE.Vector4(1e9, 1e9, r, 0))))
+export const levels = shared(uniformArray([...LEVELS, ...MOVING].map((r) => new THREE.Vector4(1e9, 1e9, r, 0))))
 const uRight = shared(uniform(right)), uUp = shared(uniform(up))
+
+/** Where people and animals touch the ground, seen from above: darkness (red), the part of it that walks (green) and height of the floor (alpha). Drawn by src/world/crowd-draw.js; x, z, half width of the square. */
+export const CONTACT = 40, CONTACT_SIZE = 1024
+export const contactMap = new THREE.RenderTarget(CONTACT_SIZE, CONTACT_SIZE, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false })
+export const contactSquare = shared(uniform(new THREE.Vector3(1e9, 1e9, CONTACT)))
+/** x: how much of the light of the sky reaches the floor between their feet. The sun does not need it, it has real shadows. y: see shadeOut. */
+const footing = /*@__PURE__*/ Fn(([p, n]) => {
+  const free = vec2(1, 0).toVar(), q = p.xz.sub(contactSquare.xy).div(contactSquare.z).toVar(), e = max(abs(q.x), abs(q.y))
+  If(e.lessThan(0.99).and(n.y.greaterThan(0.5)), () => {
+    const c = q.mul(0.5).add(0.5).mul(CONTACT_SIZE).sub(0.5).toVar(), i = ivec2(c.floor()).toVar(), f = c.fract().toVar()
+    const at = (x, y) => { const t = textureLoad(contactMap.texture, clamp(i.add(ivec2(x, y)), ivec2(0), ivec2(CONTACT_SIZE - 1))); return abs(t.a.sub(p.y)).lessThan(0.35).select(t.rg, vec2(0)) }
+    const dark = mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y).mul(smoothstep(0.99, 0.8, e)).toVar()
+    free.assign(vec2(dark.x.oneMinus(), smoothstep(0.02, 0.2, dark.y).mul(0.6)))
+  })
+  return free
+}).setLayout({ name: 'footing', type: 'vec2', inputs: [{ name: 'p', type: 'vec3' }, { name: 'n', type: 'vec3' }] })
 
 export const noise = (salt = 0) => {
   // Interleaved gradient noise, moved every frame so that the temporal filter averages it.
   const p = screenCoordinate.xy.add(u.frame.add(salt).mul(5.588238))
   return p.x.mul(0.06711056).add(p.y.mul(0.00583715)).fract().mul(52.9829189).fract()
 }
-/** 1 in sunlight, 0 in shadow, with a penumbra that widens with distance from the caster. */
+/** x: 1 in sunlight, 0 in shadow, with a penumbra that widens with distance from the caster. y: see shadeOut. */
 const shadowAt = /*@__PURE__*/ Fn(([p, n, jitter]) => {
   const xy = vec2(dot(p, uRight), dot(p, uUp)).toVar()
   const level = int(-1).toVar()
@@ -149,7 +168,7 @@ const shadowAt = /*@__PURE__*/ Fn(([p, n, jitter]) => {
       level.assign(i)
     })
   }
-  const light = float(1).toVar()
+  const light = float(1).toVar(), moved = float(0).toVar()
   If(level.greaterThanEqual(0), () => {
     const L = levels.element(level).toVar()
     const texel = L.z.mul(2 / SHADOW_SIZE)
@@ -180,9 +199,34 @@ const shadowAt = /*@__PURE__*/ Fn(([p, n, jitter]) => {
       light.assign(lit.div(12))
     })
   })
-  return light
-}).setLayout({ name: 'shadowAt', type: 'float', inputs: [{ name: 'p', type: 'vec3' }, { name: 'n', type: 'vec3' }, { name: 'jitter', type: 'float' }] })
-export const sunShadow = (p, n) => shadowAt(p, n, noise())
+  // People and animals. Only they are in these layers, so the ground needs no margin against its own shadow.
+  If(light.greaterThan(0), () => {
+    const layer = int(-1).toVar()
+    for (let i = LEVELS.length + MOVING.length - 1; i >= LEVELS.length; i--) {
+      const e = abs(xy.sub(levels.element(i).xy)).div(levels.element(i).z)
+      If(max(e.x, e.y).lessThan(jitter.mul(-0.1).add(0.98)), () => {
+        layer.assign(i)
+      })
+    }
+    If(layer.greaterThanEqual(0), () => {
+      const L = levels.element(layer).toVar(), depth = dot(p, u.sunDir).add(SHADOW_BIAS + 0.012).toVar(), hidden = float(0).toVar()
+      const c = vec2(xy.x.sub(L.x).div(L.z), xy.y.sub(L.y).div(L.z).negate()).mul(0.5).add(0.5).mul(SHADOW_SIZE).toVar()
+      Loop({ start: 0, end: 7 }, ({ i }) => {
+        const a = float(i).mul(2.3999632).add(jitter.mul(6.2831853)), d = sqrt(float(i).add(0.5).div(7)).mul(1.5)
+        hidden.addAssign(abs(textureLoad(shadowMap.texture, ivec2(clamp(c.add(vec2(cos(a), sin(a)).mul(d)), 0, SHADOW_SIZE - 1))).depth(layer).r).greaterThan(depth).select(float(1), float(0)))
+      })
+      // Walking figures write their depth with a minus. Looked for in 15 cm around, which is what they walk in seven frames.
+      const reach = float(0.15 * SHADOW_SIZE / 2).div(L.z).clamp(2, 10)
+      Loop({ start: 0, end: 8 }, ({ i }) => {
+        const a = float(i).mul(2.3999632).add(jitter.mul(6.2831853)), d = sqrt(float(i).add(0.5).div(8)).mul(reach)
+        If(textureLoad(shadowMap.texture, ivec2(clamp(c.add(vec2(cos(a), sin(a)).mul(d)), 0, SHADOW_SIZE - 1))).depth(layer).r.negate().greaterThan(depth), () => { moved.assign(1) })
+      })
+      light.mulAssign(hidden.div(7).oneMinus())
+    })
+  })
+  return vec2(light, moved)
+}).setLayout({ name: 'shadowAt', type: 'vec2', inputs: [{ name: 'p', type: 'vec3' }, { name: 'n', type: 'vec3' }, { name: 'jitter', type: 'float' }] })
+export const sunShadow = (p, n) => shadowAt(p, n, noise()).x
 
 /** Cheap yes/no sun test for points in the air. */
 export const sunAt = /*@__PURE__*/ Fn(([p]) => {
@@ -243,14 +287,17 @@ export const lit = (s) => {
   const p = positionWorld
   const n = normalize(s.normal).toVar(), geo = s.geo ?? n
   const v = normalize(cameraPosition.sub(p)).toVar(), l = u.sunDir
-  const rough = clamp(s.rough, 0.045, 1).toVar(), metal = s.metal ?? float(0), ao = s.ao ?? float(1)
+  const rough = clamp(s.rough, 0.045, 1).toVar(), metal = s.metal ?? float(0), foot = footing(p, geo).toVar(), ao = (s.ao ?? float(1)).mul(foot.x).toVar()
   const albedo = s.albedo.toVar()
   const nv = abs(dot(n, v)).add(1e-4).min(1).toVar(), nl = dot(n, l).toVar()
   const f0 = mix(vec3(0.04), albedo, metal), diffuse = albedo.mul(float(1).sub(metal))
   const shadow = float(0).toVar()
+  shadeOut.assign(foot.y)
   const side = dot(geo, l)
   If(max(side, s.sss ? side.negate() : side).greaterThan(0), () => {
-    shadow.assign(sunShadow(s.at ?? p, s.sss ? geo.mul(side.sign()) : geo))
+    const both = shadowAt(s.at ?? p, s.sss ? geo.mul(side.sign()) : geo, noise()).toVar()
+    shadow.assign(both.x)
+    shadeOut.assign(max(foot.y, both.y))
   })
   const direct = vec3(0).toVar()
   If(shadow.greaterThan(0).and(nl.greaterThan(0)), () => {

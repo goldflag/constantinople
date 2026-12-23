@@ -37,8 +37,10 @@ const lowest = (f, sa, sb) => { let v = 1e9; for (let i = 0; i <= 12; i++) v = m
 const above = (rows, y) => rows.filter((r) => r.b > y)
 /** Inner wall between sa and sb. stairs: openings in the city-side kerb where stairs arrive. */
 export function innerWall(m, run, sa, sb, id, { stairs = [], seed = 1 } = {}) {
-  if (sb - sa < 4) return innerPiece(m, run, sa, sb, id, { stairs, seed })
-  chain(m, run, sa, sb, { prefix: 'iw', count: 6, y: run.W, mid: stairs.map(([a, b]) => (a + b) / 2), seed, bend: G.t })
+  // Its ends are remembered for the joints with the gates.
+  run.ends ??= []
+  if (sb - sa < 4) { run.ends.push(...[sa, sb].map((s) => ({ s, c: run.point(s), n: run.normal(s) }))); return innerPiece(m, run, sa, sb, id, { stairs, seed }) }
+  run.ends.push(...chain(m, run, sa, sb, { prefix: 'iw', count: 6, y: run.W, mid: stairs.map(([a, b]) => (a + b) / 2), seed, bend: G.t }))
   wallCollider(m, run, sa, sb, { stairs })
 }
 function wallCollider(m, run, sa, sb, { stairs = [], W = run.W, t = G.t, foot = -13.6, back = -15.6 }) {
@@ -121,28 +123,34 @@ export function battlements(m, run, sa, sb, { name = 'merlon', d, y, seed = 1, p
   }
 }
 
-/** Peribolos, outer wall, parateichion, breastwork, scarp, moat and counterscarp between sa and sb. */
-export function outerWorks(m, run, sa, sb, id, { ditch = true, outer = true, pad0 = G.t, seed = 1, ranges = RANGE } = {}) {
-  const { ot, walk2 } = G, [r0] = ranges, P = run.P, Q = run.Q, F = run.F, K = run.K
-  const O = (s) => P(s) + walk2, dO = run.dO, dS = run.dS, dC = run.dC
-  // Terraces and the path on the far side of the moat: trodden earth, drier or greener from place to place. The outer edge of the
-  // path wanders and dips under the fields.
-  const worn = (s, k) => 0.42 * (smooth(0.72, 1, k) + smooth(0.28, 0, k)) - 0.06, bank = (s, k) => 0.45 * smooth(0.4, 0.9, k) - 0.1 + 0.3 * smooth(0.16, 0, k)
+/**
+ * Ground of the terraces between sa and sb: peribolos, parateichion and the path beyond the moat, with what grows on it.
+ * only: which of the three ('P', 'Q', 'K') to draw.
+ */
+export function terraces(m, run, sa, sb, id, { ditch = true, only = 'PQK', pad0 = G.t, r0 = RANGE[0] } = {}) {
+  const P = run.P, Q = run.Q, K = run.K, ot = G.ot, dO = run.dO, dS = run.dS, dC = run.dC
+  // Trodden earth, drier or greener from place to place. The outer edge of the path wanders and dips under the fields.
+  const worn = (s, k) => 0.42 * (smooth(0.72, 1, k) + smooth(0.28, 0, k)) + 0.08, bank = (s, k) => 0.45 * smooth(0.4, 0.9, k) + 0.06 + 0.3 * smooth(0.16, 0, k)
   const rim = (s) => dC(s) + D.berm - 1.6 + 2.6 * noise2(s / 7, 0.4, 35) + 1.2 * noise2(s / 2.7, 0.9, 36)
   const strips = [
-    ...(outer ? [{ d0: () => pad0, d1: (s) => dO(s) - ot, y: P, mats: [path, dry, weeds], mix: worn, seed: 31 }] : []),
-    { d0: (s) => dO(s) + ot, d1: (s) => dS(s) - G.bt, y: Q, mats: [path, dry, weeds], mix: worn, seed: 32 },
-    ditch ? { d0: (s) => dC(s) + 0.5, d1: rim, y: (s, d, k) => K(s) + berm(k) - 0.12 * smooth(0.86, 1, k), mats: [path, dry, weeds], mix: bank, seed: 33 } : { d0: dS, d1: (s) => dS(s) + 6, y: (s, d, k) => K(s) + berm(k), mats: [path, dry, weeds], mix: bank, seed: 33 },
-  ]
+    ['P', { d0: () => pad0, d1: (s) => dO(s) - ot, y: P, mats: [path, dry, weeds], mix: worn, seed: 31 }],
+    ['Q', { d0: (s) => dO(s) + ot, d1: (s) => dS(s) - G.bt, y: Q, mats: [path, dry, weeds], mix: worn, seed: 32 }],
+    ['K', ditch ? { d0: (s) => dC(s) + 0.5, d1: rim, y: (s, d, k) => K(s) + berm(k) - 0.12 * smooth(0.86, 1, k), mats: [path, dry, weeds], mix: bank, seed: 33 } : { d0: dS, d1: (s) => dS(s) + 6, y: (s, d, k) => K(s) + berm(k), mats: [path, dry, weeds], mix: bank, seed: 33 }],
+  ].filter(([k]) => only.includes(k)).map(([, o]) => o)
   const pads = (g, L) => { for (const o of strips) ground(g, run, sa, sb, { res: [2.4, 8][L], lift: L ? 0.02 : 0.035, edge: o.seed === 33 ? 0 : L ? 0.04 : 0.09, ...o }) }
   m.part(id + '-near', { near: 0, far: r0 * 1.7 }, (g) => pads(g, 0))
   m.part(id + '-far', { near: r0 * 1.7 }, (g) => pads(g, 1))
   for (const o of strips) grow(m, run, sa, sb, o)
-  if (ditch) {
-    // Rough grass where the path runs out into the country
-    const r = random(Math.round(sa) + 9)
-    for (let s = sa + r(); s < sb; s += r.range(0.6, 1.9)) patch(m, run, s, rim(s) - r.range(-0.3, 2.6), (s) => K(s) - 0.05, r, 1.25)
-  }
+  if (!ditch || !only.includes('K')) return
+  // Rough grass where the path runs out into the country
+  const r = random(Math.round(sa) + 9)
+  for (let s = sa + r(); s < sb; s += r.range(0.6, 1.9)) patch(m, run, s, rim(s) - r.range(-0.3, 2.6), (s) => K(s) - 0.05, r, 1.25)
+}
+/** Peribolos, outer wall, parateichion, breastwork, scarp, moat and counterscarp between sa and sb. */
+export function outerWorks(m, run, sa, sb, id, { ditch = true, outer = true, pad0 = G.t, seed = 1, ranges = RANGE } = {}) {
+  const { ot, walk2 } = G, [r0] = ranges, P = run.P, Q = run.Q, F = run.F, K = run.K
+  const O = (s) => P(s) + walk2, dO = run.dO, dS = run.dS, dC = run.dC
+  terraces(m, run, sa, sb, id, { ditch, only: outer ? 'PQK' : 'QK', pad0, r0 })
   if (outer) chain(m, run, sa, sb, { prefix: 'ow', count: 4, d: dO, y: O, seed: seed + 1 })
   chain(m, run, sa, sb, { prefix: 'sc', count: 3, d: dS, y: Q, seed: seed + 2, bend: 0.6 })
   if (ditch) chain(m, run, sa, sb, { prefix: 'cs', count: 2, d: dC, y: K, seed: seed + 3, bend: 0.5 })

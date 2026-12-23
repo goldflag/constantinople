@@ -52,7 +52,8 @@ function basin(m, c, trees) {
             g.use(M.rubble, 0xe0d6c4).box(mid, T - 1, -h - 4.9, e - x + 0.01, t - T + 1, 0.8, { skip: 'bottom' })
             g.use(M.limestone, 0xccc6b8).box(mid, t, -h - 4.9, e - x - 0.01, 0.16, 0.96, { bevel: 0.03 })
             g.use(M.dirt, 0xf0e6d6).quad([x, hi - 0.05, -h - 5.25], [e, hi - 0.05, -h - 5.25], [e, hi - 0.02, -h - 8.8], [x, hi - 0.02, -h - 8.8])
-          } else g.use(M.dirt, 0xf0e6d6).quad([x, T, -h - 5.2], [e, T, -h - 5.2], [e, T, -h - 8.7], [x, T, -h - 8.7]).use(M.bands, 0xe4dccc).quad([e, T - 5, -h - 8.7], [x, T - 5, -h - 8.7], [x, T, -h - 8.7], [e, T, -h - 8.7])
+          } else if (hi > T - 0.04) g.use(M.bands, 0xe4dccc).quad([x, T, -h - 5.2], [e, T, -h - 5.2], [e, T - 1, -h - 5.21], [x, T - 1, -h - 5.21]) // the ground outside is as high as the wall
+          else g.use(M.dirt, 0xf0e6d6).quad([x, T, -h - 5.2], [e, T, -h - 5.2], [e, T, -h - 8.7], [x, T, -h - 8.7]).use(M.bands, 0xe4dccc).quad([e, T - 5, -h - 8.7], [x, T - 5, -h - 8.7], [x, T, -h - 8.7], [e, T, -h - 8.7])
         }
       }
       const cell = Math.max(4, Math.round(L / 6))
@@ -70,7 +71,13 @@ function basin(m, c, trees) {
     const steps = Math.round(T / 0.17), rise = T / steps, run = 0.3, lo = rim(stairX + 1.3)
     m.part(tag + '-stair', { far: 260 }, (g) => age(g, () => side(g, () => {
       g.at(stairX - steps * run, 0, -h + 1.2, -PI / 2, () => g.use(M.limestone, 0xd2ccc0).stairs(0, 0, 0, 2.4, steps, rise, run))
-      g.collidable(() => g.use(M.bands, 0xe4dccc).box(stairX + 1.4, -0.5, -h + 1.2, 2.8, T + 0.2, 2.4, { skip: 'top bottom' }).use(M.limestone, 0xd2ccc0).box(stairX + 1.4, T - 0.28, -h + 1.2, 2.9, 0.28, 2.5, { bevel: 0.03 }))
+      g.collidable(() => g.use(M.bands, 0xe4dccc).box(stairX + 1.4, -0.5, -h + 1.2, 2.8, T + 0.2, 2.4, { skip: 'top bottom' }))
+      // landing of worn slabs, with a parapet on the two sides above the drop
+      const row = random(c.seed + 3)
+      for (let j = 0, z = -h - 0.05; j < 4; j++, z += 0.625) for (let i = 0, x = stairX - 0.05; x < stairX + 2.8; i++) { const w = min(stairX + 2.85 - x, i ? row.range(0.8, 1.15) : j % 2 ? 0.55 : 1.0), e = stairX + 2.85 - x - w < 0.35 ? stairX + 2.85 - x : w; g.use(M.limestone, row.pick([0xd2ccc0, 0xc4bcac, 0xdad2c2, 0xbcb6aa])).box(x + e / 2, T - 0.28, z + 0.3125, e - 0.008, 0.28 - row() * 0.008, 0.617, { bevel: 0.014, skip: 'bottom' }); x += e }
+      g.collidable(() => {
+        for (const [x, z, w, d] of [[stairX + 1.4, -h + 2.28, 2.86, 0.3], [stairX + 2.68, -h + 1.02, 0.3, 2.2]]) g.use(M.ashlar, 0xd6d0c4).box(x, T - 0.05, z, w, 0.8, d, { skip: 'bottom' }).use(M.limestone, 0xccc6b8).box(x, T + 0.74, z, w + 0.1, 0.14, d + 0.1, { bevel: 0.03 })
+      })
       if (lo < T - 0.3) { const e = Math.max(1, Math.round((T - lo) / 0.17)), w = 3.2; g.at(stairX + 1.4, lo, -h - 8.7 - e * 0.32, PI, () => g.use(M.limestone, 0xd2ccc0).stairs(0, 0, 0, w, e, (T - lo) / e, 0.32)) }
     })))
     const [px, pz] = W([h + 2.4, stairX + 1.4]) // side 3 lies on +X, its x axis runs along +Z
@@ -114,7 +121,10 @@ function basin(m, c, trees) {
   for (const [a, b, z0, z1, kind] of beds) {
     if (z1 - z0 < 2) continue
     if (kind === 2) { for (let x = a + 2.2; x < b - 1.4; x += 5) for (let z = z0 + 2.2; z < z1 - 1.4; z += 4.8) if (r() > 0.1) trees.push([r.pick(['fruit', 'fruit', 'olive', 'fig', 'pomegranate']), ...W([x + r.range(-0.4, 0.4), z + r.range(-0.4, 0.4)]).map((v) => +v.toFixed(2)), +r.range(3.2, 5.6).toFixed(1)]); continue }
-    if (kind === 4) continue
+    if (kind === 4) { // mown grass or straw, set up in cocks to dry
+      for (let x = a + 1.8; x < b - 1; x += 3.1) for (let z = z0 + 1.6; z < z1 - 1; z += 3.2) if (r() > 0.25) put('haycock', x + r.range(-0.5, 0.5), 0.09, z + r.range(-0.5, 0.5), r() * 6, { scale: r.range(0.75, 1.15), tint: r.pick([0xffffff, 0xf0e4c8, 0xe4dcb8]) })
+      continue
+    }
     const n = Math.round((z1 - z0) / 0.85), name = kind === 3 ? 'leek' : 'cabbage', step = kind === 3 ? 0.42 : 0.62, tone = r.pick([0xffffff, 0xe8f0d8, 0xd8e4e4, 0xf4e8d0])
     for (let k = 0; k < n; k++) for (let x = a + 0.3; x < b; x += step) if (r() > 0.09) put(name, x + r.range(-0.06, 0.06), 0.27, z1 + ((z0 - z1) * (k + 0.5)) / n + r.range(-0.05, 0.05), r() * 6, { scale: r.range(0.7, 1.2), tint: tone })
   }
@@ -138,5 +148,13 @@ function basin(m, c, trees) {
 function plants(m) {
   const leaf = (g, a, len, w, up, curl, n) => g.at(0, 0, 0, a, () => { for (const flip of [false, true]) g.surf(2, n, (u, v) => { const k = Math.sqrt(Math.max(0.02, 1 - (1.72 * min(1, 0.06 + v * 0.94) - 0.8) ** 2)) * w; return [(u - 0.5) * k * 2, up * v - curl * v * v + 0.12 * k * Math.abs(u - 0.5) + (flip ? -0.002 : 0), 0.02 + len * v] }, { flip }) })
   m.proto('cabbage', [{ far: 9, build: (g) => { for (let i = 0; i < 11; i++) { const k = i / 11; g.use(M.cloth, [0x7c9a6c, 0x89a878, 0x9ab684][(i / 4) | 0], 1, 0.7 + 0.3 * k); leaf(g, i * 2.4, 0.3 - 0.17 * k, 0.12 - 0.04 * k, 0.16 + 0.16 * k, 0.12 - 0.05 * k, 4) } } }, { far: 34, build: (g) => { g.use(M.cloth, 0x7f9d70, 0.95, 0.8); for (let i = 0; i < 6; i++) leaf(g, i * 1.05, 0.28 - (i % 2) * 0.1, 0.12, 0.13 + (i % 2) * 0.12, 0.08, 2) } }, { far: 110, build: (g) => g.use(M.cloth, 0x728f62, 0.9).lathe([[0.27, 0.02], [0.2, 0.14], [0, 0.17]], { seg: 5 }) }], { shadow: 1 })
+  // haycock: a rough heap with single stalks standing out
+  const heap = (seg, rows, stalks) => (g) => {
+    const f = (u, v) => { const a = u * 2 * PI, k = Math.sqrt(1 - v ** 2.2) * (1 - 0.35 * v) * (0.62 + 0.05 * Math.sin(a * 5 + v * 6) + 0.035 * Math.sin(a * 11 - v * 13)); return [k * Math.sin(a), v * 0.92 + 0.02 * Math.sin(a * 7), k * Math.cos(a)] }
+    g.use(M.drygrass, 0xf6e6b8, 1).surf(seg, rows, f)
+    const r = random(41)
+    for (let i = 0; i < stalks; i++) { const u = r(), v = r() * 0.9, p = f(u, v), a = u * 2 * PI + r.range(-0.8, 0.8), l = r.range(0.1, 0.28), up = r.range(-0.12, 0.1), w = 0.004, d = [Math.sin(a) * l, up, Math.cos(a) * l]; for (const s of [1, -1]) g.use(M.cloth, r.pick([0xd8c084, 0xbfa468])).quad([p[0] * 0.96, p[1] - w * s, p[2] * 0.96], [p[0] + d[0], p[1] + d[1] - w * s, p[2] + d[2]], [p[0] + d[0], p[1] + d[1] + w * s, p[2] + d[2]], [p[0] * 0.96, p[1] + w * s, p[2] * 0.96]) }
+  }
+  m.proto('haycock', [{ far: 26, build: heap(22, 8, 70) }, { far: 90, build: heap(11, 4, 0) }, { far: 420, build: heap(6, 2, 0) }], { shadow: 1 })
   m.proto('leek', [{ far: 24, build: (g) => { for (let i = 0; i < 6; i++) { g.use(M.cloth, i % 2 ? 0x7a9c60 : 0x6a8f58); leaf(g, i * 1.05, 0.1 + 0.02 * i, 0.02, 0.42 - 0.02 * i, 0.1, 2) } } }, { far: 80, build: (g) => { g.use(M.cloth, 0x6f9358); for (const a of [0, 2.1, 4.2]) leaf(g, a, 0.12, 0.035, 0.38, 0.08, 1) } }], { shadow: 1 })
 }

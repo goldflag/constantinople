@@ -11,6 +11,7 @@ import { PI, TAU, abs, atan2, cos, lerp, max, random, sin, sqrt } from '../kit/g
 import * as P from '../kit/parts.js'
 import { drawSculpture } from './imperial/sculpture.js'
 import { OLD, WHITE, lods, pedestal, rect, text, vary } from './imperial/stone.js'
+import { faced } from './walls/marble.js'
 
 const A = 3.9, B = 6.6, SPRING = 5.3, ENT = 10.0, ATTIC = 11.3, DRUM = SPRING + A, DTOP = 13.4, PIER = (A + B) / 2
 const corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]]
@@ -21,7 +22,7 @@ function piers(g, level) {
     // each side: wall with the arch, marble below, courses of stone and brick above
     const o = { x: B, y: 0, w: A * 2, h: SPRING, arch: 1 }
     g.at(-B, 0, B, 0, () => {
-      g.use(M.marble, 0xe8decb).wall(B * 2, 0, ENT, 0.6, [o], { seg: fine ? 30 : 10, caps: false, mats: { reveal: [M.proconnesian, 0xe0d6c4], back: [M.bands, WHITE] } })
+      faced(g.use(M.marble, 0xe8decb), B * 2, 0, ENT, 0.6, [o], { L: level, seed: 31 + k, soil: 0.7, seg: fine ? 30 : 10, caps: false, mats: { reveal: [M.proconnesian, 0xe0d6c4], back: [M.bands, WHITE] } })
       if (!fine) return
       g.use(M.marble, WHITE).arch(B, SPRING, 0.03, A, 0.5, 0.2, { seg: 34 }).arch(B, SPRING, 0.06, A + 0.42, 0.14, 0.24, { seg: 34 })
       g.box(B, SPRING + A - 0.06, 0.16, 0.62, 0.86, 0.52, { bevel: 0.05 })
@@ -135,7 +136,8 @@ function floorOf(g, level) {
   const n = 11, w = (e * 2) / n
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const x = -e + (i + 0.5) * w, z = -e + (j + 0.5) * w, ring = abs(x) < A && abs(z) < A
-    if (r() < 0.02) continue
+    // Lost slab: its bed of light mortar
+    if (r() < 0.02) { g.use(M.gravel, 0xf0e6d4).box(x, -0.3, z, w, 0.286, w, { skip: 'bottom' }); continue }
     g.use(ring && (i + j) % 2 ? M.proconnesian : r() < 0.85 ? M.marble : M.limestone, vary(r, 0xcfc5b3, 0.08)).box(x, -0.3, z, w - 0.012, 0.3 - r() * 0.012, w - 0.012, { bevel: 0.012, skip: 'bottom' })
   }
 }

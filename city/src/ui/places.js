@@ -173,7 +173,7 @@ export class Places {
   }
   /** Would one stand in a pool here? */
   wet(x, y, z) {
-    for (const m of this.world.models.loaded.values()) for (const q of m.zones) if (q.title.startsWith('water:') && y < q.y1 - 0.5 && y > q.y0 - 2 && inside(x, z, q.poly)) return true
+    for (const m of this.world.models.loaded.values()) for (const q of m.zones) if (q.title.startsWith('water:') && y < q.y1 - 0.2 && y > q.y0 - 2 && inside(x, z, q.poly)) return true
     return false
   }
   /** The viewpoint itself, or a spot beside it when something has been built there since. */

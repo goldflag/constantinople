@@ -1,5 +1,6 @@
 // Everything that grows, flows, floats or flies. One call from world.js: await addNature(world, report).
-// ?no=water,plants,grass,ships,birds leaves parts out (for timing).
+// ?no=water,plants,grass,ships,birds,life leaves parts out (for timing).
+import { PEOPLE } from '../engine/pipeline.js'
 import { Water } from './water.js'
 import { Built } from './built.js'
 import { Plants } from './plants.js'
@@ -33,5 +34,14 @@ export async function addNature(world, report = () => {}) {
   if (!no.has('birds')) {
     const birds = (world.birds = new Birds(world))
     world.updates.push((dt) => birds.update(dt))
+  }
+  // The crowd must never keep the city from loading: whatever is missing or damaged, there are just no people (see PEOPLE in engine/pipeline.js)
+  if (PEOPLE) {
+    const give = (e) => { console.warn('No people: ' + (e?.message ?? e)); world.life?.stop?.(); world.life = null }
+    try {
+      const { Life } = await import('./crowd.js'), life = (world.life = await Life.load(world))
+      if (life) world.updates.push((dt) => { if (world.life) try { life.update(dt) } catch (e) { give(e) } })
+      else give('figures or data are missing')
+    } catch (e) { give(e) }
   }
 }

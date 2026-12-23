@@ -12,16 +12,22 @@ const unit = (a) => { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, 
 /**
  * One cut block over the cell c = [bottom left, bottom right, top right, top left] seen from outside. Its face stands `out` before the cell,
  * with a chamfer down to the joint. arris: edges (0 bottom, 1 right, 2 top, 3 left) that turn a corner; draw: the ones whose bevel this block draws.
+ * bevel: one number, or the four of the edges. worn: random numbers for joints of uneven width, a face that is not quite flat and broken corners.
  */
-export function block(g, c, out, { chamfer = 0.028, arris = [], draw = [], bevel = 0.022 } = {}) {
-  const n = g.newell(c), d = c.map((p, i) => unit(sub(c[(i + 1) % 4], p))), ins = [0, 1, 2, 3].map((e) => (arris.includes(e) ? -(out - bevel) : chamfer)), ao = g.wear
-  const p = c.map((q, i) => add(add(add(q, d[i], ins[(i + 3) % 4]), d[(i + 3) % 4], -ins[i]), n, out))
-  g.quad(...p)
-  g.wear = ao * 0.62
-  for (let i = 0; i < 4; i++) if (!arris.includes(i)) g.quad(c[i], c[(i + 1) % 4], p[(i + 1) % 4], p[i])
+export function block(g, c, out, { chamfer = 0.028, arris = [], draw = [], bevel = 0.022, worn = null } = {}) {
+  const bev = Array.isArray(bevel) ? bevel : [bevel, bevel, bevel, bevel]
+  const n = g.newell(c), d = c.map((p, i) => unit(sub(c[(i + 1) % 4], p))), ins = [0, 1, 2, 3].map((e) => (arris.includes(e) ? -(out - bev[e]) : worn ? chamfer * worn.range(0.3, 1.25) : chamfer)), ao = g.wear
+  const tilt = worn && !arris.length ? [worn(), worn(), worn()].map((v) => v * 0.012) : [0, 0, 0]
+  const p = c.map((q, i) => add(add(add(q, d[i], ins[(i + 3) % 4]), d[(i + 3) % 4], -ins[i]), n, out - (tilt[i] ?? tilt[0] - tilt[1] + tilt[2])))
+  // Edge i of the face runs from p[i] to p[i + 1]; a broken corner cuts its two ends back
+  const start = [...p], end = [p[1], p[2], p[3], p[0]], k = worn && worn() < 0.34 ? floor(worn() * 4) : -1
+  if (k >= 0 && !arris.includes(k) && !arris.includes((k + 3) % 4)) { start[k] = add(p[k], d[k], worn.range(0.05, 0.2)); end[(k + 3) % 4] = add(p[k], d[(k + 3) % 4], -worn.range(0.04, 0.16)); g.quad(end[(k + 3) % 4], start[k], start[(k + 1) % 4], start[(k + 2) % 4]).tri(end[(k + 3) % 4], start[(k + 2) % 4], start[(k + 3) % 4]) } else g.quad(...p)
+  g.wear = ao * (worn ? 0.76 : 0.62)
+  for (let i = 0; i < 4; i++) if (!arris.includes(i)) g.quad(c[i], c[(i + 1) % 4], end[i], start[i])
+  if (k >= 0 && start[k] !== p[k]) g.tri(c[k], start[k], end[(k + 3) % 4])
   g.wear = ao
   for (const e of draw) {
-    const j = (e + 1) % 4, o = d[(e + 3) % 4], q = [p[e], p[j]].map((v) => add(add(v, o, bevel), n, -bevel))
+    const j = (e + 1) % 4, o = d[(e + 3) % 4], q = [p[e], p[j]].map((v) => add(add(v, o, bev[e]), n, -bev[e]))
     g.quad(p[e], q[0], q[1], p[j]).tri(c[e], q[0], p[e]).tri(c[j], p[j], q[1])
   }
   return g
@@ -36,20 +42,24 @@ export const stones = (rand, tint, spread = 0.13) => () => {
 /**
  * Courses on the plane z facing +Z, from x0 to x1, n courses of height ch above y. len = [shortest, longest] block.
  * level 0: single blocks. level 1: flat pieces with the scanned ashlar. arris: [left, right] ends that turn a corner. tooth: alternate courses shifted.
- * arch: { y, R } keeps a round opening centred on x = 0 free, up to its extrados.
+ * arch: { y, R } keeps a round opening centred on x = 0 free, up to its extrados. worn: 0..1 weathered blocks (see block), some with the face
+ * eaten away. bev(side, course): bevel of the arrises. mend(x, y) → [material, tint] or null: masonry of another kind in place of the block.
  */
-export function courses(g, x0, x1, y, ch, n, z, { level = 0, len = [0.8, 1.4], arris = [false, false], tooth = 0, arch = null, tint = 0xd8ccb4, out = 0.03, mat = M.limestone, flat = M.ashlar, spread = 0.13, rand = g.rand } = {}) {
+export function courses(g, x0, x1, y, ch, n, z, { level = 0, len = [0.8, 1.4], arris = [false, false], tooth = 0, arch = null, tint = 0xd8ccb4, out = 0.03, mat = M.limestone, flat = M.ashlar, spread = 0.13, rand = g.rand, worn = 0, bev = null, mend = null } = {}) {
   const col = stones(rand, tint, level ? spread * 0.45 : spread), [a, b] = level ? [2.2, 3.2] : len
-  const row = (l0, l1, r0, r1, y0, y1, al, ar) => { // left edge l0 → l1, right edge r0 → r1 (bottom → top)
+  const row = (l0, l1, r0, r1, y0, y1, al, ar, k) => { // left edge l0 → l1, right edge r0 → r1 (bottom → top)
     const L = max(l0, l1), R = min(r0, r1), xs = []
     for (let x = L + rand.range(a * 0.6, b); x < R - a * 0.55; x += rand.range(a, b)) xs.push(x)
     let p = [l0, l1]
     for (let i = 0; i <= xs.length; i++) {
       const q = i < xs.length ? [xs[i], xs[i]] : [r0, r1], c = [[p[0], y0, z], [q[0], y0, z], [q[1], y1, z], [p[1], y1, z]]
-      if (level) g.use(flat, col(), 1, 0.95).quad(...c)
+      const other = mend?.((p[0] + q[0]) / 2, (y0 + y1) / 2)
+      if (level) g.use(...(other ?? [flat, col()]), 1, 0.95).quad(...c)
       else {
-        const e = [...(i === xs.length && ar ? [1] : []), ...(i === 0 && al ? [3] : [])]
-        block(g.use(mat, col(), 1, 0.95), c, e.length ? out : out * rand.range(0.45, 1), { arris: e, draw: e.filter((k) => k === 1) })
+        const e = [...(i === xs.length && ar ? [1] : []), ...(i === 0 && al ? [3] : [])], eaten = worn && !e.length && rand() < worn * 0.05
+        if (other && !e.length) g.use(...other, 1, 0.9).quad(...c)
+        else if (eaten) block(g.use(mat, col(), 0.84, 0.85), c, -rand.range(0.015, 0.05), { chamfer: 0.035, worn: rand })
+        else block(g.use(mat, col(), 1, 0.95), c, e.length ? out : out * rand.range(0.45, 1), { arris: e, draw: e.filter((k) => k === 1), worn: worn ? rand : null, ...(bev ? { bevel: [0, bev(1, k), 0, bev(0, k)] } : {}) })
       }
       p = q
     }
@@ -61,35 +71,37 @@ export function courses(g, x0, x1, y, ch, n, z, { level = 0, len = [0.8, 1.4], a
       // a course that rises above the crown closes over it
       const top = arch.y + arch.R
       if (y1 > top + 0.05) e[1] = (-e[0] * (y1 - top)) / (top - y0)
-      row(x0 + t, x0 + t, -e[0], -e[1], y0, y1, arris[0], false)
-      row(e[0], e[1], x1 + t, x1 + t, y0, y1, false, arris[1])
-    } else row(x0 + t, x0 + t, x1 + t, x1 + t, y0, y1, arris[0], arris[1])
+      row(x0 + t, x0 + t, -e[0], -e[1], y0, y1, arris[0], false, k)
+      row(e[0], e[1], x1 + t, x1 + t, y0, y1, false, arris[1], k)
+    } else row(x0 + t, x0 + t, x1 + t, x1 + t, y0, y1, arris[0], arris[1], k)
   }
   return g
 }
 
 /** Free-standing pier or wall w × d centred on the axis: four faces of courses with sharp corners. */
 export function pier(g, w, d, y, ch, n, options = {}) {
-  for (let s = 0; s < 4; s++) g.at(0, 0, 0, (s * PI) / 2, () => courses(g, s % 2 ? -d / 2 : -w / 2, s % 2 ? d / 2 : w / 2, y, ch, n, s % 2 ? w / 2 : d / 2, { ...options, arris: [true, true] }))
+  // The two faces of a corner have to agree on how far it is worn down in each course
+  const seed = options.worn ? floor((options.rand ?? g.rand)() * 900) : 0
+  for (let s = 0; s < 4; s++) g.at(0, 0, 0, (s * PI) / 2, () => courses(g, s % 2 ? -d / 2 : -w / 2, s % 2 ? d / 2 : w / 2, y, ch, n, s % 2 ? w / 2 : d / 2, { ...options, arris: [true, true], ...(seed ? { bev: (side, k) => 0.016 + 0.075 * h1(k * 3 + ((s + side) % 4), seed) ** 3 } : {}) }))
   return g
 }
 
 /** Round arch of n voussoirs through the depth d (centred on z = 0): both faces and the soffit. Springing at y. */
-export function ring(g, y, r, t, d, n, { level = 0, tint = 0xd8ccb4, mat = M.limestone, flat = M.limestone, out = 0.05, rows = 6, rand = g.rand } = {}) {
+export function ring(g, y, r, t, d, n, { level = 0, tint = 0xd8ccb4, mat = M.limestone, flat = M.limestone, out = 0.05, rows = 6, rand = g.rand, worn = 0 } = {}) {
   const col = stones(rand, tint), P = (q, a, z) => [q * cos(a), y + q * sin(a), z]
   for (let i = 0; i < n; i++) {
     const a = (i / n) * PI, b = ((i + 1) / n) * PI
     for (const s of [0, PI]) g.at(0, 0, 0, s, () => {
       const c = [P(r, a, d / 2), P(r + t, a, d / 2), P(r + t, b, d / 2), P(r, b, d / 2)]
       if (level) g.use(flat, col(), 0.97).quad(...c.map((p) => add(p, [0, 0, 1], out)))
-      else block(g.use(mat, col()), c, out, { arris: [3], draw: [3] })
+      else block(g.use(mat, col()), c, out, { arris: [3], draw: [3], worn: worn ? rand : null })
     })
     let z = -d / 2
     const m = level ? 2 : rows
     for (let k = 0; k < m; k++) {
       const e = k === m - 1 ? d / 2 : z + (d / m) * rand.range(0.8, 1.2), c = [P(r, a, z), P(r, a, e), P(r, b, e), P(r, b, z)], w = k === 0 || k === m - 1
       if (level) g.use(flat, col(), 0.92, 0.8).quad(...c.map((p) => [p[0], p[1], p[2] + (p[2] > 0 ? out : -out) * (w ? 1 : 0)]))
-      else block(g.use(mat, col(), 0.95, 0.85), c, w ? out : out * rand.range(0.5, 1), { arris: k === 0 ? [3] : w ? [1] : [] })
+      else block(g.use(mat, col(), 0.95, 0.85), c, w ? out : out * rand.range(0.5, 1), { arris: k === 0 ? [3] : w ? [1] : [], worn: worn ? rand : null })
       z = e
     }
   }

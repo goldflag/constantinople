@@ -10,7 +10,7 @@
 import { M } from '../kit/materials.js'
 import { PI, abs, clamp, cos, hypot, lerp, max, min, random, sin, smooth } from '../kit/geom.js'
 import { column } from './forums/arch.js'
-import { basin } from './forums/monument.js'
+import { basin, pool } from './forums/monument.js'
 import * as S from './forums/sculpt.js'
 import { pedestal, text } from './imperial/stone.js'
 import { list } from './fabric/props.js'
@@ -19,6 +19,7 @@ import { noise2 } from './walls/path.js'
 import { plants } from './walls/parts.js'
 import { D, FLOOR, KINDS, T, W, party, roofY, solids } from './strategion/bays.js'
 import { obelisk } from './strategion/obelisk.js'
+import { statue } from './forums/figures.js'
 
 const CX = 28.8, CZ = -21.8, FRONT = 28.6, BACK = -29, SIDE = 36 // lines of the columns, front end of the side porticoes, outer faces of the walls
 const TX = 10.4, TZ = 38.4 // the terrace over the vaults reaches from TX to SIDE and out to TZ
@@ -236,8 +237,8 @@ function monuments(m) {
     if (!L) { g.use(M.plaster, 0x2c251e, 1, 0.3); for (const [x, z] of [[-0.42, 0.95], [0.38, 0.75], [-0.36, -1.0], [0.42, -0.85]]) g.lathe([[0.13, 0], [0, 0.001]], { x, y: 2.782, z, seg: 10 }); g.use(M.drygrass, 0xd9cc9c); for (let i = 0; i < 26; i++) { const x = (g.rand() - 0.5) * 1.8, z = (g.rand() - 0.5) * 3.8, q = 0.12 + g.rand() * 0.2; g.tri([x - 0.02, 2.78, z], [x + 0.02, 2.78, z], [x + 0.03, 2.78 + q, z]).tri([x + 0.02, 2.78, z], [x - 0.02, 2.78, z], [x + 0.03, 2.78 + q, z]) } }
   }, [28, 100, 500], (g) => g.box(0, 0, 0, 3.3, 0.28, 5.2).box(0, 0.28, 0, 2.2, 2.5, 4.1))
   // Two bronzes that nobody has melted down yet, green and streaked
-  S.statue(m, 'st-emperor', S.figure({ dress: 'cuirass', head: { beard: 0.5, wreath: true }, right: { elbow: [-0.36, 1.36, 0.1], hand: [-0.42, 1.62, 0.26] }, left: { elbow: [0.29, 1.16, 0.03], hand: [0.31, 0.95, 0.2] }, seed: 3 }), { cell: 0.021, tint: 0x8fae98, reach: [18, 50, 150], hi: [0.75, 2.05, 0.7], lo: [-0.75, -0.02, -0.6] })
-  S.statue(m, 'st-magistrate', S.figure({ dress: 'toga', head: { beard: 0, hair: 1 }, seed: 8, turn: -0.15 }), { cell: 0.021, tint: 0x9ab39a, reach: [16, 45, 130] })
+  statue(m, 'st-emperor', 'cuirass', { tint: 0x8fae98, reach: [18, 50, 150] })
+  statue(m, 'st-magistrate', 'orator', { tint: 0x9ab39a, reach: [16, 45, 130] })
   const base = (name, w, d, h, tint, inscription = null) => m.proto(name, [40, 130, 500].map((far, L) => ({ far, build: (g) => { g.use(M.proconnesian, 0xcac1b1).box(0, 0, 0, w + 0.9, 0.24, d + 0.9, { bevel: L ? 0 : 0.03, skip: 'bottom' }); pedestal(g, w, d, h, { y: 0.24, level: L, tint, inscription: L ? null : inscription }) } })), { shadow: 1, solid: 'box', solidScale: 0.9 })
   base('st-base-tall', 1.35, 1.35, 2.7, 0xd6ccba, ['ΛΕΟΝΤΑ', 'ΤΟΝ ΝΙΚΗΤΗΝ', 'ΑΥΤΟΚΡΑΤΟΡΑ'])
   base('st-base', 1.05, 1.0, 1.55, 0xd0c6b4)
@@ -254,10 +255,11 @@ function monuments(m) {
     g.lathe([[0, 2.32], [0.34, 2.38], [0.52, 2.52], [0.56, 2.66], [0.6, 2.7], [0.56, 2.71], [0.5, 2.56], [0, 2.4]], { seg, crease: 1 })
   }, [26, 90, 400], (g) => g.box(0, 0, 0, 1.6, 1.05, 1.6))
   // Round fountain with a reused capital as spout
+  m.extra('water', [pool(-15.4, 0.14, 5.6, 2.25, 0.92)])
   one('st-fountain', -15.4, 5.6, 0, (g, L) => {
     const seg = L ? 12 : 36
     g.use(M.proconnesian, 0xc6bead, 0.9).lathe([[3.0, 0], [3.0, 0.16], [2.4, 0.17]], { seg, crease: 0.9 })
-    g.at(0, 0.14, 0, 0, () => basin(g, 2.25, 0.92, { level: L, tint: 0xd2c8b6, water: 0x4f6468 }))
+    g.at(0, 0.14, 0, 0, () => basin(g, 2.25, 0.92, { level: L, tint: 0xd2c8b6 }))
     g.use(M.marble, 0xd2c9b9, 0.95).lathe([[0.4, 0.2], [0.4, 0.95], [0.3, 1.05], [0.26, 1.9], [0.3, 1.98]], { seg: L ? 8 : 20 }).use(M.marble, 0xdcd3c3).lathe([[0.27, 1.96], [0.32, 2.12], [0.5, 2.42], [0.56, 2.5], [0.56, 2.6], [0.2, 2.62], [0.04, 2.75]], { seg: L ? 8 : 20 })
     if (L < 2) { g.use(M.bronze, 0xa9b79a); for (let k = 0; k < 4; k++) { const a = (k * PI) / 2 + 0.4; g.tube([[cos(a) * 0.28, 1.62, sin(a) * 0.28], [cos(a) * 0.5, 1.6, sin(a) * 0.5]], 0.035, { seg: 6 }); g.use(M.window, 0xbfd4d8, 1).tube([[cos(a) * 0.5, 1.6, sin(a) * 0.5], [cos(a) * 0.72, 1.42, sin(a) * 0.72], [cos(a) * 0.86, 0.92, sin(a) * 0.86]], 0.014, { seg: 4 }).use(M.bronze, 0xa9b79a) } }
   }, [30, 110, 400], (g) => g.cyl(0, 0, 0, 2.4, 1.06, { seg: 16 }).cyl(0, 0, 0, 0.5, 2.6, { seg: 8 }))

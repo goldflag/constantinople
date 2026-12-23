@@ -98,23 +98,34 @@ export default function build(m) {
     m.part(name + '-near', { far: 75, shadow: false }, (g) => {
       const r = random(c + 40)
       // Trodden earth against the wall, harder ground towards the deck
-      sheet(g, M.dirt, 0xb8a78e, range(a, b, 1.5), [...D.slice(0, 5), 9.9, 11.4], -0.004, 3)
+      const crossing = gates.filter((t) => t.s > a - 5 && t.s < b + 5), open = (q) => crossing.some((t) => abs(q - t.s) < 3.5)
+      const cuts = [a, ...crossing.flatMap((t) => [t.s - 3.5, t.s + 3.5]).filter((q) => q > a && q < b), b], beside = cuts.slice(1).map((q, i) => [cuts[i], q]).filter(([p, q]) => !open((p + q) / 2))
+      for (const [p, q] of beside) sheet(g, M.dirt, 0xb8a78e, range(p, q, 1.5), [...D, PATH[0] + 0.5], -0.004, 3)
       if (!last) for (let i = c; i < min(n, c + CH); i++) { const hard = kind[i] === 'stone' || kind[i] === 'steps'; sheet(g, hard ? M.cobble : M.gravel, hard ? 0xc6bba9 : 0xbdb099, range(s[i], s[i + 1], 1.5), [14.4, 16.5, deck], hard ? -0.004 : -0.014, 9) }
-      // The paved way: slabs that end raggedly on both sides
-      let q = a, d0 = PATH[0], d1 = PATH[1]
-      while (q < b - 0.01) {
-        const e = min(b, b - q < 1.7 ? b : q + 0.75 + r() * 0.8), i = min(n - 1, floor((q + 0.01 - S0) / step))
-        d0 = PATH[0] + (r() - 0.5) * 0.7; d1 = PATH[1] + (r() - 0.5) * 0.8
-        sheet(g, M.paving, 0xcbc1b0, [q, e], [d0, 12.9, d1], 0.014, 14, 0.24)
-        q = e
+      // The paved way between two rows of kerb slabs. kerb(line, u0, u1, side): line(u) → [q, d], side: towards which the outer face looks
+      const kerb = (line, u0, u1, out) => {
+        for (let u = u0; u < u1 - 0.05;) {
+          const e = u1 - u < 1.7 ? u1 : u + 0.8 + r() * 0.75, h = 0.034 + r() * 0.012, k = 0.78 + r() * 0.26, c = r.pick([0xd4cbba, 0xc8bfae, 0xbdb5a6])
+          const p = (u, w, y) => { const [q, d] = line(u, w), [x, z] = at(q, d); return [x, level(q, d) + y, z] }, f = [p(u + 0.006, 0, h), p(e - 0.006, 0, h), p(e - 0.006, 0.34, h), p(u + 0.006, 0.34, h)], v = [p(u + 0.006, 0.34, h), p(e - 0.006, 0.34, h), p(e - 0.006, 0.36, -0.06), p(u + 0.006, 0.36, -0.06)]
+          g.use(M.limestone, c, k).quad(...(out > 0 ? f : f.reverse())).quad(...(out > 0 ? v : v.reverse()))
+          u = e
+        }
       }
+      sheet(g, M.paving, 0xcbc1b0, range(a, b, 1.1), [PATH[0], 12.9, PATH[1]], 0.014, 14, 0.24)
+      if (!last) for (const [p, q] of beside) { kerb((s, w) => [s, PATH[0] + 0.02 - w], p, q, -1); kerb((s, w) => [s, PATH[1] - 0.02 + w], p, q, 1) }
       if (last) sheet(g, M.paving, 0xcbc1b0, range(a, b, 1), [PATH[1] - 0.6, 19, 26], 0.01, 14, 0.24)
       // Paving from the gates to the landing stages
-      for (const t of gates) if (t.s > a - 5 && t.s < b + 5) for (let d = 1.6; d < 27; d += 0.95) { const e = min(d + 0.95, deck(t.s)), x0 = max(a, t.s - 3.5 - r() * 0.8), x1 = min(b, t.s + 3.5 + r() * 0.8); if (d > PATH[0] + 0.6 && e < PATH[1] - 0.6) continue; if (e <= d || x1 <= x0) continue; sheet(g, M.paving, 0xcbc1b0, range(x0, x1, 2), [d, e], 0.014, 14, 0.24) }
+      for (const t of crossing) for (const [d0, d1] of [[1.6, PATH[0]], [PATH[1], deck(t.s)]]) {
+        const x0 = max(a, t.s - 3.5), x1 = min(b, t.s + 3.5)
+        if (x1 <= x0 || d1 <= d0) continue
+        sheet(g, M.paving, 0xcbc1b0, range(x0, x1, 1.75), range(d0, d1, 1), 0.014, 14, 0.24)
+        for (const e of [-1, 1]) if (t.s + e * 3.5 >= a && t.s + e * 3.5 <= b) kerb((d, w) => [t.s + e * (3.48 + w), d], d0 + (d0 > 2 ? 0.34 : 0), d1 - (d0 > 2 ? 0 : 0.34), -e)
+      }
       // Puddled mud, chaff and shavings
       for (let k = 0; k < (last ? 0 : 9); k++) {
-        const x = lerp(a + 3, b - 3, r()), d = r() < 0.6 ? 2.5 + r() * 7 : 15.8 + r() * 3, R = 0.8 + r() * 1.7, mat = r.pick([[M.gravel, 0xb5a78f], [M.drygrass, 0xe2d2a6], [M.dirt, 0x94836b], [M.cobble, 0xc2b6a2]]), ph = r() * 9
-        const ring = Array.from({ length: 15 }, (_, i) => { const t = (-i / 15) * 2 * PI, q = R * (0.75 + 0.2 * sin(t * 3 + ph) + 0.12 * sin(t * 5 + ph * 2)); return [clamp(x + cos(t) * q * 1.4, a, b), max(1.8, d + sin(t) * q * 0.8)] })
+        const R = 0.7 + r() * 1.4, x = lerp(a + 3, b - 3, r()), d = r() < 0.6 ? clamp(2.5 + r() * 7, 1.8 + R, PATH[0] - 0.45 - R) : PATH[1] + 0.45 + R + r() * 2.2, mat = r.pick([[M.gravel, 0xb5a78f], [M.drygrass, 0xe2d2a6], [M.dirt, 0x94836b], [M.gravel, 0xc2b6a2]]), ph = r() * 9
+        if (open(x - R * 1.4) || open(x + R * 1.4) || open(x)) continue
+        const ring = Array.from({ length: 44 }, (_, i) => { const t = (-i / 44) * 2 * PI, q = R * (0.75 + 0.14 * sin(t * 3 + ph) + 0.09 * sin(t * 5 + ph * 2) + (r() - 0.5) * 0.12); return [clamp(x + cos(t) * q * 1.4, a, b), d + sin(t) * q] })
         const lay = ([u, v]) => { const [X, Z] = at(u, v); return g.vertex([X, level(u, v) + 0.007 + k * 0.0006, Z], [0, 1, 0], X, -Z) }
         g.use(...mat, 0.9); const o = lay([x, d]), id = ring.map(lay)
         id.forEach((v, i) => g.face(o, id[(i + 1) % id.length], v))
@@ -173,7 +184,7 @@ export default function build(m) {
       if (gates.some((g) => abs(g.s - c) < u.w / 2 + 5.2)) { q += 1.5; continue }
       if (rnd() < 0.13) { q += 4 + rnd() * 5; last = null; continue }
       // Straight wall between two towers: take its direction from the plan
-      const A = at(c - u.w / 2, 1.62), B = at(c + u.w / 2, 1.62), l = hypot(B[0] - A[0], B[1] - A[1]), nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l, sg = nx * N(c)[0] + nz * N(c)[1] < 0 ? -1 : 1, yaw = Math.atan2(nx * sg, nz * sg), y = min(level(c - u.w / 2, u.d), level(c + u.w / 2, u.d), level(c, u.d)) + (u.open ? 0.02 : 0.03), [x, z] = at(c, 1.62)
+      const A = at(c - u.w / 2, 1.62), B = at(c + u.w / 2, 1.62), l = hypot(B[0] - A[0], B[1] - A[1]), nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l, sg = nx * N(c)[0] + nz * N(c)[1] < 0 ? -1 : 1, yaw = Math.atan2(nx * sg, nz * sg), grade = [-0.5, -0.25, 0, 0.25, 0.5].flatMap((k) => [level(c + k * u.w, u.d), level(c + k * u.w, u.d / 2)]), y = u.open ? min(grade[0], grade[4], grade[8]) + 0.02 : min(max(...grade), min(...grade) + 0.25) + 0.03, [x, z] = at(c, 1.62)
       const p = u.open ? [x, z] : [x + nx * sg * u.d, z + nz * sg * u.d]
       m.instance(u.k, p[0], y, p[1], yaw, { tint: u.open ? rnd.pick([0xffffff, 0xf2ebe0, 0xe8dfd2]) : rnd.pick(tints) })
       m.collide((g) => g.at(p[0], y, p[1], yaw, () => u.collide(g)))

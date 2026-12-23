@@ -6,6 +6,8 @@ import { M } from '../../kit/materials.js'
 import { PI, TAU, atan2, cos, hypot, round, sin } from '../../kit/geom.js'
 import * as P from '../../kit/parts.js'
 import { archBands, band, bank, domeSkin, portico, railing, rect, retaining, sawtooth, slab, terraceStair, walls } from './lib.js'
+import { BLUE, CRIMSON, PURPLE, carpet, furnish } from './court.js'
+import { footprint } from './chrysotriklinos.js'
 import { bench, fountain, hedge, parterre, pavilion, pool } from './garden.js'
 import { hall } from './hall.js'
 import { frameFloor, roundel } from './pictures.js'
@@ -16,7 +18,12 @@ export function phiale(L, name, x, z, r = 2.6) {
   const m = L.m, S = L.sub(name, x, 0, z)
   P.column(m, name + '-col', { h: 3.6, r: 0.2, shaft: M.porphyry, kind: 'corinthian', cap: 0.55, base: 0.25 })
   for (let i = 0; i < 8; i++) { const a = ((i + 0.5) * TAU) / 8; S.instance(name + '-col', r * 1.18 * sin(a), 0.3, r * 1.18 * cos(a), a) }
-  S.part('basin', { far: 260 }, (g) => fountain(g, { r: r * 0.72, mat: M.porphyry }))
+  S.part('basin', { far: 260 }, (g) => {
+    fountain(g, { r: r * 0.72, mat: M.porphyry })
+    // Octagonal platform of two steps that carries the columns; the basin stands in its middle.
+    const R = (r * 1.18 + 0.46) / cos(PI / 8), i = r * 0.72 + 0.38
+    g.collidable(() => g.use(M.marble, 0xe6decd).lathe([[R + 0.42, 0], [R + 0.42, 0.13], [R + 0.4, 0.15], [R, 0.15], [R, 0.28], [R - 0.02, 0.3], [i, 0.3], [i, 0.27]], { seg: 8, start: PI / 8, crease: 0.2 }))
+  })
   S.part('canopy', { far: 320 }, (g) => {
     const R = r * 1.18, w = 2 * (R + 0.2) * Math.tan(PI / 8)
     g.around(8, () => g.at(-w / 2, 3.9, R + 0.2, () => { const o = [{ x: w / 2, y: 0, w: w - 0.5, h: 0.02, arch: 1 }]; g.use(M.marble, 0xf0e9da).wall(w, 0, w / 2 + 0.3, 0.4, o, { caps: false, seg: 10 }); archBands(g, o, { w: 0.16, mat: M.marble, tint: 0xf6f0e2, sill: false }) }))
@@ -51,7 +58,7 @@ function lighthouse(L, x, z) {
     g.at(0, 0, w - 0.5, () => P.doors(g, 1.5, 2.5, { open: 0, mat: M.planks, tint: 0x8a6f58, panels: 3 }))
     // Lantern: eight pillars and arches round the fire, open to the sky.
     g.at(0, h1 + h2, 0, () => {
-      g.use(M.marble, 0xe9e2d4).lathe([[2.5, 0], [2.5, 0.5], [2.3, 0.55]], { seg: 16, crease: 0.2 })
+      g.use(M.marble, 0xe9e2d4).lathe([[2.52, 0], [2.52, 0.44], [2.46, 0.5], [1.78, 0.5], [1.78, 0]], { seg: 32, crease: 0.2 })
       g.around(8, () => g.box(0, 0.5, 2.15, 0.5, 2.5, 0.42, { bevel: 0.03 }), PI / 8)
       g.around(8, () => g.arch(0, 2.9, 2.15, 0.56, 0.34, 0.4, { seg: 8 }))
       g.lathe([[2.42, 0], [2.55, 0.1], [2.55, 0.3], [1.9, 0.32], [1.9, 0]], { y: 3.7, seg: 24, crease: 0.3 })
@@ -66,17 +73,17 @@ function lighthouse(L, x, z) {
 }
 
 /** Covered way of level stretches and short flights along local X from 0 to len, dropping `drop` metres; open arcade towards −Z. */
-export function coveredWay(L, name, { len, drop, flights = 4, w = 4.4, column, ground, h = 3.3, bay = 3.7, steps = 11 }) {
+export function coveredWay(L, name, { len, drop, flights = 4, w = 4.4, column, ground, h = 3.3, bay = 3.7, steps = 11, pics, tiles = 2 }) {
   const n = steps, run = 0.36, fl = n * run + 1.4, dy = drop / flights, stretch = (len - flights * fl) / flights
   for (let i = 0; i < flights; i++) {
     const u0 = i * (stretch + fl), y = -i * dy, S = L.sub(name + i, u0, y, 0)
     const low = (a, b) => { let v = 1e9; for (let k = 0; k <= 8; k++) for (const z of [-w / 2 - 0.6, w / 2 + 0.4]) v = Math.min(v, ground(u0 + a + ((b - a) * k) / 8, z) - y); return v }
-    portico(S.sub('p', stretch, 0, w / 2, PI), 'pt', { len: stretch, depth: w - 0.4, bays: round(stretch / bay), h, column, rise: 1.0, far: 600 })
+    portico(S.sub('p', stretch, 0, w / 2, PI), 'pt', { len: stretch, depth: w - 0.4, bays: round(stretch / bay), h, column, rise: 1.0, far: 600, pics })
     S.part('body', { far: 1500, solid: true }, (g) => {
       g.use(M.bands, 0xf0dcc8).at(0, 0, w / 2 + 0.7, () => g.wall(stretch, low(0, stretch) - 1, h + 3.6 - low(0, stretch) + 1, 0.7, [], { mats: { back: [M.plaster, 0xf2e6d2] } }))
       slab(g, rect(0, -w / 2 - 0.35, stretch, w / 2), -0.5, 0, M.marblefloor, 0xe6ddcd)
       const d = -low(0, stretch)
-      if (d > 0.6) g.at(stretch, 0, -w / 2 - 0.35, PI, () => retaining(g, stretch, d, { bay: bay * 1.5, foot: 0.8, coping: true }))
+      if (d > 0.9) g.at(stretch, -0.5, -w / 2 - 0.33, PI, () => retaining(g, stretch, d - 0.5, { bay: bay * 1.5, foot: 0.8, coping: true }))
     })
     { const b = stretch / round(stretch / bay); railing(S, Array.from({ length: round(stretch / bay) }, (_, k) => [[k * b + 0.25, -w / 2 + 0.4], [(k + 1) * b - 0.25, -w / 2 + 0.4]]), { h: 0.95, every: 1.6 }) }
     // Flight under its own little roof.
@@ -86,24 +93,25 @@ export function coveredWay(L, name, { len, drop, flights = 4, w = 4.4, column, g
       g.at(fl - 0.7, -dy, 0, PI / 2, () => g.use(M.marble, 0xe6decf).stairs(0, 0, 0, w - 0.4, n, dy / n, run, { bevel: 0.02 }))
       slab(g, rect(fl - 0.75, -w / 2 - 0.3, fl + 0.05, w / 2 + 0.3), -dy - 3, -dy, M.marblefloor, 0xe6ddcd)
     })
-    pavilion(F, 'roof', fl / 2, 0.15, fl, w + 1.1, h + 2.6, { open: [1, 3], arch: 3.0, spring: 2.5, foot: dy + 0.02 - 0, rise: 1.3, far: 900 })
+    pavilion(F, 'roof', fl / 2, 0.15, fl, w + 1.1, h + 2.6, { open: [1, 3], arch: 3.0, spring: 2.5, foot: dy + 0.02 - 0, rise: 1.3, far: 900, tiles })
     F.part('base', { far: 1500, solid: true }, (g) => { const d = low(stretch, stretch + fl) - 1; g.use(M.bands, 0xead2bc).prism(rect(0, 0.15 - (w + 1.1) / 2 + 0.02, fl, 0.15 + (w + 1.1) / 2 - 0.02), d, -dy - 0.02, { top: false }) })
   }
 }
 
 export function lowerPalace(L) {
-  const m = L.m, G = groundOf('chrysotriklinos'), pave = [M.paving, 0xf1e9da]
+  const lx = 1, W = 26, m = L.m, G = groundOf('chrysotriklinos'), pave = [M.paving, 0xf1e9da]
   P.column(m, 'lp-col', { h: 3.6, r: 0.22, shaft: M.proconnesian, kind: 'ionic', cap: 0.34, impost: 0.34, base: 0.26 })
   P.column(m, 'lp-col2', { h: 3.6, r: 0.22, shaft: M.verde, kind: 'ionic', cap: 0.34, impost: 0.34, base: 0.26 })
   // ---------------------------------------------------------------- the cut in the hillside
   L.part('bank', { far: 900 }, (g) => { bank(g, [[17.4, 25.6], [-24.4, 25.6], [-24.4, -30]], G, { D: 8.5 }) })
   L.part('paving', { far: 700, solid: true, shadow: false }, (g) => {
-    slab(g, rect(-24.4, -26, 24, 25.6), -0.6, 0, ...pave)
-    slab(g, rect(-12.2, -98.5, 30.4, -25.95), -0.7, 0, M.marblefloor, 0xe9e1d2)
-    slab(g, rect(23.9, -26, 30.4, -5.5), -0.7, 0, ...pave)
+    // Nothing of it lies under the floors of the throne hall and the Lausiakos.
+    slab(g, rect(-24.4, -26, 24, 25.6), -0.6, 0, ...pave, { holes: [footprint(), rect(lx - W / 2 - 0.6, 17.4, lx + W / 2 + 0.6, 24.4)] })
+    // 4 cm behind the face of the retaining walls, which run up to the same edge
+    slab(g, rect(-12.2, -98.46, 30.36, -25.95), -0.7, 0, M.marblefloor, 0xe9e1d2)
+    slab(g, rect(23.9, -26, 30.36, -5.5), -0.7, 0, ...pave)
   })
   // ---------------------------------------------------------------- Tripeton and Lausiakos
-  const lx = 1, W = 26
   const lamp = (y, n, xs, z = 0) => xs.map((x) => [x, y, z, n, 0.42])
   hall(L.sub('lausiakos', lx, 0, 20.9), 'hall', {
     w: W, d: 5.8, h: 6.6, axis: 'x', rise: 1.7, marble: 1, windows: { front: [-10.4, -5.2, 5.2, 10.4], left: 1 }, win: { y: 3.6, w: 1.3, h: 1.0 }, ceil: { coffer: 1.45 }, lamps: lamp(3.9, 8, [-8.5, 0, 8.5]), cell: 0.8,
@@ -114,6 +122,14 @@ export function lowerPalace(L) {
     for (let i = 0; i < 7; i++) roundel(g, lx + (i - 3) * 3.55, 20.9, [[1.45, M.marble], [1.33, i % 2 ? M.porphyry : M.verde], [0.8, M.marble], [0.7, i % 2 ? M.verde : M.porphyry]], 0.006, 40)
     for (let i = 0; i < 8; i++) for (const z of [19.05, 22.75]) roundel(g, lx + (i - 3.5) * 3.55 * 0.86, z, [[0.42, M.marble], [0.34, M.giallo]], 0.006, 20)
   })
+  // Officials waited in this hall on benches along the walls until they were called in.
+  {
+    const at = (kind, x, z, yaw, o) => furnish(L, kind, lx + x, 0, z, yaw, { near: 10, ...o })
+    for (const x of [-10.6, -7.8, -3.2, 3.2, 7.8, 10.6]) at('settle', x, 23.45, PI, { cloth: x < 0 ? BLUE : CRIMSON })
+    for (const x of [-5.2, 4.4]) at('settle', x, 18.35, 0, { cloth: CRIMSON })
+    for (const x of [-12.3, -5.5, 5.5]) at('candelabrum', x, 23.3, 0, {})
+    at('chest', 6.7, 18.4, 0, {}), at('brazier', -11, 19.4, 0, {}), at('armsRack', 11.6, 18.02, 0, {})
+  }
   portico(L.sub('tripeton', lx + W / 2 + 0.95, 0, 17.05, PI), 'pt', { len: W + 1.9, depth: 3.0, bays: 9, h: 3.6, column: 'lp-col2', rise: 0.8, far: 500, dado: false })
   // The Horologion: a sundial on a marble pillar beside the entrance.
   L.part('dial', { far: 60 }, (g) => g.at(6.4, 0, 15.4, PI, () => { g.use(M.marble, 0xf0e9da).box(0, 0, 0, 0.5, 1.25, 0.5, { bevel: 0.02 }).lathe([[0.3, 0], [0.42, 0.06], [0.42, 0.13], [0, 0.13]], { y: 1.25, seg: 24 }); g.use(M.bronze).at(0, 1.38, 0, () => g.prismY([[-0.16, 0], [0.16, 0], [0.16, 0.24]], 0.015)); for (let i = 0; i < 12; i++) { const a = (i * PI) / 11 - PI / 2; g.use(M.iron).at(0.3 * sin(a), 1.385, 0.3 * cos(a), a, () => g.box(0, 0, 0, 0.012, 0.006, 0.14)) } }))
@@ -124,6 +140,13 @@ export function lowerPalace(L) {
     doors: [{ side: 'left', at: 0, w: 2.4, h: 3.9 }, { side: 'right', at: 0, w: 1.8, h: 3.2, open: 0 }],
   })
   J.part('floor-inlay', { interior: true, shadow: false }, (g) => { frameFloor(g, -15.4, -3.7, 15.4, 3.7, 0.3, M.porphyry); for (let i = 0; i < 5; i++) roundel(g, (i - 2) * 6, 0, [[2.2, M.marble], [2.05, i % 2 ? M.verde : M.opus], [1.2, M.marble], [1.05, i % 2 ? M.opus : M.porphyry]], 0.006, 44) })
+  {
+    const at = (kind, x, z, yaw, o) => furnish(J, kind, x, 0, z, yaw, { near: 10, ...o })
+    for (const x of [-13.4, -9.2, -4, 4, 9.2, 13.4]) at('settle', x, 3.95, PI, { cloth: x < 0 ? CRIMSON : BLUE }), at('settle', x, -3.95, 0, { cloth: x < 0 ? BLUE : CRIMSON })
+    for (const x of [-15, -6.6, 6.6, 15]) for (const z of [-3.8, 3.8]) at('candelabrum', x, z, 0, { h: 1.7 })
+    at('throne', 14.6, 0, -PI / 2, { cloth: CRIMSON }), at('organ', 11.6, -2.6, 0, {}), at('brazier', -6, 0, 0, {}), at('brazier', 6, 0, 0, {})
+    J.part('carpets', { interior: true, shadow: false, far: 60 }, (g) => { g.at(12.2, 0, 0, 0, () => carpet(g, 3.2, 1.9, {})); g.at(-12.4, 0, 0, 0, () => carpet(g, 4.2, 2.2, { field: 0x2c3f66, other: 0x7c2230 })) })
+  }
   L.part('ioustinianos-steps', { far: 400, solid: true }, (g) => {
     g.at(24.6, 0, 12.6, -PI / 2, () => g.use(M.marble, 0xe6decf).stairs(0, 0, 0, 5, 12, 1.95 / 12, 0.27, { bevel: 0.02 }))
     slab(g, rect(27.8, 9.9, 28.2, 15.3), -1, 1.95, M.marble, 0xe6decf)
@@ -192,6 +215,6 @@ for (const z of [-36, -54]) for (const x of [0, 22.5]) parterre(L, x, 0, z, 9, 9
     ...[[-1, -36], [-1, -54], [23.5, -36], [23.5, -54]].map(([x, z]) => ['orange', x, z, 3.2]),
     ...[-24.5, -49.5].flatMap((x) => [-6, 6].flatMap((d) => [-52, -40].map((z) => ['orange', x + d, z, 3.8]))),
     ...[-57, -47, -27, -17].flatMap((x) => [['cypress', x, -65, 11], ['plum', x, -94.5, 4.5]]),
-    ['pine', -20, 34, 12], ['pine', -6, 36, 11], ['cypress', -29, 8, 12], ['cypress', -29, -4, 13], ['cypress', -29, -16, 12], ['pine', 38, -14, 11], ['pine', 50, -8, 12], ['laurel', 12, 23.5, 4],
+    ['pine', -20, 34, 12], ['pine', -6, 36, 11], ['cypress', -29, 8, 12], ['cypress', -29, -4, 13], ['cypress', -29, -16, 12], ['pine', 38, -14, 11], ['pine', 50, -8, 12], ['laurel', 19.5, 22.5, 4],
   ])
 }

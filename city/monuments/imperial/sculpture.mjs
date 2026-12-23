@@ -1,30 +1,14 @@
-// Makes sculpture/*.bin. node sculpture.mjs <meshoptimizer dir> <scan dir> [name…]
-// Scans: Three D Scans (see data/credits.md). Everything else is modelled in clay.js.
+// Makes sculpture/*.bin. node sculpture.mjs <meshoptimizer dir> [name…]
+// Everything is modelled in clay.js; the lion comes from tools/carve.
 // Only needed when a sculpture changes; the finished files are committed.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import * as figures from './figures.js'
-const [lib, scans, ...only] = process.argv.slice(2)
+const [lib, ...only] = process.argv.slice(2)
 const { MeshoptSimplifier: simp } = await import(lib + '/meshopt_simplifier.js')
 await simp.ready
 
-/** Merge equal points (to a grid) and drop empty triangles. */
-function weld(pos, idx, grid) {
-  const map = new Map(), out = [], id = new Uint32Array(pos.length / 3), key = (i) => Math.round(pos[i * 3] / grid) + ',' + Math.round(pos[i * 3 + 1] / grid) + ',' + Math.round(pos[i * 3 + 2] / grid)
-  for (let i = 0; i < id.length; i++) {
-    const k = key(i)
-    let j = map.get(k)
-    if (j === undefined) map.set(k, (j = out.length / 3)), out.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])
-    id[i] = j
-  }
-  const t = []
-  for (let i = 0; i < idx.length; i += 3) {
-    const [a, b, c] = [id[idx[i]], id[idx[i + 1]], id[idx[i + 2]]]
-    if (a !== b && b !== c && a !== c) t.push(a, b, c)
-  }
-  return { pos: Float32Array.from(out), idx: Uint32Array.from(t) }
-}
 function normals({ pos, idx }) {
   const n = new Float32Array(pos.length)
   for (let i = 0; i < idx.length; i += 3) {
@@ -38,44 +22,6 @@ function normals({ pos, idx }) {
     n[i] /= l, n[i + 1] /= l, n[i + 2] /= l
   }
   return n
-}
-function readScan(file) {
-  const buf = readFileSync(file)
-  if (/\.obj$/i.test(file)) {
-    const pos = [], idx = []
-    let at = 0
-    while (at < buf.length) {
-      let e = buf.indexOf(10, at)
-      if (e < 0) e = buf.length
-      if (buf[at] === 118 && buf[at + 1] === 32) { const p = buf.toString('latin1', at + 2, e).trim().split(/\s+/); pos.push(+p[0], +p[1], +p[2]) }
-      else if (buf[at] === 102 && buf[at + 1] === 32) {
-        const p = buf.toString('latin1', at + 2, e).trim().split(/\s+/).map((s) => parseInt(s) - 1)
-        for (let i = 1; i + 1 < p.length; i++) idx.push(p[0], p[i], p[i + 1])
-      }
-      at = e + 1
-    }
-    return { pos, idx }
-  }
-  const n = buf.readUInt32LE(80), pos = new Float32Array(n * 9)
-  for (let i = 0; i < n; i++) for (let k = 0; k < 9; k++) pos[i * 9 + k] = buf.readFloatLE(84 + i * 50 + 12 + k * 4)
-  return { pos, idx: Uint32Array.from({ length: n * 3 }, (_, i) => i) }
-}
-/** Turn, scale to height h, centre and stand on y = 0. */
-function settle(mesh, { up = 'y', yaw = 0, h, base = 0 }) {
-  const { pos } = mesh, c = Math.cos(yaw), s = Math.sin(yaw), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]
-  for (let i = 0; i < pos.length; i += 3) {
-    let [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]]
-    if (up === 'z') [y, z] = [z, -y]
-    ;[x, z] = [x * c + z * s, -x * s + z * c]
-    ;[x, y, z].forEach((v, k) => { pos[i + k] = v; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v) })
-  }
-  const k = h ? h / (hi[1] - lo[1]) : 1
-  for (let i = 0; i < pos.length; i += 3) {
-    pos[i] = (pos[i] - (h ? (lo[0] + hi[0]) / 2 : 0)) * k
-    pos[i + 1] = (pos[i + 1] - (h ? lo[1] : 0)) * k - base
-    pos[i + 2] = (pos[i + 2] - (h ? (lo[2] + hi[2]) / 2 : 0)) * k
-  }
-  return mesh
 }
 function occlusion(mesh, points, nrm, reach) {
   const g = new THREE.BufferGeometry()
@@ -136,9 +82,4 @@ for (const [name, make] of Object.entries(figures.list)) {
   if (!want(name)) continue
   const { clay, lo, hi, cell, counts, mesh } = make()
   save(name, mesh ?? clay.mesh(lo, hi, cell), counts)
-}
-for (const [name, { file, counts, ...o }] of Object.entries(figures.scans)) {
-  if (!want(name) || !existsSync(scans + '/' + file)) continue
-  const raw = readScan(scans + '/' + file), m = settle(raw, o)
-  save(name, weld(m.pos, m.idx, 1e-5), counts)
 }

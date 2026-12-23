@@ -9,18 +9,22 @@
 // Known: plan (66 m front, pylons about 17.5 m square projecting 14 m, three arches), marble facing, inscription, place of
 // the propylon and that twelve panels in two tiers flanked it. Conjecture: heights of the pylon tops and battlements, stair
 // inside the south pylon, doors, pose of the elephants, assignment and drawing of the reliefs.
+import { BRONZE } from './forums/bronze.js'
 import { M } from '../kit/materials.js'
 import { PI, abs, cos, lerp, max, min, random, sin, smooth, sqrt } from '../kit/geom.js'
 import * as P from '../kit/parts.js'
-import { basics } from './walls/land.js'
+import { basics, planting } from './walls/land.js'
 import { G, innerWall, moatFloor, outerWorks } from './walls/theodosian.js'
 import { gate } from './walls/gates.js'
 import { bandRows, face, weather } from './walls/masonry.js'
-import { letters } from './walls/parts.js'
+import { letters, tidy } from './walls/parts.js'
 import { elephant, panel } from './walls/sculpture.js'
+import { beam } from './forums/timber.js'
+import { tiled } from './forums/arch.js'
 import { blocks, merlon } from './walls/marble.js'
 import { geo, ground, wallRun } from './walls/place.js'
 import { D } from './walls/ground.js'
+import { wellhead } from './fabric/catalog.js'
 
 const X0 = 15.5, X1 = 33, ZB = -6, ZG = -0.6, ZF = 14, TOP = 16.4, CROWN = 15.2
 const ARCH = [{ x: 0, r: 4.2, y: 7.9, ring: 1.1 }, { x: -9.4, r: 2.6, y: 5.7, ring: 0.85 }, { x: 9.4, r: 2.6, y: 5.7, ring: 0.85 }]
@@ -42,7 +46,7 @@ function greatDoor(g, w, h, L) {
         const x = cx - lw / 2 + 0.05 + (i + 0.5) * cw, y = (j + 0.5) * ch, r = min(cw, ch) * 0.24
         g.use(M.gilt, 0xcfa45c).box(x, y - ch * 0.33, t / 2, cw - 0.42, ch * 0.66, 0.07, { bevel: 0.025, skip: 'back' })
         g.use(M.gilt, 0xf0d092)
-        for (let k = 0; k < 8; k++) g.at(x + r * 0.62 * cos((k * PI) / 4), y + r * 0.62 * sin((k * PI) / 4), t / 2 + 0.04, 0, () => g.ball(0, 0, 0, 1, { seg: 7 }), { scale: [r * 0.42, r * 0.24, 0.05], roll: (k * PI) / 4 })
+        for (let k = 0; k < 8; k++) g.at(x + r * 0.62 * cos((k * PI) / 4), y + r * 0.62 * sin((k * PI) / 4), t / 2 + 0.04, 0, () => g.ball(0, 0, 0, 1, { seg: 8 }), { scale: [r * 0.42, r * 0.24, 0.05], roll: (k * PI) / 4 })
         g.ball(x, y, t / 2 + 0.05, r * 0.3, { seg: 10 })
       }
       for (let i = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) g.ball(cx - lw / 2 + 0.05 + i * cw, min(h - 0.12, max(0.12, j * ch)), t / 2 + 0.1, 0.055, { seg: 8 })
@@ -78,16 +82,19 @@ export default function build(m, site) {
   for (const s of [1, -1]) lods(m, s > 0 ? 'pylon-south' : 'pylon-north', (L) => (g) => at(g, () => pylon(g, L, s)))
   m.part('stair', { far: 45, interior: false }, (g) => at(g, () => stair(g)))
   lods(m, 'propylon', (L) => (g) => at(g, () => propylon(g, L)), [60, 300])
-  m.proto('elephant', [{ far: 60, build: (g) => elephant(g, 0) }, { far: 300, build: (g) => elephant(g, 1) }, { build: (g) => elephant(g, 2) }], { shadow: 1 })
+  m.proto('elephant', [[26, 0], [80, 1], [240, 2], [undefined, 3]].map(([far, l]) => ({ ...(far && { far }), build: (g) => elephant(g, l) })), { shadow: 1 })
   for (const [i, x] of [-4.35, -1.5, 1.5, 4.35].entries()) m.instance('elephant', x, Y + CROWN + 0.66, -2.75 + (i % 2) * 0.12, (i - 1.5) * 0.045)
-  P.column(m, 'prop-column', { h: 4.9, r: 0.31, shaft: M.verde, tint: 0xe2efe2, kind: 'corinthian' })
+  P.column(m, 'prop-column', { h: 4.9, r: 0.31, shaft: M.verde, tint: 0xe2efe2, kind: 'fine' })
   for (const s of [-1, 1]) m.instance('prop-column', s * 2.75, Y + DOOR, 25.0)
-  court(m, at)
+  court(m, at, ((H) => (x, z) => H(site.x + x * c + z * n, site.z - x * n + z * c) - site.y - Y)(ground()))
+
+  furnish(m, at)
 
   // Joining the land walls, the outer wall beside the propylon, breastwork and moat.
   for (const [i, a, b] of [[0, gs - 34, gs - X1 + 0.3], [1, gs + X1 - 0.3, gs + 34]]) innerWall(m, lr, a, b, 'join' + i, { seed: 70 + i })
   for (const [i, a, b] of [[0, gs - 34, gs - SIDE], [1, gs + SIDE, gs + 34]]) outerWorks(m, lr, a, b, 'outer' + i, { seed: 80 + i, pad0: ZF + 3.3 })
   for (const [i, a, b] of [[2, gs - SIDE, gs - 7.6], [3, gs + 7.6, gs + SIDE]]) outerWorks(m, lr, a, b, 'outer' + i, { seed: 80 + i, outer: false })
+  { const r = random(17); for (const s of [-1, 1]) { const e = [gs + s * SIDE, gs + s * 34].sort((p, q) => p - q), f = [gs + s * 4.4, gs + s * SIDE].sort((p, q) => p - q); planting(m, lr, [e[0] - 1, e[1] + 1], [], r); planting(m, lr, [f[0] - 1, f[1] + 1], [], r, false) } }
   moatFloor(m, lr, [[gs - 34, gs - 7.6], [gs + 7.6, gs + 34]], { seed: 12, wetness: 0 })
   // Road from the propylon over the moat. Offsets here are measured from the wall axis, 3.3 m behind the origin.
   const q = { ...run.gates.find((g) => g.golden) }, p0 = lr.P(gs), dS = run.dS(gs), dC = run.dC(gs), Q = lr.Q(gs) - p0, K = lr.K(gs) - p0
@@ -95,6 +102,7 @@ export default function build(m, site) {
   approach(m, site, dC - 3.3 + D.berm, lr.K(gs))
   collide(m, at)
   notes(m, Y, dC - 3.3, K)
+  tidy(m)
 }
 
 // ---------------------------------------------------------------- the triple arch
@@ -155,8 +163,8 @@ function arches(g, L) {
   }
   // Side gates: bronze-bound leaves folded back.
   for (const x of [-9.4, 9.4]) {
-    if (L < 2) g.at(x, 0.02, door, PI, () => P.doors(g, 4.8, 5.6, { open: 1.5, mat: M.bronze, tint: 0xd2ac74, panels: 5, thick: 0.12 }))
-    g.use(M.timber, 0x9a8468).box(x, 5.68, door, 5.2, 0.34, 0.3, { bevel: L ? 0 : 0.02 })
+    if (L < 2) g.at(x, 0.02, door, PI, () => P.doors(g, 4.8, 5.6, { open: 1.5, mat: M.gilt, tint: BRONZE.frame, panels: 5, thick: 0.12 }))
+    beam(g, [x - 2.6, 5.68, door], [x + 2.6, 5.68, door], 0.3, 0.34, { bevel: L ? 0 : 0.02 })
   }
   // Roof of the gate with the base of the quadriga.
   g.use(M.marblefloor, 0xd9d2c4).quad([-X0, CROWN, ZG], [X0, CROWN, ZG], [X0, CROWN, ZB], [-X0, CROWN, ZB])
@@ -309,6 +317,9 @@ function propylon(g, L) {
     g.use(M.marble, 0xded6c8, 0.95).shape(Array.from({ length: 13 }, (_, k) => [1.75 * cos((PI * k) / 12), top + 0.95 + 1.75 * sin((PI * k) / 12)]), [], (a, b) => [a, b, z1 + 0.03])
     g.at(0, top + 1.15, z1 + 0.06, 0, () => P.cross(g, 1.25, { mat: M.gilt, tint: 0xffe9b8, t: 0.07 }))
   } else g.box(0, top, z1 + 0.5, 6.8, 0.92, 1.2)
+  // Footing of the two columns
+  g.use(M.marble, 0xe6dfd2)
+  for (const s of [-1, 1]) g.box(s * 2.75, DOOR - 2.4, 25.0, 1.12, 2.4, 1.12, { bevel: L ? 0 : 0.03, skip: 'bottom' })
   // Body, back and passage
   g.use(M.ashlar, 0xf2ecdf)
   const row = bandRows(-3.4, WALL, { top: WALL, first: 0.8 })
@@ -317,7 +328,7 @@ function propylon(g, L) {
   g.use(M.marble, 0xe6dfd2, 0.95, 0.65)
   for (const s of [-1, 1]) { const f = [[s * a, DOOR - 0.4, zi], [s * a, DOOR - 0.4, z0], [s * a, y1, z0], [s * a, y1, zi]]; g.quad(...(s < 0 ? f : f.reverse())) }
   g.use(M.planks, 0xa08a6c, 0.8, 0.5).quad([-a, y1, z0], [a, y1, z0], [a, y1, zi], [-a, y1, zi])
-  if (L < 2) g.at(0, DOOR, zi - 0.1, PI, () => P.doors(g, w + 0.3, h, { open: 1.5, mat: M.bronze, tint: 0xd2ac74, panels: 4 }))
+  if (L < 2) g.at(0, DOOR, zi - 0.1, PI, () => P.doors(g, w + 0.3, h, { open: 1.5, mat: M.gilt, tint: BRONZE.frame, panels: 4 }))
   // Walk and parapet on the flanks, the raised middle.
   for (const s of [-1, 1]) {
     const x = (s * (4.4 + SIDE)) / 2, len = SIDE - 4.4
@@ -334,7 +345,7 @@ const lerpQ = -2.5 // ground outside the propylon
 
 const RAMP = 7.5
 const slopeAt = (z) => (z < RAMP ? 0 : lerp(0, DOOR, (z - RAMP) / (PZ - PT - RAMP)))
-function court(m, at) {
+function court(m, at, soil) {
   const lane = 3.6, zc = PZ - PT
   m.part('court', {}, (g) => at(g, () => {
     g.use(M.paving, 0xe9e1d2)
@@ -347,14 +358,72 @@ function court(m, at) {
       q(s > 0 ? lane : -SIDE, s > 0 ? SIDE : -lane, ZF, zc)
       // Retaining wall of the ramp with a low kerb
       const f = [[s * lane, slopeAt(zc) - 0.4, zc], [s * lane, -0.4, RAMP], [s * lane, 0.02, RAMP], [s * lane, 0.02, zc]]
-      g.use(M.marble, 0xdcd4c6).quad(...(s < 0 ? f.reverse() : f))
+      g.use(M.marble, 0xdcd4c6).quad(...(s > 0 ? f.reverse() : f))
       g.use(M.marble, 0xe9e2d6).box(s * (lane + 0.2), 0, (RAMP + zc) / 2, 0.4, 0.62, zc - RAMP, { bevel: 0.03, skip: 'bottom' })
     }
     for (let i = 0; i < 4; i++) { const a = lerp(RAMP, zc, i / 4), b = lerp(RAMP, zc, (i + 1) / 4); q(-lane, lane, a, b, slopeAt(a) + 0.02, slopeAt(b) + 0.02) }
     q(-2.3, 2.3, zc, PZ + PT + 0.2, DOOR + 0.02)
     // City side: paving runs out into the street.
-    q(-12.4, 12.4, ZB - 9, ZB, -0.14, 0.02)
+    // It follows the ground there, which rises to the north.
+    const y = (x, z) => max(lerp(0.02, -0.14, (ZB - z) / 9), soil(x, z) + 0.03)
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { const [a, b, u, v] = [-12.4 + i * 3.1, -9.3 + i * 3.1, ZB - 9 + j * 2.25, ZB - 6.75 + j * 2.25], e = (z) => (z > ZB - 0.01 ? () => 0.02 : (x) => y(x, z)); g.use(M.paving, 0xe9e1d2, 0.94 + 0.08 * sin(i * 3.1 + j)).quad([a, e(v)(a), v], [b, e(v)(b), v], [b, e(u)(b), u], [a, e(u)(a), u]) }
   }))
+}
+
+/** What the guard of the gate needs: shelter with racks, benches, well and trough, drain. All of this is conjecture. */
+function furnish(m, at) {
+  m.part('court-things', { far: 70 }, (g) => at(g, () => {
+    const r = random(77)
+    // Lean-to against the north pylon: posts, tiled roof, plank floor
+    const x0 = -X0 + 0.32, x1 = -X0 + 3.1, za = 4.2, zb = 11.0
+    g.use(M.planks, 0xb3a08a, 0.95, 0.8)
+    for (let i = 0; i < 14; i++) { const a = lerp(x0, x1, i / 14), b = lerp(x0, x1, (i + 1) / 14); g.use(M.planks, [0xb3a08a, 0xa38f79, 0xc2b19b][i % 3], 0.95, 0.85).quad([a + 0.005, 0.12, zb], [b - 0.005, 0.12, zb], [b - 0.005, 0.12, za], [a + 0.005, 0.12, za]) }
+    g.use(M.timber, 0xb39c84)
+    beam(g, [x1 + 0.05, 0.02, za], [x1 + 0.05, 0.02, zb], 0.12, 0.11).at(0, 0, 0, 0, () => { for (const z of [za, zb]) beam(g, [x0, 0.02, z], [x1 + 0.1, 0.02, z], 0.12, 0.11) })
+    for (let i = 0; i < 4; i++) {
+      const z = lerp(za + 0.1, zb - 0.1, i / 3)
+      g.use(M.limestone, 0xd8ccb4).box(x1 - 0.1, 0, z, 0.36, 0.3, 0.36, { bevel: 0.03 })
+      g.use(M.timber, 0xb39c84).box(x1 - 0.1, 0.3, z, 0.17, 2.2, 0.17, { bevel: 0.02 })
+      for (const k of [-1, 1]) if ((k > 0 && i < 3) || (k < 0 && i > 0)) beam(g, [x1 - 0.1, 1.95, z + k * 0.05], [x1 - 0.1, 2.42, z + k * 0.52], 0.09, 0.09)
+      beam(g, [x0, 3.12, z], [x1 + 0.42, 2.44, z], 0.1, 0.12)
+      g.use(M.limestone, 0xd8ccb4).box(x0 - 0.02, 2.86, z, 0.36, 0.26, 0.26, { bevel: 0.03 })
+    }
+    beam(g, [x1 - 0.1, 2.36, za - 0.2], [x1 - 0.1, 2.36, zb + 0.2], 0.16, 0.16)
+    beam(g, [x0 + 0.02, 3.0, za - 0.2], [x0 + 0.02, 3.0, zb + 0.2], 0.12, 0.14)
+    tiled(g.use(M.rooftile, 0xe9d8cb), [x1 + 0.5, 2.55, zb + 0.35], [x1 + 0.5, 2.55, za - 0.35], [x0 - 0.02, 3.3, za - 0.35], [x0 - 0.02, 3.3, zb + 0.35])
+    // Bench along the wall, table, two stools
+    const board = (x, y, z, w, d, t = 0.05) => g.use(M.planks, r.pick([0xb3a08a, 0xa38f79, 0xc2b19b]), 0.95).box(x, y, z, w, t, d, { bevel: 0.008 })
+    board(x0 + 0.3, 0.56, 6.1, 0.42, 3.2); for (const z of [4.8, 6.1, 7.4]) g.use(M.timber, 0xa38f79).box(x0 + 0.3, 0.12, z, 0.34, 0.44, 0.07)
+    board(x0 + 1.5, 0.84, 6.0, 0.7, 1.3); for (const a of [-0.27, 0.27]) for (const b of [-0.55, 0.55]) g.use(M.timber, 0xa38f79).box(x0 + 1.5 + a, 0.12, 6.0 + b, 0.06, 0.72, 0.06)
+    for (const z of [5.7, 6.5]) { g.use(M.timber, 0xb39c84).cyl(x0 + 2.15, 0.55, z, 0.17, 0.05, { seg: 12 }); for (let k = 0; k < 3; k++) { const a = k * 2.1 + z; beam(g, [x0 + 2.15 + 0.16 * cos(a), 0.12, z + 0.16 * sin(a)], [x0 + 2.15 + 0.08 * cos(a), 0.55, z + 0.08 * sin(a)], 0.035, 0.035) } }
+    g.use(M.terracotta, 0xd9a585).lathe([[0, 0.89], [0.07, 0.89], [0.11, 0.98], [0.1, 1.08], [0.045, 1.14], [0.055, 1.18]], { x: x0 + 1.42, z: 5.7, seg: 14 }).lathe([[0, 0.89], [0.035, 0.89], [0.045, 0.97], [0.038, 0.97], [0.03, 0.9]], { x: x0 + 1.62, z: 6.05, seg: 12 }).lathe([[0, 0.89], [0.08, 0.89], [0.13, 0.94], [0.12, 0.94], [0.07, 0.9]], { x: x0 + 1.4, z: 6.3, seg: 14 })
+    // Rack with spears and round shields
+    for (const z of [8.3, 10.5]) g.use(M.timber, 0xa38f79).box(x0 + 0.14, 0.12, z, 0.1, 1.75, 0.1)
+    g.box(x0 + 0.17, 1.55, 9.4, 0.12, 0.09, 2.3).box(x0 + 0.34, 0.16, 9.4, 0.34, 0.09, 2.3)
+    for (let i = 0; i < 7; i++) {
+      const z = 8.5 + i * 0.3 + r.range(-0.04, 0.04), l = r.range(2.25, 2.5), k = r.range(-0.03, 0.03), a = [x0 + 0.42, 0.24, z], b = [x0 + 0.26 - 0.03, 0.24 + l, z + k]
+      g.use(M.timber, 0xc9b299).tube([a, b], 0.015, { seg: 6 })
+      g.use(M.iron, 0xb9b4ac).at(b[0], b[1], b[2], PI / 2, () => g.shape([[-0.012, -0.08], [0.012, -0.08], [0.03, 0.04], [0, 0.26], [-0.03, 0.04]], [], (u, v) => [u, v, 0.006]).shape([[-0.012, -0.08], [0.012, -0.08], [0.03, 0.04], [0, 0.26], [-0.03, 0.04]], [], (u, v) => [u, v, -0.006], true))
+    }
+    for (const [z, t] of [[8.75, 0x7f2f25], [9.65, 0x2f4a63]]) g.at(x0 + 0.62, 0.52, z, PI / 2, () => {
+      g.use(M.cloth, t).lathe([[0.42, 0], [0.36, 0.045], [0.2, 0.085], [0.075, 0.1]], { seg: 26, crease: 1 })
+      g.use(M.iron, 0xb0a79a).lathe([[0.08, 0.095], [0.075, 0.14], [0.04, 0.175], [0, 0.185]], { seg: 14, crease: 1 }).lathe([[0.4, -0.004], [0.43, -0.004], [0.43, 0.02], [0.4, 0.022]], { seg: 26 })
+    }, { pitch: PI / 2 - 0.24 })
+    // Brazier on three feet, with ash and coals
+    g.at(x1 + 1.0, 0.02, 7.6, 0, () => { g.use(M.iron, 0x6d625a).lathe([[0.1, 0.34], [0.24, 0.4], [0.3, 0.56], [0.32, 0.56], [0.26, 0.38], [0.1, 0.32]], { seg: 16 }); for (let k = 0; k < 3; k++) g.tube([[0.2 * cos(k * 2.1), 0.4, 0.2 * sin(k * 2.1)], [0.27 * cos(k * 2.1), 0.2, 0.27 * sin(k * 2.1)], [0.32 * cos(k * 2.1), 0, 0.32 * sin(k * 2.1)]], 0.014, { seg: 5 }); g.use(M.plaster, 0x5a5550).lathe([[0.27, 0.49], [0, 0.52]], { seg: 14 }); for (let k = 0; k < 14; k++) g.use(M.plaster, 0x2a2624).ball(0.2 * sqrt(r()) * cos(k * 2.4), 0.52, 0.2 * sqrt(r()) * sin(k * 2.4), 0.035 + r() * 0.02, { seg: 6 }) })
+    // Marble benches on both sides
+    const seat = (x, z, l, yaw) => g.at(x, 0.02, z, yaw, () => { g.use(M.proconnesian, 0xe9e2d6).box(0, 0.36, 0, l, 0.13, 0.46, { bevel: 0.02 }); g.use(M.marble, 0xdcd4c6); for (const k of [-1, 1]) g.box(k * (l / 2 - 0.35), 0, 0, 0.26, 0.36, 0.38, { bevel: 0.015 }) })
+    for (const z of [2.6, 5.2, 7.8]) seat(X0 - 0.62, z, 2.3, PI / 2)
+    seat(-SIDE + 0.5, 17.4, 2.3, PI / 2)
+    // Well and trough in the south corner
+    wellhead(g, 0, 11.2, 0.02, 18.6)
+    g.use(M.marble, 0xded5c6).box(12.75, 0, 16.4, 0.72, 0.2, 2.4, { bevel: 0.03 })
+    for (const s of [-1, 1]) g.box(12.75 + s * 0.31, 0.2, 16.4, 0.1, 0.42, 2.4, { bevel: 0.02 }).box(12.75, 0.2, 16.4 + s * 1.15, 0.52, 0.42, 0.1, { bevel: 0.02 })
+    g.use(M.wetstone, 0x5a6a68).quad([12.49, 0.53, 17.5], [13.01, 0.53, 17.5], [13.01, 0.53, 15.3], [12.49, 0.53, 15.3])
+    // Drain: pierced slab in a sunk frame, at the low side by the ramp
+    for (const s of [-1, 1]) g.at(s * 5.2, 0.026, 12.6, 0, () => { g.use(M.marble, 0xcfc6b6).box(0, -0.03, 0, 0.92, 0.045, 0.92, { bevel: 0.008 }); g.use(M.plaster, 0x1c1916, 0.6, 0.3); for (let k = 0; k < 6; k++) g.cyl(0.24 * cos(k * PI / 3), 0.0165, 0.24 * sin(k * PI / 3), 0.055, 0.002, { seg: 10 }); g.cyl(0, 0.0165, 0, 0.055, 0.002, { seg: 10 }) })
+  }))
+  m.collide((g) => at(g, () => { for (const [x, z, w, d, h] of [[-X0 + 0.7, 6.1, 0.7, 3.3, 0.6], [-X0 + 0.6, 9.4, 0.7, 2.5, 2], [-X0 + 1.82, 6.0, 0.8, 1.4, 0.9], [-X0 + 4.1, 7.6, 0.6, 0.6, 0.6], [X0 - 0.62, 5.2, 0.5, 7.6, 0.5], [-SIDE + 0.5, 17.4, 0.5, 2.4, 0.5], [11.2, 18.6, 1.4, 1.3, 1], [12.75, 16.4, 0.75, 2.4, 0.65]]) g.box(x, 0, z, w, h, d); for (let i = 0; i < 4; i++) g.box(-X0 + 3.0, 0, lerp(4.3, 10.9, i / 3), 0.34, 2.4, 0.34) }))
 }
 
 /** Paving from the bridge to the Via Egnatia, lying on the ground. */
