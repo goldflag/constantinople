@@ -9,6 +9,7 @@ import { Ropes } from './crowd-ropes.js'
 import { Smoke } from './crowd-smoke.js'
 import { StreetSound } from './crowd-sound.js'
 import { others } from '../ui/sound.js'
+import { PEOPLE, json, read, warm } from '../engine/files.js'
 
 const FAR = 330, MOST = 2500
 const { sin, cos, min, max, sqrt, abs } = Math, hypot = (a, b, c = 0) => sqrt(a * a + b * b + c * c) // Math.hypot takes many times as long
@@ -16,13 +17,9 @@ const v = new THREE.Vector3()
 
 export class Life {
   static async load(world) {
-    const dir = world.base + 'data/life.', [figures, head, packed] = await Promise.all([
-      Figures.load(world),
-      fetch(dir + 'json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch(dir + 'bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null),
-    ])
-    if (!figures || !head || !packed) return null
-    const b = new Uint8Array(packed), data = b[0] === 31 && b[1] === 139 ? await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : packed
+    warm(/^models\/figures\/|^tex\/figures-half\/|^data\/life/, PEOPLE)
+    const [figures, head, data] = await Promise.all([Figures.load(world), json('data/life.json', PEOPLE).catch(() => null), read('data/life.bin', PEOPLE).catch(() => null)])
+    if (!figures || !head || !data) return null
     return new Life(world, figures, head, data)
   }
   constructor(world, figures, head, data) {
@@ -31,9 +28,9 @@ export class Life {
     this.crowd = new Crowd(decode(head, data), new Cast(figures.byIndex))
     this.crowd.sight.fill(0)
     this.pigeons = new Pigeons(this, head.flocks ?? [])
-    const { all } = this.crowd, colors = new Uint32Array(all.length * 8)
-    all.forEach((o, i) => { o.index = i; colors.set(o.dyes, i * 8) })
-    figures.build(colors)
+    const { all } = this.crowd, colors = new Uint32Array(all.length * 8), forms = new Float32Array(all.length * 3)
+    all.forEach((o, i) => { o.index = i; colors.set(o.dyes, i * 8); forms.set(o.form ?? [0, 0, 0], i * 3) })
+    figures.build(colors, forms)
     this.room = new Float32Array(all.length * 13)
     this.lit = new Int32Array(all.length)
     this.spot = new Float32Array(12)

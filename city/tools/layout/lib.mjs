@@ -7,6 +7,9 @@ export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x)
 export const smooth = (a, b, x) => ((x = clamp((x - a) / (b - a), 0, 1)), x * x * (3 - 2 * x))
 const root = new URL('../../', import.meta.url)
 export const path = (p) => new URL(p, root)
+/** Where build.mjs writes: public/data, or with --out another folder, to try something without touching the city in use. */
+const elsewhere = process.argv.indexOf('--out')
+export const target = (name) => (elsewhere < 0 ? path('public/data/' + name) : new URL('file://' + process.argv[elsewhere + 1].replace(/\/?$/, '/') + name))
 export const json = (p, other) => (other !== undefined && !existsSync(path(p)) ? other : JSON.parse(readFileSync(path(p))))
 
 export const hash2 = (i, j, s = 0) => {

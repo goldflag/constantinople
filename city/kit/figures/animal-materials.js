@@ -20,8 +20,8 @@ export const animals = [
   { name: 'camel', size: 0, kind: 'hair' }, // 47
   { name: 'lock', size: 0, kind: 'hair', cut: 0.36 }, // 48 long hair, roots at v 0, tips at v 1, repeats along u: manes, tails, beards. Sheets, seen from both sides
   { name: 'tack', size: 0.4, kind: 'solid' }, // 49 harness leather
-  { name: 'sackcloth', size: 0.3, kind: 'cloth' }, // 50 coarse hemp or goat hair
-  { name: 'blanket', size: 0.6, kind: 'cloth' }, // 51 woven wool with stripes across +v
+  { name: 'sackcloth', size: 0.3, kind: 'cloth', gloss: 0.14, fold: 0.5 }, // 50 coarse hemp or goat hair
+  { name: 'blanket', size: 0.6, kind: 'cloth', gloss: 0.16, fold: 0.5 }, // 51 woven wool with stripes across +v
   { name: 'wicker', size: 0.36, kind: 'solid' }, // 52 basketwork, rods along +u
   { name: 'rope', size: 0.12, kind: 'solid' }, // 53 laid rope, along +v
   { name: 'cartwood', size: 0.8, kind: 'solid' }, // 54 worn oak, grain along +v

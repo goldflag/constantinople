@@ -78,7 +78,7 @@ export function dog({ id = 'dog', pied = false, lop = false } = {}) {
     return d
   }
   const finish = (x, f, y, d) => { d = f > 0 ? toes(x, f, y, d, 0.205, 0.063) : toes(x, f, y, d, -0.262, 0.059); return max(d, 0.0004 - y) }
-  const sand = hex('#94795a'), pale = hex('#c6b79e'), dark = hex('#3f3024'), black = hex('#1b1714'), white = hex('#c4bcae'), skin = hex('#2b2523'), rust = hex('#825d3c')
+  const sand = hex('#8c7a64'), pale = hex('#c6b79e'), dark = hex('#3f3024'), black = hex('#1b1714'), white = hex('#c4bcae'), skin = hex('#2b2523'), rust = hex('#7a604a')
   const paint = (x, f, y, label) => {
     const part = label.replace(/[+-]$/, ''), R = Q.regions(x, f, y), leg = R.fore + R.hind, [s, v] = toHead(f, y), [n1, n2, n3] = tones(x, f, y, 2), inner = leg > 0.05 ? Q.inner(x, f, y) : 0, side = smooth(0.012, 0.02, x)
     let c, rough = 0.8, hair = 1.2, amp = 1, h = 0
@@ -125,9 +125,9 @@ export function dog({ id = 'dog', pied = false, lop = false } = {}) {
   return {
     id, rig: 'dog', shape: tipped(s0.ear, lop ? { L: 1.5, R: 2.35 } : { L: 2.3 }), sk: Q.sk, parts: Q.parts, finish, height: 0.52, cell: 0.0018, box: [[0.12, -0.43, -0.006], [0.12, 0.62, 0.79]], material: pied ? 'dog-pied' : 'dog', soft: 0.01, spread: 0.006, fine: 0.5, detail: 0.0008,
     importance: (x, f, y) => { const [s, v] = toHead(f, y); return s > -0.02 && f > 0.36 ? (hypot(s - 0.1, v + 0.02) < 0.02 && x > 0.015 ? 50 : s > 0.13 ? 14 : 9) : y < 0.05 ? 7 : y < 0.2 ? 3 : 1 },
-    stretch: 1e-4, paint, flow, extras, mouthPoint: Q.fromHead(0.218, -0.055), hair: { fine: 0.13, lock: 0.07, relief: 0.12, L: 8 }, ao: [[0.005, 0.5], [0.015, 0.6], [0.045, 0.55], [0.1, 0.4]],
+    stretch: 1e-4, paint, flow, extras, mouthPoint: Q.fromHead(0.218, -0.055), hair: { fine: 0.11, lock: 0.05, relief: 0.12, L: 8 }, ao: [[0.005, 0.5], [0.015, 0.6], [0.045, 0.55], [0.1, 0.4]],
     eye: { ...eyeD.ball, kind: 3, frame: Q.fromHead, turn: headD.turn }, roles: ['dog'],
-    dyes: { coat: pied ? ['#ffffff', '#f3e9dc'] : ['#ffffff', '#e8d2b8', '#fff2dc', '#cbb098', '#a58e7a', '#e2dad2'] }, Q,
+    dyes: { coat: pied ? ['#ffffff', '#f3e9dc'] : ['#ffffff', '#e2d4c4', '#faf0e2', '#c2b2a2', '#9e9085', '#e0dad4'] }, Q,
   }
 }
 

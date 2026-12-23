@@ -34,8 +34,9 @@ let _rendererState;
  * @augments Node
  * @three_import import { taau } from 'three/addons/tsl/display/TAAUNode.js';
  */
-// Changed for this project: the history of walking figures, which moves by a fraction of a pixel every frame, is read with a Catmull-Rom filter in nine
-// bilinear taps (five of them matter), because plain bilinear reading blurs it a little more each time. At rest it is read as before.
+// Changed for this project: the history of figures and of unbroken surfaces (paving, walls), which moves by a fraction of a pixel every frame, is read with
+// a Catmull-Rom filter in nine bilinear taps (five of them matter), because plain bilinear reading blurs it a little more each time: while walking,
+// the whole city went soft. At rest it is read as before.
 const sampleSharp = ( tex, at, here ) => {
 
 	const size = vec2( tex.size() ), p = at.mul( size ), c = p.sub( 0.5 ).floor().add( 0.5 ).toConst(), f = p.sub( c ).toConst();
@@ -600,14 +601,13 @@ class TAAUNode extends Node {
 			const maxColor = mean.add( variance );
 
 			let historyColor = safeHalfFloat( historyNode.sample( historyUV ) );
-			if ( this.figureNode ) {
-
-				// On every figure, also on a head that slowly turns. Not over the whole picture: leaves and railings would shimmer when the camera moves
-				const seen = historyColor.rgb.toVar();
-				If( isAnyFigure, () => { seen.assign( safeHalfFloat( sampleSharp( historyNode, historyUV, uvNode ) ).rgb ); } );
-				historyColor = vec4( seen, 1 );
-
-			}
+			// On every figure, also on a head that slowly turns, and wherever the surface goes on without a break. Not on leaves and railings, which would
+			// shimmer when the camera moves: there the farthest of the nine neighbours lies well behind the nearest (near / distance = 1 - depth).
+			const apart = closestDepth.oneMinus().div( farthestDepth.oneMinus().max( 1e-7 ) ).sub( 1 );
+			const firm = isAnyFigure.select( float( 1 ), apart.smoothstep( 0.06, 0.25 ).oneMinus() ).toConst();
+			const seen = historyColor.rgb.toVar();
+			If( firm.greaterThan( 0.01 ), () => { seen.assign( mix( seen, safeHalfFloat( sampleSharp( historyNode, historyUV, uvNode ) ).rgb, firm ) ); } );
+			historyColor = vec4( seen, 1 );
 			const clippedHistoryColor = clipAABB( mean.clamp( minColor, maxColor ), historyColor, minColor, maxColor );
 
 			// Current weight. Under TAAU a single input frame covers less of

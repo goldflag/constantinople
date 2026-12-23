@@ -13,6 +13,7 @@ import {
 } from 'three/tsl'
 import { lit, motion, u } from '../engine/shading.js'
 import { noiseMap, velocityOut } from '../engine/archmat.js'
+import { json, picture, read as bytes } from '../engine/files.js'
 
 export const REACH = 131072 // half the width of the far relief, metres
 /** The earth's curve: how far things sink below the plane of the eye, with the usual bending of light. Nothing within 8 km. */
@@ -23,15 +24,14 @@ export const sink = (xz) => {
 }
 const sinkAt = (d) => { const t = Math.min(1, Math.max(0, (d - 8000) / 22000)); return ((d * d) / R2) * t * t * (3 - 2 * t) }
 
-export async function loadFar(base) {
-  const get = async (f) => { const r = await fetch(base + f); if (!r.ok || r.headers.get('content-type')?.includes('html')) throw new Error(f); return r }
+export async function loadFar() {
   const [info, ring, layers, raw] = await Promise.all([
-    get('far.json').then((r) => r.json()),
-    get('far.webp').then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch(() => null),
-    fetch(base + '../tex/index.json').then((r) => r.json()).then((j) => j.layers),
-    get('far.bin').then((r) => r.arrayBuffer()),
+    json('data/far.json'),
+    picture('data/far.webp').then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch(() => null),
+    json('tex/index.json').then((j) => j.layers),
+    bytes('data/far.bin'),
   ])
-  const head = new Uint8Array(raw), b = head[0] === 31 && head[1] === 139 ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : head
+  const b = new Uint8Array(raw)
   let at = 0
   const levels = info.levels.map(({ size: n, cell, x0, z0, unit }) => {
     const h = new Float32Array(n * n), hi = at + n * n

@@ -8,7 +8,8 @@ export class FarParts {
     this.built = false
   }
   add({ geometry, world, name, shadow, box, near, far }) {
-    this.list.push({ geometry, world: world.clone(), name, shadow, box, near, far, on: false })
+    this.list.push({ geometry, world: world.clone(), name, shadow, box, near, far, on: false, stand: 0 })
+    return this.list.at(-1)
   }
   build(scene, shadowScene, { material, shadow }) {
     this.built = true
@@ -63,12 +64,12 @@ export class FarParts {
     index.needsUpdate = true
     return n / 3
   }
-  /** Returns the number of triangles drawn. */
-  update(eye, detail) {
+  /** Returns the number of triangles drawn. now: parts marked with it stand in for finer ones that are still on their way. */
+  update(eye, detail, now = -1) {
     if (!this.mesh) return 0
     let changed = false
     for (const p of this.list) {
-      const d = p.box.distanceToPoint(eye) / detail, on = d >= p.near && d < p.far
+      const d = p.box.distanceToPoint(eye) / detail, on = p.stand === now || (d >= p.near && d < p.far)
       if (on !== p.on) (p.on = on), (changed = true)
     }
     if (changed) {

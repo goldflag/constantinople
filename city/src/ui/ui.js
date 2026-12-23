@@ -69,7 +69,7 @@ export class Interface {
     const none = /WebGPU|GPU adapter/.test(error.message)
     $('status').textContent = 'The city could not be shown. ' + (none ? 'This browser has no WebGPU. A current version of Chrome, Edge or Safari has it.' : error.message)
   }
-  ready(world, geo) {
+  async ready(world, geo) {
     Object.assign(this, { world, geo, player: world.player })
     this.book = new Places(world)
     this.places = this.book.list
@@ -79,6 +79,14 @@ export class Interface {
     this.apply()
     this.wire()
     this.last = load('city-place')
+    if (world.stream) {
+      // The city is the picture behind this page, and where one goes in
+      const at = this.book.clear(linked() ?? this.start())
+      this.player.place(at.x, at.y, at.z, at.yaw, at.pitch ?? 0)
+      $('tex').closest('label').hidden = true
+      await world.stream.settle(world.camera.position, 60)
+      world.stream.ahead = world.camera.position.clone() // while the picture drifts, what stands round the first steps keeps coming
+    }
     $('load').hidden = true
     for (const id of ['enter', 'open-map', 'open-settings', 'open-about']) $(id).hidden = false
     if (linked()) $('enter').textContent = 'Enter at the linked place'
@@ -269,6 +277,7 @@ export class Interface {
     $('veil').classList.add('on')
     await wait(300)
     const { player, world } = this
+    if (world.stream) world.stream.ahead = null
     if (player.fly) $('hints').classList.add('gone')
     player.fly = false
     player.place(stop.x, stop.y, stop.z, stop.yaw, stop.pitch ?? 0)
@@ -276,6 +285,13 @@ export class Interface {
       player.feet.y = player.eye = stop.y
       player.rise()
       player.sync()
+    }
+    if (world.stream) {
+      const t = performance.now()
+      await world.stream.settle(world.camera.position, 25, (n) => {
+        if (performance.now() - t > 700) $('veil').textContent = n > 1e5 ? `On the way, ${(n / 2 ** 20).toFixed(1)} MB` : 'On the way'
+      })
+      $('veil').textContent = ''
     }
     world.shadows.invalidate()
     $('atlas').hidden = true
@@ -663,7 +679,7 @@ export class Interface {
   }
   /** Four times a second: where am I, is there something to say about it, what does it sound like. */
   update(dt) {
-    if (this.mode === 'start') this.drift(dt)
+    if (this.mode === 'start' && !this.jumping) this.drift(dt)
     if (this.mode === 'play' && this.goal) this.point(false)
     this.clock += dt
     if (this.clock < 0.25 || !this.world) return

@@ -7,13 +7,14 @@
 // Orientation: the FIRST ROW OF THE FILE IS v = 0, so files look upside-down in a viewer. WebGPU uploads row 0 to v = 0
 // without a flip, so with v pointing up the picture stands upright on the wall and green is +v as OpenGL expects.
 import { fork } from 'node:child_process'
-import { mkdir, readFile, writeFile, stat, rename } from 'node:fs/promises'
+import { mkdir, rename } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { materials } from '../../kit/materials.js'
 import { mean, meanRgb, pack, half, used } from './lib.mjs'
 import { layers } from './layers.mjs'
+import { age, writeIndex } from './age.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), OUT = process.env.TEX_OUT || path.join(here, '../../public/tex')
 const SHEETS = process.env.TEX_SHEETS || new URL('../../.cache/tex/check', import.meta.url).pathname
@@ -32,6 +33,7 @@ async function buildOne(m, sheet) {
   used.clear()
   let t = await make(m)
   const info = { id: m.id, name: m.name, size: m.size, sources: [...used] }
+  if (age[m.name]) { t = age[m.name](t); info.aged = 1 }
   let zRange = t.zRange
   for (const res of ['2k', '1k']) {
     if (res === '1k') t = half(t)
@@ -85,14 +87,6 @@ if (process.send) {
     next()
   })))
   const file = path.join(OUT, 'index.json')
-  const old = await readFile(file, 'utf8').then(JSON.parse, () => ({ layers: [] }))
-  const all = new Map(old.layers.map((l) => [l.id, l]))
-  for (const l of done) all.set(l.id, l)
-  const doc = {
-    note: 'Row 0 of every file is v = 0 (upload without flipY). *_a: sRGB base colour, alpha = roughness. *_n: rg = normal (x = +u, y = +v), b = AO, a = height. Decode with premultiplyAlpha none. albedo = mean linear RGB, relief = metres between height 0 and 1, size = metres per tile.',
-    resolutions: { '2k': 2048, '1k': 1024 },
-    layers: [...all.values()].sort((a, b) => a.id - b.id),
-  }
-  await writeFile(file, '{\n  "note": ' + JSON.stringify(doc.note) + ',\n  "resolutions": ' + JSON.stringify(doc.resolutions) + ',\n  "layers": [\n' + doc.layers.map((l) => '    ' + JSON.stringify(l)).join(',\n') + '\n  ]\n}\n')
+  await writeIndex(file, done)
   process.exit(fails.length ? 1 : 0)
 }

@@ -1,5 +1,6 @@
 import { createWorld } from './world.js'
 import { Interface, settings } from './ui/ui.js'
+import { json, openFiles, progress } from './engine/files.js'
 
 const canvas = document.getElementById('view'), query = new URLSearchParams(location.search)
 const shot = query.has('shot') // screenshots: no interface, camera set from outside
@@ -7,12 +8,26 @@ const ui = new Interface(canvas)
 if (shot) for (const id of ['menu', 'hud']) document.getElementById(id).style.display = 'none'
 if (!query.has('tex') && !shot) query.set('tex', settings.tex)
 
+// The published city comes in small packed files, first those that everybody needs (engine/files.js). While developing: ?stream
+const packed = __CITY__ ?? (query.has('stream') ? { dir: '/stream/' } : null)
+
 async function boot() {
-  const geo = fetch(import.meta.env.BASE_URL + 'data/geo.json').then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : null)).catch(() => null)
+  if (packed && !navigator.gpu) throw new Error('This browser has no WebGPU') // before anything large is fetched
+  const mb = (n) => Math.round(n / 2 ** 20)
+  let shown = 0
+  progress.tell = () => {
+    const k = Math.min(1, progress.got / progress.all)
+    if (k < 1 && performance.now() - shown < 80) return
+    shown = performance.now()
+    ui.progress(k < 1 ? `Loading the city, ${mb(progress.got)} of ${mb(progress.all)} MB` : 'Raising buildings…', k * 0.95)
+  }
+  await openFiles(packed)
+  const geo = json('data/geo.json').catch(() => null)
   const stages = { Materials: [0, 0.35], Buildings: [0.35, 0.9] }
   const world = await createWorld(canvas, {
     query,
     report: (what, k) => {
+      if (packed) return // the bytes tell better how long it takes
       const [a, b] = stages[what] ?? [0.9, 1]
       ui.progress(what === 'Materials' ? 'Quarrying stone…' : what === 'Buildings' ? 'Raising buildings…' : what + '…', a + (b - a) * k)
     },
@@ -20,7 +35,7 @@ async function boot() {
   window.city = world
   world.ui = ui
   if (shot) world.player.place(0, null, 60, 0)
-  else ui.ready(world, await geo)
+  else await ui.ready(world, await geo)
   let last = performance.now(), slow = 0, fast = 0
   world.frames = 0
   world.renderer.setAnimationLoop((t) => {
@@ -39,6 +54,8 @@ async function boot() {
     }
   })
   world.ready = true
+  for (const f of world.later) await f()
+  world.complete = true
 }
 boot().catch((e) => {
   console.error(e)

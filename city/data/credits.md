@@ -59,7 +59,7 @@ are computed.
 | ThatchedRoof001A | Lennart Demes (ambientCG) | https://ambientcg.com/a/ThatchedRoof001A | CC0 1.0 | reed |
 | Withered Grass | Charlotte Baglioni | https://polyhaven.com/a/withered_grass | CC0 1.0 | drygrass |
 | Wood Trunk Wall | Amal Kumar | https://polyhaven.com/a/wood_trunk_wall | CC0 1.0 | timber |
-| Rustig Koppie (Pure Sky) | Greg Zaal, Jarod Guest | https://polyhaven.com/a/rustig_koppie_puresky | CC0 1.0 | sky (sun painted out, horizon and ground altered) |
+| Rustig Koppie (Pure Sky) | Greg Zaal, Jarod Guest | https://polyhaven.com/a/rustig_koppie_puresky | CC0 1.0 | sky for the baked light of rooms (sun painted out, horizon and ground altered) |
 
 ## Plants (`public/tex/plants/`)
 

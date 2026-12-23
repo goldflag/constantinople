@@ -10,5 +10,5 @@ export default function build(m) {
     m.proto(h.name, h.lods, { shadow: [1, 1, 2, 3, 3], solid: null })
     if (h.walls) m.proto(h.name + '#walls', [{ build: h.walls }], { shadow: false, solid: null })
   }
-  for (const p of props) m.proto(p.name, p.lods, { shadow: p.lods.length > 2 ? [1, 1, 2, 2, false] : [1, 1, 1, false, false], solid: null })
+  for (const p of props) m.proto(p.name, p.lods, { shadow: p.shadow ?? (p.lods.length > 2 ? [1, 1, 2, 2, false] : [1, 1, 1, false, false]), solid: null })
 }

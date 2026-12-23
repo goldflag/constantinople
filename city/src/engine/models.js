@@ -3,11 +3,13 @@ import * as THREE from 'three/webgpu'
 import { archMaterial } from './archmat.js'
 import { FarParts } from './farparts.js'
 
-export function parse(buffer) {
+/** stream: where meshes go that come later (they carry the number of their pack, see tools/stream.mjs). */
+export function parse(buffer, stream = null) {
   const n = new DataView(buffer).getUint32(0, true)
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n)))
-  const base = 4 + n
+  const base = 4 + n, chunks = stream && head.chunks?.map((c) => stream.chunk(c))
   const geometry = (m) => {
+    if (m.c !== undefined) return stream.geometry(chunks[m.c], m)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buffer, base + m.pos, m.n * 3), 3))
     g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buffer, base + m.nor, m.n * 4), 4, true))
@@ -18,27 +20,38 @@ export function parse(buffer) {
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere())
     return g
   }
-  return { head, base, buffer, geometry }
+  return { head, base, buffer, geometry, chunks: chunks ?? [] }
+}
+
+/** The part that takes over where this one ends: it begins at that distance and fills most nearly the same space. */
+function coarser(box, part, all) {
+  const size = new THREE.Vector3(), volume = (b) => (b.isEmpty() ? 0 : b.getSize(size).addScalar(0.5).x * size.y * size.z)
+  let best = null, most = 0.02
+  for (const [b, q] of all) {
+    if (q === part || Math.abs(q.near - part.far) > 1.5) continue
+    const both = volume(b.clone().intersect(box)), k = both / (volume(b) + volume(box) - both)
+    if (k > most) (most = k), (best = q)
+  }
+  return best
 }
 
 export class Models {
   constructor({ scene, shadowScene, instances, physics, sky = null }) {
     Object.assign(this, { scene, shadowScene, instances, physics, sky })
     this.parts = []
+    this.tick = 0
     this.far = new FarParts()
     this.loaded = new Map()
     this.common = { parts: archMaterial({ sky }), instanced: archMaterial({ sky, instanced: true }) }
   }
-  /** site: { x, y, z, yaw }. materials: optional { parts, instanced } with baked light. */
-  async add(url, site, materials = this.common) {
-    const r = await fetch(url)
-    if (!r.ok) throw new Error(url + ' ' + r.status)
-    const file = parse(await r.arrayBuffer()), { head } = file
+  /** file: from parse(). site: { x, y, z, yaw }. materials: optional { parts, instanced } with baked light. */
+  add(file, site, materials = this.common) {
+    const { head } = file, mine = []
     const world = new THREE.Matrix4().makeRotationY(site.yaw).setPosition(site.x, site.y, site.z)
     for (const p of head.parts) {
-      const g = file.geometry(p.mesh)
-      if (p.near >= 100 && !this.far.built) {
-        this.far.add({ geometry: g, world, name: head.id + ':' + p.name, shadow: p.shadow, box: g.boundingBox.clone().applyMatrix4(world), near: p.near, far: p.far })
+      const g = file.geometry(p.mesh), local = g.boundingBox
+      if (p.near >= 100 && !this.far.built && !g.pending) {
+        mine.push([local, this.far.add({ geometry: g, world, name: head.id + ':' + p.name, shadow: p.shadow, box: g.boundingBox.clone().applyMatrix4(world), near: p.near, far: p.far })])
         continue
       }
       const mesh = new THREE.Mesh(g, materials.parts.material)
@@ -54,8 +67,11 @@ export class Models {
       }
       put(mesh, this.scene)
       const box = g.boundingBox.clone().applyMatrix4(world)
-      this.parts.push({ mesh, shade: p.shadow ? put(new THREE.Mesh(g, materials.parts.shadow), this.shadowScene) : null, box, near: p.near, far: p.far })
+      this.parts.push({ mesh, shade: p.shadow ? put(new THREE.Mesh(g, materials.parts.shadow), this.shadowScene) : null, box, near: p.near, far: p.far, next: null, stand: 0 })
+      mine.push([local, this.parts.at(-1)])
+      g.pending?.places.push({ box, far: p.far })
     }
+    for (const [box, p] of mine) if (p.mesh?.geometry.pending) p.next = coarser(box, p, mine)
     const w = world.elements
     const place = (m, o, out) => {
       // world (rigid, column-major) × instance (row-major 3×4)
@@ -103,10 +119,19 @@ export class Models {
     this.far.build(this.scene, this.shadowScene, this.common.parts)
   }
   update(eye, detail = 1, occlusion = null) {
-    let tris = this.far.update(eye, detail)
+    const now = ++this.tick
     for (const p of this.parts) {
-      const d = p.box.distanceToPoint(eye) / detail
-      const on = d >= p.near && d < p.far
+      const d = (p.away = p.box.distanceToPoint(eye) / detail)
+      p.on = d >= p.near && d < p.far
+      if (!p.on || !p.mesh.geometry.pending) continue
+      // Still on its way: the coarser form of the same piece stands in
+      let q = p.next
+      while (q?.mesh?.geometry.pending) q = q.next
+      if (q) q.stand = now
+    }
+    let tris = this.far.update(eye, detail, now)
+    for (const p of this.parts) {
+      const d = p.away, on = p.stand === now || (p.on && !p.mesh.geometry.pending)
       const hidden = on && d > 3 && occlusion?.box(p.box)
       p.mesh.visible = on && !hidden
       if (p.shade) p.shade.visible = on

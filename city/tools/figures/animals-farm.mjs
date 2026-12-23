@@ -2,7 +2,7 @@
 import { PI, DEG, abs, min, max, sin, cos, hypot, clamp, mix, smooth, smin, smax, egg, rod, noise, fbm, loft, gradient } from './animals-core.mjs'
 import { quadruped, rows, eye, slit } from './animals-quad.mjs'
 import { hex, mix3, scale3 } from './animals-paint.mjs'
-import { lay, curve, beside, brush, plumeTail, horn, skirt, hoofed, tones } from './animals-hair.mjs'
+import { lay, curve, beside, brush, plumeTail, horn, skirt, hoofed, ribs, tones } from './animals-hair.mjs'
 import { F } from '../../kit/figures/materials.js'
 
 const DUST = hex('#a08a6c')
@@ -13,7 +13,7 @@ const legRow = (x) => (r) => (r.length < 6 ? [...r, x] : r)
 const muscles = ({ shoulder, breast, hip, k }) => () => [
   { name: 'shoulder', chart: 'trunk', owns: () => false, field: loft(rows(shoulder)), k: k * 0.9, bones: () => ({ scapula: 0.75, chest: 0.25 }) },
   { name: 'breast', chart: 'trunk', owns: () => false, field: egg(...breast), k: k * 0.6, bones: () => ({ chest: 0.7, humerus: 0.3 }) },
-  ...(hip ? [{ name: 'point of hip', chart: 'trunk', owns: () => false, field: egg(...hip, 0.4), k: k * 0.8, bones: () => ({ hips: 1 }) }] : []),
+  ...(hip ? [{ name: 'point of hip', chart: 'trunk', owns: () => false, field: egg(...hip, 0.4), k: k * 1.5, bones: () => ({ hips: 1 }) }] : []),
 ]
 const headArea = (s, v, S, V, a, b, f = 1) => smooth(b, a, hypot(s - S, (v - V) * f))
 
@@ -84,7 +84,7 @@ export function ox() {
       c = mix3(c, skin, max(lids * 0.9, line) * k); amp *= 1 - 0.7 * lids * k
       hair = mix(hair, 0.55, k)
     }
-    let h = 0
+    let h = R.trunk * ribs(f, y, { a: -0.3, b: 0.36, low: 0.66, high: 1.16 })
     if (R.neck > 0.4 && y < 1.1) h = 0.0022 * sin((f * 0.85 - y * 0.5) * 95 + n1 * 3) * smooth(1.08, 0.85, y) * R.neck // folds of the throat
     const q = hoofed({ c, rough, hair: mix(hair, 0.75, leg), amp, h }, x, f, y, f > 0 ? 0.06 + (f - 0.54) * 0.12 : 0.06 + (f + 0.61) * 0.12, hoof, hex('#6e6252'))
     q.c = mix3(q.c, DUST, smooth(0.25, 0, y) * 0.45)
@@ -106,7 +106,7 @@ export function ox() {
     id: 'ox', rig: 'ox', sk: Q.sk, parts: Q.parts, finish, height: 1.28, cell: 0.0045, box: [[0.36, -0.88, -0.01], [0.36, 1.38, 1.36]], material: 'ox', soft: 0.024, spread: 0.014,
     importance: (x, f, y) => { const [s, v] = toHead(f, y); return s > -0.03 && f > 0.95 ? (hypot(s - 0.186, v + 0.05) < 0.055 && x > 0.05 ? 45 : s > 0.38 ? 11 : 6) : y < 0.5 ? 3 : 1 },
     paint, flow: lay(Q, { haunch: -0.2, shoulder: 0.4, size: 1.3 }), extras, hair: { fine: 0.095, lock: 0.055, relief: 0.12, L: 7 }, mouthPoint: at(0.487, -0.1), eye: { ...eyeO.ball, kind: 1, frame: at, turn: oxSpec.head.turn },
-    roles: ['ox'], dyes: { coat: ['#ffffff', '#fff2dc', '#ffffff', '#e6ddd0', '#e2bd94', '#b98058'] }, more: { scale: [0.98, 1.02] }, Q,
+    roles: ['ox'], dyes: { coat: ['#ffffff', '#f6ecdc', '#ffffff', '#ddd6cc', '#d8c2a8', '#a58a70'] }, more: { scale: [0.98, 1.02] }, Q,
   }
 }
 
@@ -195,7 +195,7 @@ export function goat() {
     id: 'goat', rig: 'goat', sk: Q.sk, parts: Q.parts, finish, height: 0.68, cell: 0.0024, box: [[0.17, -0.46, -0.008], [0.17, 0.68, 0.93]], material: 'goat', soft: 0.013, spread: 0.007, fine: 0.6, detail: 0.001,
     importance: (x, f, y) => { const [s, v] = toHead(f, y); return s > -0.02 && f > 0.45 ? (hypot(s - 0.083, v + 0.021) < 0.028 && x > 0.02 ? 45 : s > 0.17 ? 12 : 7) : y < 0.25 ? 3 : 1 },
     paint, flow: lay(Q, { haunch: -0.1, shoulder: 0.2, size: 0.6 }), extras, hair: { fine: 0.13, lock: 0.1, relief: 0.13, L: 12 }, ao: [[0.006, 0.5], [0.018, 0.6], [0.054, 0.55], [0.12, 0.4]], mouthPoint: at(0.228, -0.045), eye: { ...eyeG.ball, kind: 2, frame: at, turn: goatSpec.head.turn },
-    roles: ['goat'], dyes: { coat: ['#ffffff', '#ffffff', '#f0dcc4', '#e8e2d8', '#c99a72', '#8a5e42', '#4a3c34'] }, Q,
+    roles: ['goat'], dyes: { coat: ['#ffffff', '#ffffff', '#ece0d0', '#e4e0d8', '#bca48c', '#7e6554', '#4a403a'] }, Q,
   }
 }
 
@@ -225,13 +225,13 @@ export function sheep() {
     if (d < 0.05 && y > 0.24) { const m = fleeceAt(x, f, y); if (m) { d -= m * (0.005 + 0.0055 * noise(x * 26, f * 26, y * 26) + 0.0018 * noise(x * 60, f * 60, y * 60)); if (f < -0.36 && y < 0.54) d = smax(d, -max(x - 0.002, f + 0.44), 0.02) } }
     return max(d, 0.0003 - y)
   }
-  const wool = hex('#b7a88a'), deep = hex('#87775b'), black = hex('#2a2320'), pale = hex('#b9ad96'), skin = hex('#3a302c'), hoof = hex('#39322c')
+  const wool = hex('#b5ab97'), deep = hex('#857b69'), black = hex('#2a2320'), pale = hex('#b9ad96'), skin = hex('#3a302c'), hoof = hex('#39322c')
   const paint = (x, f, y, label) => {
     const part = label.replace(/[+-]$/, ''), R = Q.regions(x, f, y), [n1, n2, n3] = tones(x, f, y, 1.6), [s, v] = toHead(f, y), m = clamp(fleeceAt(x, f, y) * (1 - R.ear)), leg = R.fore + R.hind
     // fleece: locks with crimp, dirty in the hollows
     const lock = noise(x * 60, f * 60, y * 60), crimp = noise(x * 170, f * 170, y * 170)
     let c = mix3(deep, wool, clamp(0.72 + lock * 0.45 + n1 * 0.35)), rough = 0.92, hair = 1.1, amp = 1.2, h = m * (0.0011 * lock + 0.0007 * crimp)
-    c = mix3(c, hex('#8a7452'), smooth(0.42, 0.3, y + n1 * 0.05) * 0.45 * m)
+    c = mix3(c, hex('#85785f'), smooth(0.42, 0.3, y + n1 * 0.05) * 0.45 * m)
     // bare parts: pale with black nose, rings round the eyes, ears and feet
     let b = scale3(mix3(pale, wool, 0.4), 1 + n2 * 0.08)
     b = mix3(b, black, leg * smooth(0.12, 0.05, y + n1 * 0.05) * 0.8 + smooth(0.45, 0.6, noise(x * 45, f * 45, y * 45 + 9)) * leg * 0.7)
@@ -254,7 +254,7 @@ export function sheep() {
     paint, flow: (x, f, y, l) => { const a = L0(x, f, y, l), k = 2.2 * fleeceAt(x, f, y); return [a[0] + k * noise(x * 90, f * 90, y * 90), a[1] + k * noise(x * 90 + 9, f * 90, y * 90), a[2] + k * noise(x * 90, f * 90 + 7, y * 90)] },
     extras: (g, l) => { if (l < 2) { const at = Q.fromHead; g.use(F.lock, 0xcbbd9f, 'coat').on('head'); for (const o of l ? [0] : [-0.012, 0.012]) g.fringe(3, 2, (t) => [...at(0.005 + abs(o) * 0.5, 0.006), (t - 0.5) * 0.06], (t, w) => { const a = at(0.005, 0.006), b = at(0.005 + 0.045 * w, 0.006 + 0.016 * sin(w * 2.6)); return [b[0] - a[0], b[1] - a[1], o * w] }, { tiles: 0.4, shift: o * 9, normal: () => [0.6, 0.8, 0] }) } },
     hair: { fine: 0.12, lock: 0.12, relief: 0.24, L: 5 }, ao: [[0.006, 0.6], [0.018, 0.6], [0.054, 0.55], [0.12, 0.4]], mouthPoint: Q.fromHead(0.222, -0.052), eye: { ...eyeS.ball, kind: 2, frame: Q.fromHead, turn: sheepSpec.head.turn },
-    roles: ['sheep'], dyes: { coat: ['#ffffff', '#fff6e4', '#efe2cc', '#e6ddd2', '#8a6a52', '#5a463a'] }, Q,
+    roles: ['sheep'], dyes: { coat: ['#ffffff', '#fbf5ea', '#ebe4d8', '#e0dad2', '#82705f', '#574a42'] }, Q,
   }
 }
 
@@ -383,7 +383,7 @@ const camelSpec = {
 export function camel() {
   const Q = quadruped(camelSpec), { toHead } = Q
   const finish = (x, f, y, d) => { d = f > 0 ? cloven(d, x, f, y, 0.164, 0.628, 0.06, 0.06, 0.004, 0.012) : cloven(d, x, f, y, 0.164, -0.505, 0.06, 0.06, 0.004, 0.012); return max(d, 0.0006 - y) }
-  const sand = hex('#94785a'), pale = hex('#b39b7a'), dark = hex('#573f2c'), horny = hex('#5a4a3e'), skin = hex('#4b3c32')
+  const sand = hex('#8a7762'), pale = hex('#a89880'), dark = hex('#573f2c'), horny = hex('#5a4a3e'), skin = hex('#4b3c32')
   const paint = (x, f, y, label) => {
     const part = label.replace(/[+-]$/, ''), R = Q.regions(x, f, y), [n1, n2, n3] = tones(x, f, y, 0.6), [s, v] = toHead(f, y), leg = R.fore + R.hind
     let c = mix3(sand, pale, clamp(0.35 + n1 * 0.9)), rough = 0.85, hair = 1.4, amp = 1.2, h = 0
@@ -409,16 +409,16 @@ export function camel() {
   return {
     id: 'camel', rig: 'camel', sk: Q.sk, parts: Q.parts, finish, height: 1.95, cell: 0.0055, box: [[0.34, -0.87, -0.012], [0.34, 1.85, 2.28]], material: 'camel', soft: 0.028, spread: 0.016, fine: 1.2, detail: 0.002,
     importance: (x, f, y) => { const [s, v] = toHead(f, y); return s > -0.03 && y > 1.8 ? (hypot(s - 0.16, v + 0.036) < 0.05 && x > 0.04 ? 45 : s > 0.36 ? 12 : 7) : y < 0.2 ? 4 : y < 0.8 ? 2 : 1 },
-    paint, flow: lay(Q, { haunch: -0.2, shoulder: 0.4, size: 1.5, face: [0.12, -0.85, 0.4] }), hair: { fine: 0.12, lock: 0.09, relief: 0.12, L: 9 }, mouthPoint: at(0.45, -0.1), eye: { ...eyeC.ball, kind: 1, frame: at, turn: camelSpec.head.turn },
+    paint, flow: lay(Q, { haunch: -0.2, shoulder: 0.4, size: 1.5, face: [0.12, -0.85, 0.4] }), hair: { fine: 0.11, lock: 0.055, relief: 0.12, L: 9 }, mouthPoint: at(0.45, -0.1), eye: { ...eyeC.ball, kind: 1, frame: at, turn: camelSpec.head.turn },
     extras: (g, l) => {
       if (l > 1) return
       const nu = l ? 6 : 14
-      for (const o of l ? [0] : [-0.02, 0, 0.02]) skirt(g, (t) => { const p = throat(t); return [p[0], p[1] + 0.012, o] }, (t) => (0.13 + 0.05 * sin(t * 7)) * smooth(0, 0.12, t) * smooth(1.15, 0.8, t), { tint: 0x70523a, nu, nv: 2, tiles: 3.2, shift: o * 20, bones: nb, out: (t, v) => [0.045 * v * t, 0, o * v], normal: () => [0.3, 0.3, o < 0 ? -0.9 : 0.9] })
-      brush(g, nape, (t) => [-0.55 - 0.3 * t, 0.7], () => 0.05, { tint: 0x7a5a3e, nu, tiles: 5, bones: nb, rowsN: l ? 2 : 3, half: 0.012, lean: 0.7 })
-      brush(g, hump, (t) => [mix(-0.8, 0.3, t), 0.6], (t) => 0.075 * smooth(0, 0.2, t) * smooth(1, 0.8, t) + 0.02, { tint: 0x7a5a3e, nu, tiles: 4, bones: { loin: 1 }, rowsN: l ? 2 : 3, half: 0.02, lean: 0.9 })
-      g.use(F.lock, 0x70523a, 'coat').on('head'); g.fringe(l ? 2 : 5, 2, (t) => [...at(0.02, 0.0), (t - 0.5) * 0.09], (t, v) => { const a = at(0.02, 0), b = at(0.02 + 0.075 * v, 0.004 + 0.03 * sin(v * 2.4)); return [b[0] - a[0], b[1] - a[1], 0] }, { tiles: 0.6, normal: () => [0.4, 0.9, 0] })
-      plumeTail(g, curve([[-0.78, 1.3], [-0.792, 1.2], [-0.791, 1.05], [-0.79, 1.0]]), () => 0.012, l ? [[0.6, 0.3, 0.03]] : [[0.3, 0.2, 0.024], [0.6, 0.26, 0.034], [0.85, 0.2, 0.034]], { tint: 0x5c4230, seg: l ? 5 : 6, nv: l ? 2 : 3, tiles: 1, bones: { tail3: 1 } })
+      for (const o of l ? [0] : [-0.02, 0, 0.02]) skirt(g, (t) => { const p = throat(t); return [p[0], p[1] + 0.012, o] }, (t) => (0.13 + 0.05 * sin(t * 7)) * smooth(0, 0.12, t) * smooth(1.15, 0.8, t), { tint: 0x685546, nu, nv: 2, tiles: 3.2, shift: o * 20, bones: nb, out: (t, v) => [0.045 * v * t, 0, o * v], normal: () => [0.3, 0.3, o < 0 ? -0.9 : 0.9] })
+      brush(g, nape, (t) => [-0.55 - 0.3 * t, 0.7], () => 0.05, { tint: 0x725f4b, nu, tiles: 5, bones: nb, rowsN: l ? 2 : 3, half: 0.012, lean: 0.7 })
+      brush(g, hump, (t) => [mix(-0.8, 0.3, t), 0.6], (t) => 0.075 * smooth(0, 0.2, t) * smooth(1, 0.8, t) + 0.02, { tint: 0x725f4b, nu, tiles: 4, bones: { loin: 1 }, rowsN: l ? 2 : 3, half: 0.02, lean: 0.9 })
+      g.use(F.lock, 0x685546, 'coat').on('head'); g.fringe(l ? 2 : 5, 2, (t) => [...at(0.02, 0.0), (t - 0.5) * 0.09], (t, v) => { const a = at(0.02, 0), b = at(0.02 + 0.075 * v, 0.004 + 0.03 * sin(v * 2.4)); return [b[0] - a[0], b[1] - a[1], 0] }, { tiles: 0.6, normal: () => [0.4, 0.9, 0] })
+      plumeTail(g, curve([[-0.78, 1.3], [-0.792, 1.2], [-0.791, 1.05], [-0.79, 1.0]]), () => 0.012, l ? [[0.6, 0.3, 0.03]] : [[0.3, 0.2, 0.024], [0.6, 0.26, 0.034], [0.85, 0.2, 0.034]], { tint: 0x564438, seg: l ? 5 : 6, nv: l ? 2 : 3, tiles: 1, bones: { tail3: 1 } })
     },
-    roles: ['camel'], dyes: { coat: ['#ffffff', '#f4e4cc', '#fff0d8', '#dcc4a8', '#c8ac92'] }, Q,
+    roles: ['camel'], dyes: { coat: ['#ffffff', '#f2e8da', '#faf0e2', '#d8c8b4', '#c0ae9c'] }, Q,
   }
 }

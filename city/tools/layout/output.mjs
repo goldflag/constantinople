@@ -11,7 +11,7 @@
 //     hedges: [[x0, z0, x1, z1]…] }
 import { writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
-import { hypot, path } from './lib.mjs'
+import { hypot, target } from './lib.mjs'
 
 const r3 = (v) => Math.round(v * 1000) / 1000
 export function writeLayout(items, protos) {
@@ -29,7 +29,7 @@ export function writeLayout(items, protos) {
     for (const i of l) data.set([i.x, i.y, i.z, i.yaw, i.sx, i.sy, i.sz, i.tilt, i.tint], n++ * 9)
   }
   const packed = gzipSync(Buffer.from(data.buffer), { level: 6 })
-  writeFileSync(path('public/data/layout.bin'), packed)
+  writeFileSync(target('layout.bin'), packed)
   return { head: { stride: 9, count: n, protos: head }, bytes: packed.length }
 }
 export function writePlots({ trees, areas, hedges }, center = [-1800, -300]) {
@@ -41,9 +41,9 @@ export function writePlots({ trees, areas, hedges }, center = [-1800, -300]) {
     for (const [, t] of l) data.set([t.x, t.z, t.s, t.yaw], n++ * 4)
   }
   const packed = gzipSync(Buffer.from(data.buffer), { level: 6 })
-  writeFileSync(path('public/data/plots.bin'), packed)
+  writeFileSync(target('plots.bin'), packed)
   const r = (v) => Math.round(v * 10) / 10
-  writeFileSync(path('public/data/plots.json'), JSON.stringify({
+  writeFileSync(target('plots.json'), JSON.stringify({
     stride: 4, points,
     areas: areas.map((a) => ({ kind: a.kind, row: r3(a.row), poly: a.poly.map((p) => p.map(r)) })),
     hedges: hedges.map((h) => [h.x0, h.z0, h.x1, h.z1].map(r)),

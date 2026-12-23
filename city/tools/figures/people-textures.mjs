@@ -27,8 +27,13 @@ function weave({ size, nu, nv, over, depth, fuzz, uneven, seed, base = 0.7, fade
   addHeight(t, z); multiplyAO(t, occlusion(z, W, W, t.ppm, { radii: [0.0006, 0.0014, 0.003], strength: 1.2 }))
   return t
 }
-/** Adds gentle creases and lumps so that cloth is never quite flat. */
-function rumple(t, amount, cells, seed) { const g = fbm(W, W, cells, { oct: 3, gain: 0.45, seed }), z = map(g, (v) => v * amount); addHeight(t, z); return t }
+/** For the layers of folds: the relief z (metres), how deep each place lies in it (ao), and as colour three masks around 0.5: large faded blotches, streaks along v, fine specks. */
+function masks(t, z, seed) {
+  const a = fbm(W, W, 3, { oct: 6, gain: 0.55, seed }), b = fbm(W, W, 24, { oct: 4, cellsY: 4, seed: seed + 1 }), c = fbm(W, W, 60, { oct: 3, gain: 0.7, seed: seed + 2 }), m = [a, b, c]
+  for (let i = 0; i < W * W; i++) for (let k = 0; k < 3; k++) t.a[i * 3 + k] = clamp(0.5 + m[k][i] * 0.2)
+  addHeight(t, z)
+  return multiplyAO(t, occlusion(z, W, W, t.ppm, { radii: [0.008, 0.02, 0.045], strength: 1.6 }))
+}
 /** Turns part of a neutral cloth into a lighter figure on a darker ground (one-colour figured silk). m(u, v) 0…1. */
 function figured(t, m, { ground, figure, edge = 0.00018 }) {
   const f = new Float32Array(W * W); px((i, x, y, u, v) => (f[i] = m(u, v))); const s = blur(f, W, W, 0.8), z = map(s.slice(), (v) => v * edge); addHeight(t, z)
@@ -47,15 +52,35 @@ function strands(t, { across, seed, wave = 0.02, waves = 3, base = 0.62, contras
 }
 
 const make = {
-  wool: (m) => rumple(weave({ size: m.size, nu: 200, nv: 200, over: (i, j) => (i + j) % 4 < 2, depth: 0.00022, fuzz: 0.42, uneven: 0.35, seed: 71, slub: 0.6 }), 0.00025, 12, 72),
-  linen: (m) => rumple(weave({ size: m.size, nu: 220, nv: 220, over: (i, j) => (i + j) % 2 === 0, depth: 0.00016, fuzz: 0.12, uneven: 0.3, seed: 81, slub: 1, base: 0.76, rough: 0.8, fade: 0.05 }), 0.0003, 9, 82),
+  // Nothing larger than a thread here: folds, wear and dirt of everybody are his own and come from drape and crumple
+  wool: (m) => weave({ size: m.size, nu: 200, nv: 200, over: (i, j) => (i + j) % 4 < 2, depth: 0.0002, fuzz: 0.5, uneven: 0.35, seed: 71, slub: 0.6, rough: 0.94, fade: 0.05 }),
+  linen: (m) => weave({ size: m.size, nu: 220, nv: 220, over: (i, j) => (i + j) % 2 === 0, depth: 0.00014, fuzz: 0.12, uneven: 0.3, seed: 81, slub: 1, base: 0.76, rough: 0.88, fade: 0.04 }),
   homespun: (m) => {
-    const t = weave({ size: m.size, nu: 200, nv: 170, over: (i, j) => (i + j) % 2 === 0, depth: 0.0005, fuzz: 0.4, uneven: 0.6, seed: 91, slub: 1.7, base: 0.66, rough: 0.92, fade: 0.2 })
-    // Stains, rubbed places and pilling
-    const s = fbm(W, W, 4, { oct: 5, seed: 93 }), p = fbm(W, W, 90, { oct: 2, seed: 94 }), z = new Float32Array(W * W)
-    for (let i = 0; i < W * W; i++) { const d = smooth(0.7, 2, s[i]), k = smooth(1.5, 2.6, p[i]); t.a[i * 3] *= 1 - 0.2 * d; t.a[i * 3 + 1] *= 1 - 0.24 * d; t.a[i * 3 + 2] *= 1 - 0.3 * d; for (let c = 0; c < 3; c++) t.a[i * 3 + c] *= 1 + 0.1 * k; z[i] = k * 0.0006 }
-    addHeight(t, z)
-    return rumple(t, 0.0006, 9, 95)
+    const t = weave({ size: m.size, nu: 260, nv: 220, over: (i, j) => (i + j) % 2 === 0, depth: 0.0003, fuzz: 0.4, uneven: 0.6, seed: 91, slub: 1.5, base: 0.66, rough: 0.95, fade: 0.08 })
+    // A few old stains and pilling
+    const s = fbm(W, W, 4, { oct: 5, seed: 93 }), p = fbm(W, W, 120, { oct: 2, seed: 94 }), z = new Float32Array(W * W)
+    for (let i = 0; i < W * W; i++) { const d = smooth(0.9, 2.6, s[i]), k = smooth(1.7, 2.8, p[i]); t.a[i * 3] *= 1 - 0.1 * d; t.a[i * 3 + 1] *= 1 - 0.12 * d; t.a[i * 3 + 2] *= 1 - 0.15 * d; for (let c = 0; c < 3; c++) t.a[i * 3 + c] *= 1 + 0.08 * k; z[i] = k * 0.00012 }
+    return addHeight(t, z)
+  },
+  drape: (m) => {
+    // Folds of cloth that hangs: they run down (along v), wander, run together and part again. Round ridges, narrow valleys: |noise|. Colour: three masks for wear, see `cloth` in crowd-draw.js
+    const t = tex(W, W, W / m.size, { r: 0.9 }), wx = fbm(W, W, 3, { oct: 2, cellsY: 1, seed: 301 }), wide = fbm(W, W, 8, { oct: 1, cellsY: 1, seed: 302 }), mid = fbm(W, W, 15, { oct: 1, cellsY: 2, seed: 303 }), slim = fbm(W, W, 34, { oct: 1, cellsY: 4, seed: 304 }), calm = fbm(W, W, 4, { oct: 2, cellsY: 3, seed: 305 }), z = new Float32Array(W * W)
+    const at = (p, x, y) => { const X = mod(x, W), i = Math.floor(X), f = X - i; return p[y * W + i] * (1 - f) + p[y * W + ((i + 1) % W)] * f }, round = (n, e) => sqrt(n * n + e)
+    px((i, x, y) => { const X = x + wx[i] * 20, k = smooth(-1.4, 1.2, calm[i]); z[i] = 0.0085 * round(at(wide, X, y), 0.16) + 0.0032 * (0.2 + k) * round(at(mid, X, y), 0.18) + 0.0005 * k * round(at(slim, X, y), 0.1) })
+    return masks(t, blur(z, W, W, 2.4), 311)
+  },
+  crumple: (m) => {
+    // Folds of cloth that rests on shoulders, back and arms. It is pulled at few places and calm between them: each fold is a stroke of its own that starts narrow where the cloth is
+    // held, falls almost straight down (towards v = 0), grows broad and shallow and runs out. One flank is steeper than the other. Folds that meet join, they do not cross.
+    const t = tex(W, W, W / m.size, { r: 0.9 }), R = rng(327), slow = fbm(W, W, 4, { oct: 1, cellsY: 2, seed: 321 }), z = map(new Float32Array(W * W), (v, i) => slow[i] * 0.0011), folds = []
+    const fold = (x, y, long, wide, high) => folds.push({ x, y, long, wide, high, lean: R.range(-0.2, 0.2), bow: R.range(-0.05, 0.05), side: R() < 0.5 ? -1 : 1 })
+    for (let k = 0; k < 8; k++) fold((k + R.range(0.15, 0.85)) / 8, R(), R.range(0.45, 0.75), R.range(0.016, 0.026), R.range(0.0045, 0.0072)) // broad ones, one in every 12 cm
+    for (let k = 0; k < 9; k++) fold(R(), R(), R.range(0.18, 0.36), R.range(0.007, 0.011), R.range(0.0011, 0.002)) // slight pulls
+    for (const q of folds) for (let j = 0; j < q.long * W; j++) {
+      const s = j / (q.long * W), w = q.wide * W * mix(0.45, 1.5, smooth(0, 0.8, s)), top = q.high * smooth(0, 0.22, s) * smooth(1, 0.45, s), cx = (q.x + q.lean * q.long * s + q.bow * sin(PI * s)) * W, y = mod(Math.round(q.y * W + j), W)
+      for (let d = -Math.ceil(w * 3.4); d <= w * 3.4; d++) { const x = mod(Math.round(cx + d), W), e = d / (w * (d * q.side > 0 ? 0.72 : 1.35)), h = top * exp(-e * e), i = y * W + x; z[i] = max(z[i], h + slow[i] * 0.0011 * (1 - h / q.high)) }
+    }
+    return masks(t, blur(z, W, W, 5), 331)
   },
   silkRoundels: (m) => {
     const t = weave({ size: m.size, nu: 340, nv: 340, over: (i, j) => (i + j * 2) % 6 < 3, depth: 0.00005, fuzz: 0.05, uneven: 0.1, seed: 101, base: 0.78, rough: 0.52, fade: 0.05 })
@@ -90,9 +115,9 @@ const make = {
     addHeight(t, blur(z, W, W, 1)); return t
   },
   leather: (m) => {
-    const t = tex(W, W, W / m.size, { r: 0.6 }), a = fbm(W, W, 5, { oct: 6, seed: 131 }), p = fbm(W, W, 150, { oct: 2, seed: 132 }), c = fbm(W, W, 14, { oct: 4, seed: 133, ridged: true }), z = new Float32Array(W * W)
-    for (let i = 0; i < W * W; i++) { const k = smooth(0.6, 1.9, c[i]), w = smooth(0.4, 1.8, a[i]); grey(t, i, 0.62 * (1 + a[i] * 0.09) * (1 - 0.3 * k) * (1 + 0.16 * w)); t.r[i] = clamp(0.58 - 0.08 * a[i] + 0.12 * w + 0.03 * p[i], 0.3, 0.9); z[i] = p[i] * 0.00006 - k * 0.0004 + a[i] * 0.0003 }
-    addHeight(t, z); return multiplyAO(t, map(c, (v) => 1 - 0.3 * smooth(0.6, 1.9, v)))
+    const t = tex(W, W, W / m.size, { r: 0.6 }), a = fbm(W, W, 5, { oct: 6, seed: 131 }), p = fbm(W, W, 190, { oct: 2, seed: 132 }), c = fbm(W, W, 46, { oct: 3, seed: 133, ridged: true }), z = new Float32Array(W * W)
+    for (let i = 0; i < W * W; i++) { const k = smooth(0.6, 1.9, c[i]), w = smooth(0.4, 1.8, a[i]); grey(t, i, 0.62 * (1 + a[i] * 0.09) * (1 - 0.09 * k) * (1 + 0.2 * w)); t.r[i] = clamp(0.58 - 0.08 * a[i] + 0.12 * w + 0.03 * p[i], 0.3, 0.9); z[i] = p[i] * 0.00005 - k * 0.00008 + a[i] * 0.0003 }
+    addHeight(t, z); return multiplyAO(t, map(c, (v) => 1 - 0.1 * smooth(0.6, 1.9, v)))
   },
   quilt: (m) => {
     const t = weave({ size: m.size, nu: 200, nv: 200, over: (i, j) => (i + j) % 2 === 0, depth: 0.0002, fuzz: 0.2, uneven: 0.4, seed: 141, slub: 1, base: 0.72, rough: 0.86, fade: 0.12 }), z = new Float32Array(W * W), n = 9, wob = fbm(W, W, 4, { oct: 3, seed: 142 }), lump = fbm(W, W, 20, { oct: 2, seed: 143 }), pull = fbm(W, W, 18, { oct: 1, cellsY: 60, seed: 144 })
@@ -158,12 +183,12 @@ const make = {
     // Eight locks side by side: four long and wavy (hair), four short and curly (beard). v = 1 is the root, the ends are ragged. Height = cover.
     const t = tex(W, W, 1024 / 0.12, { r: 0.5 }), R = rng(251), z = new Float32Array(W * W), c = new Float32Array(W * W).fill(0.4), cover = new Float32Array(W * W), L = W / 8
     for (let k = 0; k < 8; k++) {
-      const curly = k >= 4, n = curly ? 120 : 150
+      const curly = k >= 4, n = curly ? 84 : 104
       for (let s = 0; s < n; s++) {
-        const x0 = clamp(0.5 + R.gauss() * 0.19, 0.06, 0.94), from = (curly ? 0.012 : 0.02) * W + R() ** 1.7 * (curly ? 0.2 : 0.3) * W, tipX = 0.5 + (x0 - 0.5) * R.range(0.55, 1.05), long = R.range(curly ? 0.3 : 0.35, 1) ** 0.85, ph = R() * TAU, amp = curly ? R.range(0.05, 0.13) : R.range(0.01, 0.045), fr = curly ? R.range(2.2, 3.6) : R.range(0.7, 1.6), w = R.range(0.8, 2.1), tone = clamp(0.62 + R.gauss() * 0.13, 0.25, 1), h = R.range(0.5, 1), end = long * W * 0.985
+        const x0 = clamp(0.5 + R.gauss() * 0.19, 0.06, 0.94), from = (curly ? 0.012 : 0.02) * W + R() ** 1.7 * (curly ? 0.2 : 0.3) * W, tipX = 0.5 + (x0 - 0.5) * R.range(0.55, 1.05), long = R.range(curly ? 0.3 : 0.35, 1) ** 0.85, ph = R() * TAU, amp = curly ? R.range(0.05, 0.13) : R.range(0.01, 0.045), fr = curly ? R.range(2.2, 3.6) : R.range(0.7, 1.6), w = R.range(0.7, 1.6), tone = clamp(0.6 + R.gauss() * 0.17, 0.2, 1), h = R.range(0.5, 1), end = long * W * 0.985
         for (let y = Math.floor(from); y < end; y++) {
           const q = y / end, f = y / W, xc = (mix(x0, tipX, f ** 1.3) + amp * smooth(0, 0.25, f) * sin(TAU * fr * f + ph) + (curly ? 0.02 * sin(TAU * 7 * f + ph * 3) : 0)) * L, ww = w * (1 - 0.75 * q ** 3) * (0.35 + 0.65 * smooth(0, 0.07 * W, y - from))
-          for (let d = -Math.ceil(ww); d <= Math.ceil(ww); d++) { const X = Math.round(xc + d); if (X < 1 || X >= L - 1) continue; const e = 1 - (abs(X - xc) / (ww + 0.5)) ** 2; if (e <= 0) continue; const i = y * W + k * L + X, H = h * (0.6 + 0.4 * e); cover[i] = max(cover[i], clamp(e * 1.6)); if (H > z[i]) { z[i] = H; c[i] = tone * (0.76 + 0.3 * e) * (0.8 + 0.2 * smooth(0, 0.16, f)) } }
+          for (let d = -Math.ceil(ww); d <= Math.ceil(ww); d++) { const X = Math.round(xc + d); if (X < 1 || X >= L - 1) continue; const e = 1 - (abs(X - xc) / (ww + 0.5)) ** 2; if (e <= 0) continue; const i = y * W + k * L + X, H = h * (0.6 + 0.4 * e); cover[i] = max(cover[i], clamp(e * 1.6)); if (H > z[i]) { z[i] = H; c[i] = tone * (0.7 + 0.36 * e) * (0.5 + 0.42 * smooth(0, 0.35, f) + 0.12 * f) } }
         }
       }
     }

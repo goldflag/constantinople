@@ -2,12 +2,13 @@
 // Materials describe a surface in world space, `lit` turns it into radiance and fills the G-buffer.
 import * as THREE from 'three/webgpu'
 import {
-  Fn, If, Loop, abs, cameraPosition, clamp, cross, dFdx, dFdy, dot, equirectUV, exp, float, int, inverseSqrt, ivec2, max, min, mix,
+  Fn, If, Loop, abs, acos, cameraPosition, clamp, cross, dFdx, dFdy, dot, equirectUV, exp, float, int, inverseSqrt, ivec2, length, max, min, mix,
   normalize, positionWorld, pow, property, reflect, screenCoordinate, smoothstep, sqrt, texture, textureLoad, uniform, uniformArray,
   vec2, vec3, vec4, cameraViewMatrix, sin, cos, renderGroup,
 } from 'three/tsl'
 
 import { SUN_COLOR, SUN_DIR, projectSky } from '../../kit/skymath.js'
+import { clearSky } from '../../kit/air.js'
 
 /** For uniforms that are the same for every object of a picture. Without it three.js uploads them again for each object. */
 export const shared = (n) => n.setGroup(renderGroup)
@@ -17,14 +18,17 @@ export const u = {
   sunDir: shared(uniform(SUN.clone())),
   sunColor: shared(uniform(new THREE.Color(...SUN_COLOR))), // irradiance on a surface facing the sun
   skyGain: shared(uniform(1)),
-  skyYaw: shared(uniform(0)),
   frame: shared(uniform(0)),
   time: shared(uniform(0)),
   curVP: shared(uniform(new THREE.Matrix4())),
   prevVP: shared(uniform(new THREE.Matrix4())),
   haze: shared(uniform(1 / 21000)),
   hazeColor: shared(uniform(new THREE.Color(0.4, 0.46, 0.56))), // mean colour of the sky just above the horizon, filled in by loadSky()
+  groundLight: shared(uniform(new THREE.Color(0, 0, 0))), // what skyIrradiance() counts as light from the ground, on a face that looks straight down
   indoor: shared(uniform(0)), // metres of haze-free air around the eye when it is under a roof
+  cloudDrift: shared(uniform(new THREE.Vector2())), // how far the wind has carried the air with the clouds, metres (src/world/clouds.js)
+  cloudShift: shared(uniform(new THREE.Vector3(0, 1, 0))), // what wind and visitor have moved since the picture of the clouds was drawn
+  cloudLayer: shared(uniform(0)), // the layer of that picture which is complete
   castDir: shared(uniform(SUN.clone())), // the direction depth is measured along while drawing shadow or height maps
 }
 
@@ -44,13 +48,22 @@ export const motion = (p, before = vec3(0)) => {
 
 // ------------------------------------------------------------------ sky
 
+/** The clear sky as a panorama (loadSky), and the clouds before it: a round picture with the zenith in the middle and the horizon at its rim, premultiplied, a = share of the sky they hide. */
 export const skyMap = texture(new THREE.DataTexture(new Uint8Array([120, 150, 190, 255]), 1, 1))
 skyMap.value.needsUpdate = true
-const turn = (d) => {
-  const c = cos(u.skyYaw), s = sin(u.skyYaw)
-  return vec3(d.x.mul(c).add(d.z.mul(s)), d.y, d.z.mul(c).sub(d.x.mul(s)))
+export const cloudMap = texture(new THREE.DataArrayTexture(new Uint8Array(8), 1, 1, 2))
+cloudMap.value.needsUpdate = true
+/** Sky without clouds. level: how blurred, one step doubles the width; 0 is 0.09° sharp. */
+export const clearAir = (dir, level) => skyMap.sample(equirectUV(dir)).level(float(level).sub(SKY_STEP).max(0)).rgb.mul(u.skyGain)
+export const cloudsAt = (dir, level) => {
+  const y = max(dir.y, 0), d = normalize(vec3(dir.x.add(u.cloudShift.x.mul(y)), y.mul(u.cloudShift.y), dir.z.add(u.cloudShift.z.mul(y)))).toVar()
+  return cloudMap.sample(d.xz.div(max(length(d.xz), 1e-4)).mul(acos(d.y.min(1)).mul(0.995 / Math.PI)).add(0.5)).depth(int(u.cloudLayer)).level(level)
 }
-export const skyRadiance = (dir, level) => texture(skyMap, equirectUV(turn(dir))).level(level).rgb.mul(u.skyGain)
+export const skyRadiance = (dir, level) => {
+  // What mirrors the sky never shows a cloud quite sharp: small waves would make its edge sparkle.
+  const c = cloudsAt(dir, max(level, 0).add(1.6)).toVar()
+  return clearAir(dir, level).mul(c.a.oneMinus()).add(c.rgb)
+}
 // Irradiance of the sky plus sunlit ground, order-2 spherical harmonics, filled in by loadSky().
 const sh = shared(uniformArray(Array.from({ length: 9 }, () => new THREE.Vector3(0.3, 0.3, 0.3))))
 export const skyIrradiance = (n) => {
@@ -65,61 +78,62 @@ export const skyIrradiance = (n) => {
 /**
  * Haze between the eye (at height eyeY) and a point: returns [transmittance, in-scattered light], both per colour.
  * It thins out with height, takes more of the blue than of the red, and looking down it has the even colour of the whole horizon
- * instead of the bit of sky that happens to stand above the point.
+ * instead of the bit of sky that happens to stand above the point. Clouds are left out: src/world/clouds.js fades them into the same clear air.
  */
 export const aerial = (dir, dist, eyeY) => {
   const H = 1200, rise = dir.y.mul(dist).div(H).toVar(), steep = rise.abs().greaterThan(0.001)
   const thin = exp(max(eyeY, 0).div(-H)).mul(steep.select(exp(rise.negate().clamp(-20, 20)).oneMinus().div(steep.select(rise, float(1))), float(1)))
   const depth = max(dist.sub(u.indoor), 0).mul(thin).mul(u.haze), t = exp(depth.negate().mul(vec3(0.75, 1, 1.45)))
   const low = normalize(vec3(dir.x, max(dir.y, 0.03), dir.z))
-  return [t, mix(skyRadiance(low, 5), u.hazeColor, smoothstep(0.02, -0.35, dir.y).mul(0.85).add(0.1)).mul(t.oneMinus())]
+  return [t, mix(clearAir(low, 5), u.hazeColor, smoothstep(0.02, -0.35, dir.y).mul(0.85).add(0.1)).mul(t.oneMinus())]
 }
 
-/** The photographed sky has a violet band of far cloud just above the horizon. Haze over the sea is pale blue: give it the green it lacks. */
-function clearHorizon(map) {
-  const { data, width, height } = map.image, half = map.type === THREE.HalfFloatType, { fromHalfFloat, toHalfFloat } = THREE.DataUtils
-  for (let j = Math.floor(height * (0.5 - 9 / 180)); j < height / 2; j++) {
-    const up = (0.5 - (j + 0.5) / height) * 180, k = Math.min(1, Math.max(0, (9 - up) / 7))
+const SKY = [512, 256], SKY_STEP = 3 // its first level is as coarse as level 3 of clouds and callers
+/** Eyes and films see a paler blue than a meter does. The light of the sky is toned down in the same way, see NEUTRAL in skymath.js. */
+const PALE = 0.74
+/** Works out the clear sky and projects its light. */
+export function loadSky() {
+  const [width, height] = SKY, air = clearSky(SUN_DIR), raw = new Float32Array(width * height * 4), half = new Uint16Array(raw.length), f = THREE.DataUtils.toHalfFloat
+  const around = Math.atan2(SUN_DIR[2], SUN_DIR[0]), same = new Map()
+  // Both sides of the sun are alike, so each row is worked out for half of the horizon and looked up. Below the horizon, where far land and sea end, the haze goes on and fades.
+  for (let j = 0; j < height; j++) {
+    const v = 0.5 - (j + 0.5) / height, el = v * Math.PI, y = Math.max(Math.sin(el), 0.002), r = Math.sqrt(1 - y * y), n = width / 2, row = []
+    if (el < -0.21) continue
+    const key = Math.max(j, height / 2) > height / 2 ? 'low' : j
+    if (!same.has(key)) {
+      for (let i = 0; i <= n; i++) { const a = around + (i / n) * Math.PI; row.push(air(r * Math.cos(a), y, r * Math.sin(a))) }
+      same.set(key, row)
+    }
+    const line = same.get(key), fade = el < 0 ? (1 + el / 0.21) ** 0.7 : 1
     for (let i = 0; i < width; i++) {
-      const o = ((map.flipY ? j : height - 1 - j) * width + i) * 4, [r, g, b] = [0, 1, 2].map((q) => (half ? fromHalfFloat(data[o + q]) : data[o + q]))
-      const want = Math.max(g, r * 0.5 + b * 0.5), v = g + (want - g) * k * k * (3 - 2 * k)
-      data[o + 1] = half ? toHalfFloat(v) : v
+      const a = Math.abs(((((i + 0.5) / width - 0.5) * 2 * Math.PI - around) / Math.PI + 3) % 2 - 1) * n, k = Math.min(n - 1, Math.floor(a)), o = ((height - 1 - j) * width + i) * 4
+      for (let q = 0; q < 3; q++) raw[o + q] = (line[k][q] + (line[k + 1][q] - line[k][q]) * (a - k)) * fade
+      raw[o + 3] = 1
     }
   }
-  // Below the horizon, where far land and sea end, the haze goes on: the first degrees above it, mirrored and faded into the ground.
-  for (let j = height / 2; j < height * (0.5 + 12 / 180); j++) {
-    const from = Math.max(0, height - 1 - j - Math.round(height / 360)), k = 1 - ((j + 0.5) / height - 0.5) * (180 / 12)
-    for (let i = 0; i < width * 4; i += 4) {
-      const o = (map.flipY ? j : height - 1 - j) * width * 4 + i, m = (map.flipY ? from : height - 1 - from) * width * 4 + i
-      for (let q = 0; q < 3; q++) {
-        const [a, b] = half ? [fromHalfFloat(data[o + q]), fromHalfFloat(data[m + q])] : [data[o + q], data[m + q]], v = a + (b - a) * k * k * (3 - 2 * k)
-        data[o + q] = half ? toHalfFloat(v) : v
-      }
-    }
-  }
-}
-/** Loads the panorama, turns it so that its sun matches, and projects its light. */
-export async function loadSky(base) {
-  const { HDRLoader } = await import('three/addons/loaders/HDRLoader.js')
-  const info = await fetch(base + 'sky.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)
-  const map = await new HDRLoader().loadAsync(base + 'sky.hdr')
-  map.generateMipmaps = true
-  map.minFilter = THREE.LinearMipmapLinearFilter
-  map.wrapS = THREE.RepeatWrapping
-  clearHorizon(map)
-  skyMap.value = map
-  u.skyYaw.value = info?.yaw ?? 0
-  const { data, width, height } = map.image
-  const get = (i) => (map.type === THREE.HalfFloatType ? THREE.DataUtils.fromHalfFloat(data[i]) : data[i])
-  const { gain, coefficients } = projectSky({ width, height, get, topDown: map.flipY }, u.skyYaw.value)
+  const { gain, coefficients, ground } = projectSky({ width, height, get: (i) => raw[i], topDown: false }, 0)
   u.skyGain.value = gain
+  // In the open the eye takes still more of the blue of the shade for white than in a room (NEUTRAL holds for both).
+  const toned = ([r, g, b]) => { const l = r * 0.2126 + g * 0.7152 + b * 0.0722; return [r, g, b].map((v) => l + (v - l) * 0.72) }
+  sh.array.forEach((q, k) => q.fromArray(toned(coefficients[k])))
+  u.groundLight.value.setRGB(...toned(ground).map((g) => g * Math.PI))
   // Mean of the lowest eight degrees; the glow round the sun counts no more than its share.
   const sum = [0, 0, 0]
   let count = 0
-  for (let j = Math.floor(height * (0.5 - 8 / 180)); j < height * (0.5 - 0.5 / 180); j += 4)
-    for (let i = 0; i < width; i += 16, count++) for (let q = 0; q < 3; q++) sum[q] += Math.min(get(((map.flipY ? j : height - 1 - j) * width + i) * 4 + q), 1.2)
-  u.hazeColor.value.setRGB(...sum.map((s) => (s / count) * gain))
-  sh.array.forEach((q, k) => q.fromArray(coefficients[k]))
+  for (let i = 0; i < raw.length; i += 4) {
+    const l = raw[i] * 0.2126 + raw[i + 1] * 0.7152 + raw[i + 2] * 0.0722, up = ((Math.floor(i / 4 / width) + 0.5) / height - 0.5) * 180
+    for (let q = 0; q < 3; q++) raw[i + q] = l + (raw[i + q] - l) * PALE
+    if (up > 0 && up < 8) { count++; for (let q = 0; q < 3; q++) sum[q] += Math.min(raw[i + q] * gain, 1.9) }
+  }
+  for (let i = 0; i < raw.length; i++) half[i] = f(raw[i])
+  u.hazeColor.value.setRGB(...sum.map((s) => s / count))
+  const map = new THREE.DataTexture(half, width, height, THREE.RGBAFormat, THREE.HalfFloatType)
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.wrapS = THREE.RepeatWrapping
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  skyMap.value = map
 }
 
 // ------------------------------------------------------------------ shadows (maps are drawn by shadows.js)
@@ -152,6 +166,13 @@ const footing = /*@__PURE__*/ Fn(([p, n]) => {
   })
   return free
 }).setLayout({ name: 'footing', type: 'vec2', inputs: [{ name: 'p', type: 'vec3' }, { name: 'n', type: 'vec3' }] })
+
+// Shade of the clouds. They stand too high for the shadow maps, and those stay as they are while the clouds move on: their share is multiplied in.
+export const CLOUD_BASE = 1200, CLOUD_TILE = 24576 // metres: height of their floor, and after how many the sky of cumulus repeats
+export const shadeMap = texture(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1))
+shadeMap.value.needsUpdate = true
+/** Share of the sunlight that the clouds let through to p. level: how blurred; 0 is 24 m, one step doubles it. */
+export const cloudShade = (p, level = 0) => shadeMap.sample(p.xz.add(vec2(SUN.x / SUN.y, SUN.z / SUN.y).mul(p.y.mul(-1).add(CLOUD_BASE))).sub(u.cloudDrift).div(CLOUD_TILE)).level(level).r.mul(0.93).add(0.07)
 
 export const noise = (salt = 0) => {
   // Interleaved gradient noise, moved every frame so that the temporal filter averages it.
@@ -199,6 +220,7 @@ const shadowAt = /*@__PURE__*/ Fn(([p, n, jitter]) => {
       light.assign(lit.div(12))
     })
   })
+  If(light.greaterThan(0), () => { light.mulAssign(cloudShade(p)) })
   // People and animals. Only they are in these layers, so the ground needs no margin against its own shadow.
   If(light.greaterThan(0), () => {
     const layer = int(-1).toVar()
@@ -228,8 +250,8 @@ const shadowAt = /*@__PURE__*/ Fn(([p, n, jitter]) => {
 }).setLayout({ name: 'shadowAt', type: 'vec2', inputs: [{ name: 'p', type: 'vec3' }, { name: 'n', type: 'vec3' }, { name: 'jitter', type: 'float' }] })
 export const sunShadow = (p, n) => shadowAt(p, n, noise()).x
 
-/** Cheap yes/no sun test for points in the air. */
-export const sunAt = /*@__PURE__*/ Fn(([p]) => {
+/** Cheap yes/no sun test for points in the air. sunAt() counts the shade of clouds, sunBelow() leaves it out for those who ask many times. */
+export const sunBelow = /*@__PURE__*/ Fn(([p]) => {
   const xy = vec2(dot(p, uRight), dot(p, uUp)).toVar(), level = int(-1).toVar()
   for (let i = 2; i >= 0; i--) {
     const e = abs(xy.sub(levels.element(i).xy)).div(levels.element(i).z)
@@ -244,7 +266,8 @@ export const sunAt = /*@__PURE__*/ Fn(([p]) => {
     lit.assign(textureLoad(shadowMap.texture, ivec2(c)).depth(level).r.greaterThan(dot(p, u.sunDir).add(SHADOW_BIAS + 0.03)).select(float(0), float(1)))
   })
   return lit
-}).setLayout({ name: 'sunAt', type: 'float', inputs: [{ name: 'p', type: 'vec3' }] })
+}).setLayout({ name: 'sunBelow', type: 'float', inputs: [{ name: 'p', type: 'vec3' }] })
+export const sunAt = (p) => sunBelow(p).mul(cloudShade(p))
 
 // How much sky is left between the houses: r = share seen from the ground, g = height at which the view opens up.
 // Drawn once from above by openness.js.
@@ -256,13 +279,31 @@ export const underRoof = (p) => {
   const w = p.xz.sub(openArea.xy).div(openArea.z)
   return smoothstep(0.3, 1.3, openMap.sample(w).level(0).a.sub(p.y)).mul(openArea.w)
 }
-export const openSky = (p) => {
+// Light thrown back by the city itself, from bounce.js: r = share of the ground around that is sunlit, g = how much of the view is filled by sunlit walls, b, a = where they stand.
+export const bounceMap = texture(new THREE.DataTexture(new Float32Array([1, 0, 0, 0]), 1, 1, THREE.RGBAFormat, THREE.FloatType))
+bounceMap.value.needsUpdate = true
+const PAVING = [0.275, 0.225, 0.175], WALLS = [0.46, 0.355, 0.268] // mean colours of paving with earth, and of plaster, stone, brick and roof tiles
+/**
+ * Irradiance at p on a face looking along n from sunlit ground and walls, and from the sky by way of both. open: share of the sky seen from p, above: 0 on the ground, 1 at the
+ * height of the roofs around. In a lane this light comes down from the upper walls: little of it reaches the foot, and less the underside of a sill or a beam.
+ */
+const bounced = (p, n, open, above) => {
+  const m = bounceMap.sample(p.xz.add(n.xz.mul(2.5)).sub(openArea.xy).div(openArea.z)).level(0).toVar(), sun = u.sunColor.mul(cloudShade(p, 3)).toVar(), closed = open.oneMinus()
+  const down = n.y.mul(-0.5).add(0.5), ground = vec3(...PAVING).mul(sun.mul(SUN.y).mul(m.r).add(open.mul(0.85).add(0.1)))
+  const walls = vec3(...WALLS).mul(sun.mul(m.g.mul(0.25).add(dot(m.ba, n.xz).mul(0.5)).max(0)).div(Math.PI))
+  const deep = mix(float(0.62), float(1), smoothstep(0, 0.8, above)), under = mix(float(1), float(0.45), down.mul(down))
+  // What is seen of walls and ground in the shade: lit by the sky, and once more by the light above.
+  return ground.mul(down).add(walls.mul(smoothstep(0, 0.25, closed)).mul(deep)).add(sun.mul(0.027).add(vec3(0.25, 0.198, 0.168)).mul(closed).mul(deep).mul(under).mul(1.12))
+}
+const surroundings = (p) => {
   const w = p.xz.sub(openArea.xy).div(openArea.z), m = openMap.sample(w).level(0)
   const above = p.y.sub(m.b).div(max(m.g.sub(m.b), 1)).clamp(0, 1)
   const seen = mix(m.r, float(1), above.mul(above.mul(-1).add(2)))
   const on = openArea.w.mul(smoothstep(0, 0.01, min(min(w.x, w.y), min(w.x.oneMinus(), w.y.oneMinus()))))
-  return mix(float(1), seen, on)
+  return { open: mix(float(1), seen, on), above }
 }
+/** Share of the sky that is seen from p between the buildings. */
+export const openSky = (p) => surroundings(p).open
 
 // ------------------------------------------------------------------ surfaces
 
@@ -316,11 +357,12 @@ export const lit = (s) => {
   // Ambient: diffuse from the sky or the probes, specular from the blurred panorama.
   const r = reflect(v.negate(), n)
   // Between buildings part of the sky is replaced by walls, themselves lit by sun and sky.
-  const open = (s.sky ?? openSky(p)).toVar(), wallLight = u.sunColor.mul(0.075).add(0.1)
-  let E = skyIrradiance(n).mul(open).add(wallLight.mul(open.oneMinus()))
+  // A wall that looks across a lane sees less of the sky than the ground does: the houses opposite hide it.
+  const around = surroundings(p), open = pow(s.sky ?? around.open, n.y.abs().oneMinus().mul(0.5).add(1)).toVar()
+  let E = max(skyIrradiance(n).sub(u.groundLight.mul(n.y.mul(-0.5).add(0.5))), 0).mul(open).add(bounced(p, n, open, around.above))
   let spec = skyRadiance(normalize(vec3(r.x, max(r.y, -0.02), r.z)), sqrt(rough).mul(8.5)).mul(smoothstep(-0.35, 0.25, r.y).mul(0.85).add(0.15)).mul(open)
   // As with the light of the sky (NEUTRAL in skymath.js): an eye standing in the shade takes most of the blue for white
-  spec = mix(vec3(dot(spec, vec3(0.2126, 0.7152, 0.0722))), spec, 0.6)
+  spec = mix(vec3(dot(spec, vec3(0.2126, 0.7152, 0.0722))), spec, 0.8)
   if (s.probe) {
     const here = s.probe.at(p, geo)
     E = mix(E, here.irradiance(n), here.blend)

@@ -2,24 +2,27 @@
 import * as THREE from 'three/webgpu'
 import { Fn, cameraPosition, dot, normalize, positionGeometry, positionWorld, smoothstep, vec3, vec4 } from 'three/tsl'
 import { createRenderer, Pipeline } from './engine/pipeline.js'
-import { ambientOut, loadSky, motion, normalOut, skyRadiance, u } from './engine/shading.js'
-import { loadTextures, velocityOut } from './engine/archmat.js'
+import { ambientOut, clearAir, cloudsAt, loadSky, motion, normalOut, u } from './engine/shading.js'
+import { loadTextures, sharpen, velocityOut } from './engine/archmat.js'
+import { json as readJson, materialOrder, read, streamed } from './engine/files.js'
+import { Stream } from './engine/stream.js'
 import { Shadows } from './engine/shadows.js'
 import { Instances } from './engine/instances.js'
-import { Models } from './engine/models.js'
+import { Models, parse } from './engine/models.js'
 import { litMaterials } from './engine/probes.js'
 import { measureOpenness } from './engine/openness.js'
 import { Occlusion } from './engine/occlusion.js'
 import { Physics, inside } from './engine/physics.js'
 import { Terrain, loadHeights } from './engine/terrain.js'
 import { Horizon, loadFar } from './world/horizon.js'
+import { Clouds } from './world/clouds.js'
 import { Player } from './player/player.js'
 import { addNature } from './world/nature.js'
 import { loadGround } from './world/ground.js'
 import { addFabric } from './world/fabric.js'
 import { testCoast } from './world/water.js'
 
-const json = (url) => fetch(url).then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : null)).catch(() => null)
+const json = (path) => readJson(path).catch(() => null)
 
 function addSky(scene) {
   const m = new THREE.NodeMaterial()
@@ -33,7 +36,8 @@ function addSky(scene) {
     ambientOut.assign(vec3(0))
     normalOut.assign(vec4(0.5, 0.5, 1, 1))
     const disc = smoothstep(0.999978, 0.999988, dot(d, u.sunDir))
-    return vec4(skyRadiance(d, 0).add(u.sunColor.mul(disc.mul(60))), 1)
+    const c = cloudsAt(d, 0).toVar()
+    return vec4(clearAir(d, 0).mul(c.a.oneMinus()).add(u.sunColor.mul(disc.mul(60)).mul(c.a.mul(1.3).oneMinus().max(0))).add(c.rgb), 1)
   })()
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m)
   mesh.frustumCulled = false
@@ -43,7 +47,6 @@ function addSky(scene) {
 }
 
 export async function createWorld(canvas, { report = () => {}, query = new URLSearchParams() } = {}) {
-  const base = import.meta.env.BASE_URL
   const renderer = await createRenderer(canvas)
   const scene = new THREE.Scene()
   scene.matrixWorldAutoUpdate = false
@@ -52,31 +55,33 @@ export async function createWorld(canvas, { report = () => {}, query = new URLSe
   const instances = new Instances(scene, shadows.scene)
   const pipeline = new Pipeline(renderer, scene, camera, query.get('view'))
   addSky(scene)
+  loadSky()
+  const clouds = (query.get('no') ?? '').split(',').includes('clouds') ? null : new Clouds(renderer)
   report('Materials', 0)
   const [heights, sites] = await Promise.all([
-    query.has('basin') ? testCoast() : loadHeights(base + 'data/').catch(() => {
+    query.has('basin') ? testCoast() : loadHeights().catch(() => {
       // Until the geodata exists: a gentle slope.
       const size = 64, cell = 256, x0 = -8192, z0 = -8192
       const at = (x, z) => 30 + x * 0.002
       const h = new Float32Array(size * size).map((_, i) => at(x0 + (i % size) * cell, 0))
       return { size, cell, x0, z0, h, at }
     }),
-    json(base + 'data/sites.json'),
-    loadSky(base + 'tex/').catch((e) => console.warn('No sky yet', String(e).slice(0, 120))),
-    loadTextures(renderer, base + 'tex/', query.get('tex') === '2k' ? 2048 : 1024, (k) => report('Materials', k)),
+    json('data/sites.json'),
+    loadTextures(renderer, query.get('tex') === '2k' ? 2048 : 1024, (k) => report('Materials', k)),
   ])
   const physics = new Physics(heights.at)
-  const ground = query.has('basin') || query.has('noground') ? null : await loadGround(base + 'data/', heights).catch((e) => console.warn('No ground map', String(e).slice(0, 200)))
+  const ground = query.has('basin') || query.has('noground') ? null : await loadGround(heights).catch((e) => console.warn('No ground map', String(e).slice(0, 200)))
   const terrain = new Terrain(scene, heights, { surface: ground?.surface })
-  const far = query.has('basin') || query.has('nofar') ? null : await loadFar(base + 'data/').catch((e) => console.warn('No far relief', String(e).slice(0, 200)))
+  const far = query.has('basin') || query.has('nofar') ? null : await loadFar().catch((e) => console.warn('No far relief', String(e).slice(0, 200)))
   const horizon = far ? new Horizon(scene, far, terrain, heights) : null
   const models = new Models({ scene, shadowScene: shadows.scene, instances, physics })
   shadows.before.push((level, cam, eye) => instances.shadows(level, cam, eye, cam.right))
   const player = new Player(camera, canvas, physics)
-  const world = { ground, renderer, scene, camera, shadows, instances, pipeline, physics, terrain, horizon, models, player, heights, sites: sites ?? [], updates: [], stats: {}, base, query }
+  const stream = streamed() ? new Stream() : null // detail that arrives as one comes near
+  const world = { clouds, ground, renderer, scene, camera, shadows, instances, pipeline, physics, terrain, horizon, models, player, heights, sites: sites ?? [], updates: [], later: [], stats: {}, stream, query }
   // Monuments: everything in public/models, or ?only=a,b
   const only = query.get('only')?.split(',').filter(Boolean)
-  const ids = (await json(base + 'models/index.json')) ?? []
+  const ids = (await json('models/index.json')) ?? []
   const wanted = ids.filter((id) => id !== 'houses' && id !== 'ships' && (only ? only.includes(id) : !id.startsWith('test-')))
   if (only ? only.includes('houses') : true) await addFabric(world, report).catch((e) => console.error('Houses failed: ' + e.message))
   let done = 0
@@ -85,9 +90,11 @@ export async function createWorld(canvas, { report = () => {}, query = new URLSe
     wanted.map(async (id) => {
       const site = world.sites.find((s) => s.id === id) ?? { id, x: 0, z: 0, y: id.startsWith('test-') ? heights.at(0, 0) : 0, yaw: 0 } // no site: built in world coordinates
       try {
-        const light = query.has('nolight') ? null : await litMaterials(base + 'models/' + id + '.light', site)
+        const file = parse(await read('models/' + id + '.bin'), stream)
+        const light = query.has('nolight') ? null : await litMaterials(id, site, file.head.light)
         if (light) probes.push(light.probe)
-        const info = await models.add(base + 'models/' + id + '.bin', site, light ?? undefined)
+        for (const c of file.chunks) c.light = light
+        const info = models.add(file, site, light ?? undefined)
         for (const h of info.holes) {
           physics.holes.push(h)
           terrain.addHole(rectangle(h))
@@ -126,11 +133,19 @@ export async function createWorld(canvas, { report = () => {}, query = new URLSe
     }
   // Rain water standing in some compartments of the land-wall moat (written by monuments/land-walls.js).
   if (world.water && (!only || only.includes('land-walls')))
-    for (const p of (await json(base + 'data/moat-water.json')) ?? []) world.water.still({ ...p, sky: true, tint: 0x8a9468, murk: 0.9, far: 700 })
+    for (const p of (await json('data/moat-water.json')) ?? []) world.water.still({ ...p, sky: true, tint: 0x8a9468, murk: 0.9, far: 700 })
+  if (stream) {
+    stream.onmaterials = (ids) => sharpen(ids)
+    stream.onshapes = () => shadows.invalidate(3) // only things within 320 m arrive late
+    // What makes the picture sharper comes after everything one needs: the surfaces most seen from the start, then those of each place one visits
+    sharpen(materialOrder().slice(0, 24))
+  }
   world.frame = (dt) => {
     u.time.value += dt
     player.update(dt)
+    stream?.update(camera.position, dt)
     for (const f of world.updates) f(dt, camera.position)
+    clouds?.update(camera.position)
     camera.updateMatrixWorld()
     const eye = camera.position
     if (tick++ % 12 === 0) roof = sheltered()

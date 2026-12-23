@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu'
 import { Fn, If, Loop, atan, cos, float, ivec2, max, min, sin, smoothstep, sqrt, texture, textureLoad, uv, vec2, vec4 } from 'three/tsl'
 import { SHADOW_BIAS, SUN, openArea, openMap, u } from './shading.js'
+import { measureBounce } from './bounce.js'
 
 export function measureOpenness({ renderer, shadows, instances, terrain, x0 = -6200, z0 = -4600, span = 8192, size = 4096 }) {
   const cam = new THREE.OrthographicCamera(-span / 2, span / 2, span / 2, -span / 2, 0, 3000)
@@ -15,7 +16,7 @@ export function measureOpenness({ renderer, shadows, instances, terrain, x0 = -6
   const out = new THREE.RenderTarget(size / 2, size / 2, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false })
   const eye = new THREE.Vector3(x0 + span / 2, 0, z0 + span / 2)
   const hidden = []
-  shadows.scene.traverse((o) => { if (o.isMesh && !o.geometry.isInstancedBufferGeometry && o.geometry.drawRange.count > 0) { hidden.push([o, o.visible]); o.visible = true } })
+  shadows.scene.traverse((o) => { if (o.isMesh && !o.geometry.isInstancedBufferGeometry && !o.geometry.pending && o.geometry.drawRange.count > 0) { hidden.push([o, o.visible]); o.visible = true } })
   instances.shadows(99, cam, eye, 400) // small things do not close off the sky
   const old = renderer.getRenderTarget(), color = renderer.getClearColor(new THREE.Color()).clone(), alpha = renderer.getClearAlpha(), mrt = renderer.getMRT()
   renderer.setMRT(null)
@@ -55,6 +56,7 @@ export function measureOpenness({ renderer, shadows, instances, terrain, x0 = -6
   const quad = new THREE.QuadMesh(m)
   renderer.setRenderTarget(out)
   quad.render(renderer)
+  measureBounce({ renderer, terrain, tops, x0, z0, span, size })
   renderer.setRenderTarget(old)
   renderer.setClearColor(color, alpha)
   renderer.setMRT(mrt)

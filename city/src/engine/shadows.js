@@ -18,8 +18,9 @@ export class Shadows {
     this.before = [] // fn(level, camera, eye): pick what to draw
     this.clear = new THREE.Color(0, 0, 0)
   }
-  invalidate() {
-    this.done.fill(null)
+  /** Draw again, all levels or only the first n. */
+  invalidate(n = this.done.length) {
+    this.done.fill(null, 0, n)
   }
   update(eye, all = false) {
     let budget = all ? LEVELS.length : 1

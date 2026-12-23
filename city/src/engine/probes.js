@@ -4,6 +4,8 @@ import * as THREE from 'three/webgpu'
 import { If, Loop, dot, equirectUV, float, int, max, min, mix, normalize, smoothstep, sqrt, texture, texture3D, uniformArray, vec3, vec4 } from 'three/tsl'
 import { shared } from './shading.js'
 import { archMaterial } from './archmat.js'
+import { read, streamed } from './files.js'
+import { headOf, lightHead } from './light-head.js'
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722), half = THREE.DataUtils.fromHalfFloat
 
@@ -21,57 +23,62 @@ export const spread = (coefficient) => {
   }
 }
 
-export async function loadLight(url, site) {
-  const r = await fetch(url).catch(() => null)
-  if (!r?.ok || r.headers.get('content-type')?.includes('html')) return null
-  const b = await r.arrayBuffer(), head = new DataView(b).getUint32(0, true), base = 4 + head
-  const { volumes, mirrors } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, head)))
+const cube = (data, format, type, [X, Y, Z] = [1, 1, 1]) => {
+  const t = new THREE.Data3DTexture(data, X, Y, Z)
+  return Object.assign(t, { format, type, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true })
+}
+const wall = (data, w, h, count) => {
+  const t = new THREE.DataArrayTexture(data, w, h, count)
+  return Object.assign(t, { format: THREE.RGBAFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, generateMipmaps: true, needsUpdate: true })
+}
+
+/**
+ * head: from lightHead(). The light itself comes with fill(buffer), at once or much later: the shaders are the same,
+ * and until then everything counts as standing in the open air.
+ */
+export function makeLight({ volumes, mirrors }, site) {
   const c = Math.cos(site.yaw), s = Math.sin(site.yaw), origin = vec3(site.x, site.y, site.z)
   const turn = (v) => vec3(v.x.mul(c).sub(v.z.mul(s)), v.y, v.x.mul(s).add(v.z.mul(c))) // world → model frame
 
   const X = Math.max(...volumes.map((v) => v.n[0])), Y = Math.max(...volumes.map((v) => v.n[1])), Z = volumes.reduce((z, v) => z + v.n[2], 0)
-  const light = [0, 1, 2].map(() => new Uint16Array(X * Y * Z * 4)), open = new Uint8Array(X * Y * Z)
   const place = [], shape = []
   let z0 = 0
   for (const v of volumes) {
-    const [x, y, z] = v.n, count = x * y * z
-    for (let k = 0; k < z; k++)
-      for (let j = 0; j < y; j++) {
-        const from = (k * y + j) * x, to = ((z0 + k) * Y + j) * X
-        for (let q = 0; q < 3; q++) light[q].set(new Uint16Array(b, base + v.offset + (q * count + from) * 8, x * 4), to * 4)
-        if (v.outside !== undefined) open.set(new Uint8Array(b, base + v.outside + from, x), to)
-      }
     place.push(new THREE.Vector4(...v.min, v.cell))
-    shape.push(new THREE.Vector4(x, y, z, z0))
-    z0 += z
+    shape.push(new THREE.Vector4(...v.n, z0))
+    z0 += v.n[2]
   }
-  const map = (data, format, type) => {
-    const t = new THREE.Data3DTexture(data, X, Y, Z)
-    Object.assign(t, { format, type, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true })
-    return t
-  }
-  const maps = light.map((d) => map(d, THREE.RGBAFormat, THREE.HalfFloatType)), openMap = map(open, THREE.RedFormat, THREE.UnsignedByteType)
-  // Small panoramas for reflections. Mean light at the place of each, to scale its picture to the light at the reflecting point.
-  let panoramas = null, spots, count = 0
-  if (mirrors) {
-    const from = base + mirrors.offset, { width: w, height: h } = mirrors
-    count = new DataView(b).getUint32(from, true)
-    if (count) {
-      const at = new Float32Array(b, from + 4, count * 4), t = new THREE.DataArrayTexture(new Uint16Array(b, from + 4 + count * 16, count * w * h * 4), w, h, count)
-      Object.assign(t, { format: THREE.RGBAFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, generateMipmaps: true, needsUpdate: true })
-      panoramas = texture(t)
-      const mean = (k) => {
-        const v = place[at[k * 4 + 3]], n = shape[at[k * 4 + 3]], [x, y, z] = [v.x, v.y, v.z].map((o, q) => Math.round((at[k * 4 + q] - o) / v.w)), i = (((n.w + z) * Y + y) * X + x) * 4
-        return [0.2126, 0.7152, 0.0722].reduce((s, l, q) => s + l * THREE.DataUtils.fromHalfFloat(light[q][i]), 0)
-      }
-      spots = shared(uniformArray(Array.from({ length: count }, (_, k) => new THREE.Vector4(at[k * 4], at[k * 4 + 1], at[k * 4 + 2], mean(k)))))
+  let light = null, open = null
+  const maps = [0, 1, 2].map(() => texture3D(cube(new Uint16Array(4), THREE.RGBAFormat, THREE.HalfFloatType))), openMap = texture3D(cube(new Uint8Array([255]), THREE.RedFormat, THREE.UnsignedByteType))
+  // Small panoramas for reflections, with the mean light at the place of each, to scale its picture to the light at the reflecting point.
+  const count = mirrors?.count ?? 0
+  const panoramas = count ? texture(wall(new Uint16Array(4), 1, 1, 1)) : null
+  const spots = count ? shared(uniformArray(Array.from({ length: count }, (_, k) => new THREE.Vector4(...mirrors.at.slice(k * 4, k * 4 + 3), mirrors.mean[k])))) : null
+  const fill = (b) => {
+    const { head, base } = headOf(b)
+    light = [0, 1, 2].map(() => new Uint16Array(X * Y * Z * 4))
+    open = new Uint8Array(X * Y * Z)
+    for (const [i, v] of head.volumes.entries()) {
+      const [x, y, z] = v.n, n = x * y * z
+      for (let k = 0; k < z; k++)
+        for (let j = 0; j < y; j++) {
+          const from = (k * y + j) * x, to = ((shape[i].w + k) * Y + j) * X
+          for (let q = 0; q < 3; q++) light[q].set(new Uint16Array(b, base + v.offset + (q * n + from) * 8, x * 4), to * 4)
+          if (v.outside !== undefined) open.set(new Uint8Array(b, base + v.outside + from, x), to)
+        }
     }
+    const change = (node, to) => { const old = node.value; node.value = to; old.dispose() }
+    maps.forEach((m, q) => change(m, cube(light[q], THREE.RGBAFormat, THREE.HalfFloatType, [X, Y, Z])))
+    change(openMap, cube(open, THREE.RedFormat, THREE.UnsignedByteType, [X, Y, Z]))
+    if (count) change(panoramas, wall(new Uint16Array(b, base + mirrors.offset + 4 + count * 16, count * mirrors.width * mirrors.height * 4), mirrors.width, mirrors.height, count))
   }
   const places = shared(uniformArray(place)), shapes = shared(uniformArray(shape)), size = vec3(X, Y, Z)
 
   return {
+    fill,
     /** Is this place (THREE.Vector3) in a room? 0..1, from the nearest probes; 0 outside the volumes. */
     indoors(p) {
+      if (!open) return 0
       const dx = p.x - site.x, dz = p.z - site.z, m = [dx * c - dz * s, p.y - site.y, dx * s + dz * c]
       for (const [i, v] of place.entries()) {
         const n = shape[i], [x, y, z] = [v.x, v.y, v.z].map((o, k) => Math.round((m[k] - o) / v.w))
@@ -84,6 +91,7 @@ export async function loadLight(url, site) {
      * Writes mean and slope of red, green and blue, in world directions, to out[i…i + 11] and returns how much they count (blend).
      */
     sample(px, py, pz, out, i = 0) {
+      if (!open) return 0
       const dx = px - site.x, dz = pz - site.z, qx = dx * c - dz * s, qy = py - site.y, qz = dx * s + dz * c
       let blend = 0, V = null, N = null
       for (let k = 0; k < place.length; k++) {
@@ -131,9 +139,9 @@ export async function loadLight(url, site) {
       }
       // Outer walls and roofs inside the box keep the ordinary outdoor light. The map holds the distance to the wall between
       // rooms and open air, 0.5 in its middle, so a few taps close to the surface tell which side it is on.
-      const outside = [0.4, 0.8, 1.2].map((d) => texture3D(openMap, where(out.mul(d))).level(0).r).reduce((a, b) => a.add(b)).div(3)
+      const outside = [0.4, 0.8, 1.2].map((d) => openMap.sample(where(out.mul(d))).level(0).r).reduce((a, b) => a.add(b)).div(3)
       blend.mulAssign(smoothstep(0.5, 0.64, outside).oneMinus())
-      const spot = where(out.mul(0.6)).toVar(), coefficient = maps.map((m) => texture3D(m, spot).level(0).toVar())
+      const spot = where(out.mul(0.6)).toVar(), coefficient = maps.map((m) => m.sample(spot).level(0).toVar())
       const mean = vec3(...coefficient.map((t) => t.x)).toVar()
       const from = spread(coefficient), light = (n, sharp) => from(turn(n), sharp)
       return {
@@ -167,7 +175,13 @@ export async function loadLight(url, site) {
     },
   }
 }
-export async function litMaterials(url, site) {
-  const probe = await loadLight(url, site)
-  return probe && { probe, parts: archMaterial({ probe }), instanced: archMaterial({ probe, instanced: true }) }
+/** Materials for a model with baked light, or null. With a head (streamed models have it) the light itself comes when load(rank) is called. */
+export async function litMaterials(id, site, head = null) {
+  const path = 'models/' + id + '.light', buffer = head || streamed() ? null : await read(path).catch(() => null)
+  if (!head && !buffer) return null
+  const probe = makeLight(head ?? lightHead(buffer), site)
+  if (buffer) probe.fill(buffer)
+  let coming = null
+  const load = (rank) => (coming ??= read(path, rank).then(probe.fill, (e) => { coming = null; throw e }))
+  return { probe, load, parts: archMaterial({ probe }), instanced: archMaterial({ probe, instanced: true }) }
 }

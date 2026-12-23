@@ -12,7 +12,13 @@ npm run dev
 ```
 
 Then open the address it prints in a browser with WebGPU (a current Chrome works; it was developed on an Apple M5 Pro).
-`npm run build` writes a version for a web server to `dist/`.
+`npm run build` writes the version for a web server to `dist/`: a page of half a megabyte and, in `dist/city/`, about 1,400 small packed files with the city itself.
+Visitors load about 70 MB before they can go in; the rest arrives as they walk. `npm run preview` shows it on port 5181.
+
+To publish it, copy `dist/` to any static web server with HTTPS (WebGPU needs it). The files in `dist/city/` are packed already and never change their content, so
+send them with `Cache-Control: public, max-age=31536000, immutable`, and `index.html` with `no-cache`. To keep the data elsewhere, for example in a storage bucket behind a CDN:
+`CITY_DATA=https://files.example.org/city/ npm run build`, then upload `stream/` there and allow other origins to read it (CORS).
+When updating, upload the data first and the page last, and leave the old data for a day: open pages still use it.
 
 | Key | |
 |---|---|

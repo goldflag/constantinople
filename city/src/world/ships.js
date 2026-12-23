@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu'
 import { modelWorldMatrixInverse, uniform, vec4 } from 'three/tsl'
 import { parse } from '../engine/models.js'
 import { archMaterial } from '../engine/archmat.js'
+import { json, read } from '../engine/files.js'
 import { LID, WAKES, lidMaterial } from './water.js'
 
 const { PI, sin, cos, hypot, abs, floor } = Math
@@ -17,9 +18,9 @@ const inside = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length 
 export class Ships {
   static async load(world) {
     const [buffer, geo, berths] = await Promise.all([
-      fetch(world.base + 'models/ships.bin').then((r) => { if (!r.ok || r.headers.get('content-type')?.includes('html')) throw new Error('ships.bin'); return r.arrayBuffer() }),
-      fetch(world.base + 'data/geo.json').then((r) => r.json()),
-      fetch(world.base + 'data/berths.json').then((r) => r.json()).catch(() => []),
+      read('models/ships.bin'),
+      json('data/geo.json'),
+      json('data/berths.json').catch(() => []),
     ])
     return new Ships(world, parse(buffer), geo, berths)
   }

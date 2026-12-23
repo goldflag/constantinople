@@ -1,9 +1,11 @@
 // Puts a house together from a short description. The front faces +Z along z = 0, the house lies behind it (z < 0),
 // x = 0 is the middle of the front, y = 0 the ground floor. Walls go 3 m into the ground so that slopes are no problem.
-import { M } from '../../kit/materials.js'
+import { M, materials } from '../../kit/materials.js'
 import { PI, abs, clamp, cos, floor, hypot, lerp, max, min, random, round, sin } from '../../kit/geom.js'
 import * as F from './parts.js'
+import { bend, dress, marks, pipe, relax, settling, smokeHole, split, tuft } from './age.js'
 
+const names = materials.map((m) => m.name)
 const hash = (s) => [...s].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7)
 const FOOT = 3
 export const WALL = 0.45 // thickness of the walls of rooms that can be entered
@@ -25,16 +27,16 @@ export const skins = {
 // ------------------------------------------------------------------ facade patterns
 
 const T = {
-  w: { w: 0.7, h: 0.92, sill: 1.08, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: 'shutters', tint: s.paint }) },
-  W: { w: 0.95, h: 1.25, sill: 0.92, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: 'shutters', tint: s.paint, frame: s.frame }) },
+  w: { see: true, w: 0.7, h: 0.92, sill: 1.08, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: 'shutters', tint: s.paint }) },
+  W: { see: true, w: 0.95, h: 1.25, sill: 0.92, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: 'shutters', tint: s.paint, frame: s.frame }) },
   c: { w: 0.8, h: 1.05, sill: 1, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: 'closed', tint: s.paint }) },
-  a: { w: 0.78, h: 0.9, sill: 1.05, arch: 1, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: ['closed', 'lattice', 'shutters'][floor(o.v * 3)], tint: s.paint, brick: 0.2 }) },
-  l: { w: 0.85, h: 1.05, sill: 1, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: 'lattice', tint: s.wood }) },
-  r: { w: 0.9, h: 1.15, sill: 0.95, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: 'reed', tint: s.wood }) },
+  a: { see: true, w: 0.78, h: 0.9, sill: 1.05, arch: 1, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: ['closed', 'lattice', 'shutters'][floor(o.v * 3)], tint: s.paint, brick: 0.2 }) },
+  l: { see: true, w: 0.85, h: 1.05, sill: 1, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: 'lattice', tint: s.wood }) },
+  r: { see: true, w: 0.9, h: 1.15, sill: 0.95, fill: (g, l, o, s) => F.windowFill(g, l, o, { kind: 'reed', tint: s.wood }) },
   g: { w: 0.85, h: 1.15, sill: 0.95, arch: 1, fill: (g, l, o) => F.windowFill(g, l, o, { kind: 'glass', brick: 0.2, frame: 'stone' }) },
-  i: { w: 0.62, h: 0.62, sill: 1.55, fill: (g, l, o) => F.windowFill(g, l, o, { kind: 'bars', frame: 'timber', sill: false }) },
-  o: { w: 0.32, h: 0.42, sill: 1.75, fill: (g, l, o) => F.windowFill(g, l, o, { kind: 'bare', frame: 'none', sill: false }) },
-  b: { w: 1.55, h: 1.5, sill: 0.9, fill: (g, l, o) => F.biforium(g, l, o) },
+  i: { see: true, w: 0.62, h: 0.62, sill: 1.55, fill: (g, l, o) => F.windowFill(g, l, o, { kind: 'bars', frame: 'timber', sill: false }) },
+  o: { see: true, w: 0.32, h: 0.42, sill: 1.75, fill: (g, l, o) => F.windowFill(g, l, o, { kind: 'bare', frame: 'none', sill: false }) },
+  b: { see: true, w: 1.55, h: 1.5, sill: 0.9, fill: (g, l, o) => F.biforium(g, l, o) },
   D: { w: 1.02, h: 2.02, sill: 0, door: true, fill: (g, l, o, s) => F.doorFill(g, l, o, { tint: s.door }) },
   d: { w: 0.9, h: 1.9, sill: 0, door: true, fill: (g, l, o, s) => F.doorFill(g, l, o, { tint: s.door, style: 'timber' }) },
   A: { w: 1.15, h: 1.75, sill: 0, arch: 1, door: true, fill: (g, l, o, s) => F.doorFill(g, l, o, { tint: s.door }) },
@@ -77,20 +79,25 @@ function openings(pattern, len, H, rnd, y = 0) {
 
 // ------------------------------------------------------------------ shops and bays
 
-function goods(g, level, x, y, z, w, v) {
+const STUFF = [0x9a5f4c, 0xd5c7a6, 0x74838f, 0xb0935c, 0x838765, 0xe0d8c6, 0x7a4b45]
+const SOLD = ['apple', 'cherry', 'onion', 'fig', 'quince', 'pear', 'olive', 'walnut', 'lentils']
+function goods(g, level, x, y, z, w, v, back = false) {
   // A shelf or counter with things on it.
-  if (level) return
   const r = g.rand, n = floor(w / 0.24), kind = floor(v * 4)
+  if (level) {
+    // From across the street a row of dark and light lumps
+    for (let i = 0; i < 2; i++) { const a = x - w / 2 + (i * w) / 2 + 0.03, b = a + w / 2 - 0.1, h = y + 0.1 + r() * 0.06, c = [0xb98467, 0xb98a58, 0x9a8a78, 0x7d6a45][kind]; g.use(kind === 2 ? M.cloth : M.plaster, c, 0.75 + r() * 0.3, 0.7).quad([a, y, z + 0.1], [b, y, z + 0.1], [b, h, z + 0.05], [a, h, z + 0.05]).quad([a, h, z + 0.05], [b, h, z + 0.05], [b, h, z - 0.12], [a, h, z - 0.12]) }
+    return
+  }
   for (let i = 0; i < n; i++) {
     if (r() < 0.18) continue
     const px = x - w / 2 + (i + 0.5) * (w / n)
     if (kind === 0) F.pot(g, 0, px, y, z + (r() - 0.5) * 0.08, 0.055 + r() * 0.065, { plant: false, tint: r() < 0.3 ? 0x9fae8c : 0xd89a76 })
-    else if (kind === 1) g.use(M.plaster, r.pick([0xc8975a, 0xb9854a, 0xd6a96c]), 0.8 + r() * 0.3).ball(px, y + 0.045, z + (r() - 0.5) * 0.08, 0.075 + r() * 0.035, { seg: 12, sy: 0.5 + r() * 0.15 })
-    else if (kind === 2) g.use(M.cloth, r.pick([0x8c4a3a, 0xd9c9a4, 0x5f7488, 0xb98a4a, 0x73805a, 0xe6dfcf])).box(px, y, z, w / n - 0.03, 0.09 + r() * 0.16, 0.3, { bevel: 0.02, skip: 'bottom' })
+    else if (kind === 1) F.loaf(g, px, y, z + (r() - 0.5) * 0.08, 0.085 + r() * 0.03)
+    else if (kind === 2) i % 3 === 2 ? F.bolt(g, [px, y + 0.06, z - 0.16], [px, y + 0.06, z + 0.13], 0.06, r.pick(STUFF)) : F.folded(g, px, y, z, w / n - 0.02, 0.27, 2 + floor(r() * 4), STUFF)
     else {
-      g.use(M.reed, 0xd9c08c).lathe([[0.09, 0], [0.13, 0.12], [0.12, 0.13]], { x: px, y, z, seg: 14 })
-      const c = r.pick([0x7d2f2a, 0x6d8a3c, 0xd8a23a, 0x4b2f45, 0xb8b06a])
-      for (let k = 0; k < 9; k++) { const a = k * 2.4, q = 0.09 * Math.sqrt(k / 9); g.use(M.plaster, c, 0.75 + r() * 0.4).ball(px + q * sin(a), y + 0.135 + 0.03 * (1 - q / 0.09), z + q * cos(a), 0.034 + r() * 0.01, { seg: 8 }) }
+      g.use(M.reed, 0xd9c08c, 0.8 + r() * 0.25).lathe([[0.085, 0], [0.12, 0.1], [0.125, 0.115], [0.112, 0.115], [0.1, 0.07]], { x: px, y, z, seg: 10, crease: 0.9 })
+      F.heap(g, px, y + 0.085, z, 0.108, r.pick(SOLD), back ? 9 : 16, back)
     }
   }
 }
@@ -116,7 +123,7 @@ function shop(g, level, o, s) {
       for (const [k, yy] of [[0, 1.15], [1, 1.6]]) {
         g.use(M.planks, 0xa08c76, 0.8, 0.5)
         F.beam(g, [-X + 0.05, yy, -1.32], [X - 0.05, yy, -1.32], 0.3, 0.035, { ends: false })
-        goods(g, 0, 0, yy + 0.02, -1.34, w - 0.3, (v * 5 + k * 0.31) % 1)
+        goods(g, 0, 0, yy + 0.02, -1.34, w - 0.3, (v * 5 + k * 0.31) % 1, true)
       }
       // The boards that close the shop at night are lifted out and lean inside against the side wall, some of them already in use elsewhere
       for (let i = 0; i < 2 + floor(v * 2.9); i++) g.at(e * (X - 0.12 - i * 0.045), 0.02, -0.5 - i * 0.06, PI / 2, () => (g.use(M.planks, s.paint, 0.82 + r2(i) * 0.2), F.board(g, 0, 0, 0, 0.42, h - 0.08, 0.03, 'bottom')), { roll: 0 })
@@ -132,13 +139,10 @@ function shop(g, level, o, s) {
         for (const q of [-1, 1]) F.beam(g, [q * (X - 0.15), a - 0.02, D - 0.1], [q * (X - 0.12), -0.95, 0], 0.045, 0.045)
       })
     } else {
-      g.use(M.cloth, s.cloth)
-      const f = (u, t) => [lerp(-X - 0.15, X + 0.15, u), h + 0.28 - t * 0.5 - 0.09 * sin(t * PI) - 0.03 * sin(u * 11) * t, 0.05 + t * (D + 0.35)]
-      const n = level ? 3 : 10, m = level ? 2 : 5
-      g.surf(n, m, (u, t) => f(u, 1 - t), { uv: (u, t) => [u * w, t * 1.4] }).surf(n, m, (u, t) => f(u, 1 - t), { flip: true, uv: (u, t) => [u * w, t * 1.4] })
-      for (const flip of [false, true]) g.surf(n, 1, (u, t) => { const p = f(u, 1); return [p[0], p[1] - 0.2 * (1 - t) * (0.8 + 0.2 * sin(u * 40)), p[2] - (flip ? 0.003 : 0)] }, { flip, uv: (u, t) => [u * w, t * 0.2] })
+      F.canopy(g, level, -X - 0.15, X + 0.15, [h + 0.28, 0.05], [h - 0.2, D + 0.38], s.cloth, v)
       g.use(M.timber, F.BEAM[0])
       for (const q of [-1, 1]) F.beam(g, [q * (X + 0.1), h - 0.25, D + 0.38], [q * (X + 0.1), h - 0.55, 0], 0.045, 0.045)
+      F.beam(g, [-X - 0.2, h - 0.235, D + 0.38], [X + 0.2, h - 0.235, D + 0.38], 0.045, 0.045)
     }
   })
 }
@@ -200,12 +204,12 @@ const PITCH = 0.38
 /** Roof over x0..x1, z0..z1 (z1 = street side) with walls ending at y. Returns the ridge height. Gable walls are drawn by block(). */
 function roofOver(g, level, r, x0, x1, z0, z1, y, party) {
   const p = r.pitch ?? PITCH, of = r.over ?? 0.42, ob = 0.3, sl = party[0] ? 0 : 0.18, sr = party[1] ? 0 : 0.18, t = 0.05, Y = y + t
-  const X0 = x0 - sl, X1 = x1 + sr, top = r.kind.startsWith('shed'), tile = (...q) => F.pantiles(g, ...q, { level, top }), rear = (...q) => F.pantiles(g, ...q, { level, lite: true, top })
+  const X0 = x0 - sl, X1 = x1 + sr, top = r.kind.startsWith('shed'), tile = (...q) => F.pantiles(g, ...q, { level, top, under: false }), rear = (...q) => F.pantiles(g, ...q, { level, lite: true, top, under: false })
   const verge = (a, b) => {
     // Raw edge of the tiles at a gable: mortar and a board.
     if (level > 1) return
     g.use(M.timber, 0xb39c84, 0.85)
-    F.beam(g, [a[0], a[1] - 0.09, a[2]], [b[0], b[1] - 0.09, b[2]], 0.05, 0.16, { ends: !level })
+    F.beam(g, [a[0], a[1] - 0.09, a[2]], [b[0], b[1] - 0.09, b[2]], 0.05, 0.16, { ends: !level, skip: level ? 't' : '' })
   }
   if (r.kind === 'gx') {
     const zm = (z0 + z1) / 2, H = Y + p * (z1 - zm)
@@ -312,11 +316,14 @@ export function block(g, level, b, s) {
       if (jut) F.jetty(g, level, x0, x1, zf, zf + jut, y, { struts: f.struts })
       zf += jut
       const y1 = y + f.h, H = last && flat ? y1 + (b.roof.parapet ?? 0.8) : y1, D = zf - z0
-      const rr = level || f.skin.mat === M.planks ? 0 : 0.035, r = [party[0] ? 0 : rr, party[1] ? 0 : rr]
+      const rr = level > 1 || f.skin.mat === M.planks ? 0 : 0.055 // corners worn round
       const tops = last && !flat ? gableLine(b.roof, x0, x1, z0, zf, y1) : {}
       const face = (key, len, skin, top) => {
         const list = f.open[key]
-        F.facade(g, level, len, y, H, list.filter((o) => !o.none), skin, { top, inset: rr, reveal: skin.mat === M.planks ? 0.08 : 0.24 })
+        const signs = f.marks?.[key]
+        F.facade(g, level, len, y, H, list.filter((o) => !o.none).concat(level || !signs ? [] : signs.holes), skin, { top, inset: rr, reveal: skin.mat === M.planks ? 0.08 : 0.3 })
+        if (signs) dress(g, level, signs)
+        if (b.pipe && key === 'back' && level < 2) pipe(g, level, b.pipe < 0 ? 0.42 : len - 0.42, i ? y : 0.25, H - (last ? 0.12 : 0))
         if (level < 3) for (const o of list) g.at(0, o.sill === 0 || o.none || o.k === 'B' ? 0 : 0, 0, () => (o.none || o.k === 'B' ? g.at(0, y, 0, () => o.fill(g, level, { ...o, y: o.none ? 0 : o.y - y }, s)) : o.fill(g, level, o, s)))
         if (rr) F.corner(g, len, 0, y, top && last ? H + 0.001 : H, [0, 1], [1, 0], rr, skin, level)
       }
@@ -329,12 +336,20 @@ export function block(g, level, b, s) {
         // Footing of rough stone, seen where the lane falls away.
         const foot = b.foot ?? [M.rubble, 0xf0e4d4]
         g.use(...foot)
-        const e = level ? 0.02 : 0.045, ring = [[x0 - (party[0] ? 0 : e), zf + e], [x1 + (party[1] ? 0 : e), zf + e], [x1 + (party[1] ? 0 : e), z0 - e], [x0 - (party[0] ? 0 : e), z0 - e]]
+        const e = level ? 0.02 : 0.045, ragged = level < 2 && /plaster/.test(names[(f.skin.mat ?? 0) & 63]) && b.hung, ring = [[x0 - (party[0] ? 0 : e), zf + e], [x1 + (party[1] ? 0 : e), zf + e], [x1 + (party[1] ? 0 : e), z0 - e], [x0 - (party[0] ? 0 : e), z0 - e]]
         for (let k = 0; k < 4; k++) {
-          const p = ring[k], q = ring[(k + 1) % 4]
-          g.quad([p[0], -FOOT, p[1]], [q[0], -FOOT, q[1]], [q[0], 0.012, q[1]], [p[0], 0.012, p[1]])
+          const p = ring[k], q = ring[(k + 1) % 4], L = hypot(q[0] - p[0], q[1] - p[1]), key = ['front', 'right', 'back', 'left'][k]
+          if (!ragged) {
+            g.quad([p[0], -FOOT, p[1]], [q[0], -FOOT, q[1]], [q[0], 0.012, q[1]], [p[0], 0.012, p[1]])
+            continue
+          }
+          // The render ends in a ragged edge above the footing, further up where the damp has got into it. Not at doors.
+          const n = max(1, round(L / (level ? 1.3 : 0.65))), shy = [...f.open[key].filter((o) => o.y < 0.4 || o.none), ...b.hung[key].map((x) => ({ x, w: 1.4 }))]
+          const top = (i) => { const x = (i / n) * L; return i === 0 || i === n || shy.some((o) => abs(o.x - x) < o.w / 2 + 0.75) ? 0.014 : 0.014 + 0.36 * max(0, 0.4 + 0.5 * sin(x * 1.1 + k * 2 + w * 3) + 0.4 * sin(x * 2.9 + d * 5 + k)) ** 1.5 }
+          g.poly([[p[0], -FOOT, p[1]], [q[0], -FOOT, q[1]], ...Array.from({ length: n + 1 }, (_, i) => { const t = 1 - i / n; return [lerp(p[0], q[0], t), top(n - i), lerp(p[1], q[1], t)] })])
+          if (!level) for (let i = 0; i < n; i++) if (top(i) + top(i + 1) > 0.05) { const a = i / n, c = (i + 1) / n, N = [(q[1] - p[1]) / L, (p[0] - q[0]) / L], at = (t, o) => [lerp(p[0], q[0], t) - N[0] * -o, 0, lerp(p[1], q[1], t) - N[1] * -o]; const A = at(a, 0), B = at(c, 0), C = at(c, -e - 0.01), E = at(a, -e - 0.01); g.quad([A[0], top(i), A[2]], [B[0], top(i + 1), B[2]], [C[0], top(i + 1) + 0.02, C[2]], [E[0], top(i) + 0.02, E[2]]) }
         }
-        if (!level) g.prism(ring, 0, 0.012, { sides: false })
+        if (!level && !ragged) g.prism(ring, 0, 0.012, { sides: false })
       }
       if (f.band && level < 2) g.at(x0, 0, zf, () => F.dentil(g, 0, w, y1 - 0.13, level))
       if (last && cornice === 'dentil' && level < 2 && !flat) {
@@ -346,13 +361,13 @@ export function block(g, level, b, s) {
         for (const q of f.laces) {
           g.use(M.timber, F.BEAM[1], 0.95)
           const cut = f.open.front.filter((o) => o.y < y + q + 0.1 && F.topOf(o) > y + q - 0.1).sort((p, o) => p.x - o.x)
-          let a = x0
+          let a = x0 + rr
           for (const o of [...cut, null]) {
-            const e = o ? x0 + o.x - o.w / 2 - 0.05 : x1
+            const e = o ? x0 + o.x - o.w / 2 - 0.05 : x1 - rr
             if (e - a > 0.3) F.beam(g, [a, y + q, zf + 0.004], [e, y + q, zf + 0.004], 0.03, 0.13, { ends: false, skip: 'l' })
             if (o) a = x0 + o.x + o.w / 2 + 0.05
           }
-          for (const [px, sgn] of [[x1, 1], [x0, -1]]) if (!party[sgn > 0 ? 1 : 0]) F.beam(g, [px + sgn * 0.004, y + q, z0], [px + sgn * 0.004, y + q, zf], 0.03, 0.13, { ends: false })
+          for (const [px, sgn] of [[x1, 1], [x0, -1]]) if (!party[sgn > 0 ? 1 : 0]) F.beam(g, [px + sgn * 0.004, y + q, z0 + rr], [px + sgn * 0.004, y + q, zf - rr], 0.03, 0.13, { ends: false })
         }
       }
       y = y1
@@ -361,6 +376,41 @@ export function block(g, level, b, s) {
     else roofOver(g, level, b.roof, x0, x1, z0, zf, y, party)
   })
   return g
+}
+/** What age has done to each wall and roof (age.js), and the small windows that people broke through blind walls once the neighbour's roof was lower. */
+function wear(spec, blocks, back, own) {
+  const plain = /church|shed/.test(spec.kind)
+  for (const b of blocks) {
+    const party = b.party ?? [false, false], x0 = -b.w / 2, z0 = -b.d, wall = { back: true, pipe: own() < 0.4 ? (own() < 0.5 ? -1 : 1) : 0 }
+    let y = 0, zf = 0
+    b.floors.forEach((f, i) => {
+      zf += f.jut ?? 0
+      const last = i === b.floors.length - 1, D = b.d + zf, y1 = y + f.h, tops = last && b.roof.kind !== 'flat' ? gableLine(b.roof, x0, b.w / 2, z0, zf, y1) : {}
+      f.marks = {}
+      for (const [key, len] of [['front', b.w], ['right', D], ['back', b.w], ['left', D]]) {
+        const blind = (key === 'left' && party[0]) || (key === 'right' && party[1]), skin = key === 'front' || ((key === 'right' || key === 'left') && !blind) ? f.skin : f.side ?? f.skin, open = f.open[key], line = tops[key] ?? null
+        const add = (k, x, yy, o = {}) => { const t = { k, ...T[k], ...o }; if (x > t.w && x < len - t.w && open.every((q) => abs(q.x - x) > (q.w + t.w) / 2 + 0.3 || q.y > yy + t.h + 0.2 || q.y + q.h < yy - 0.2)) open.push({ ...t, x, y: yy, v: own() }) }
+        if (!plain && blind && !f.room && own() < (i ? 0.62 : 0.25)) for (let n = 0; n < (i && own() < 0.4 ? 2 : 1); n++) add(own() < 0.6 ? 'o' : 'i', len * (0.2 + own() * 0.6), y + 1.6 + own() * 0.3)
+        if (!plain && line && line.length > 2 && key !== 'front' && own() < 0.6) { const w = 0.3 + own() * 0.12, h = 0.34 + own() * 0.16, top = line[1][1]; if (top - y1 > 1.05) add('o', len / 2 + (own() - 0.5) * 0.9, y1 + (top - y1) * 0.36 - 0.1, { w, h }) }
+        const hung = back.filter(([px, pz, a]) => (key === 'back' ? abs(abs(a) - PI) < 0.1 : key === 'right' ? abs(a - PI / 2) < 0.1 : key === 'left' && abs(a + PI / 2) < 0.1)).map(([px, pz]) => (key === 'back' ? (b.x ?? 0) + b.w / 2 - px : key === 'right' ? (b.z ?? 0) - pz : pz - (b.z ?? 0) + b.d))
+        if (!i) (b.hung ??= {})[key] = hung
+        if (plain && spec.kind === 'church') continue
+        f.marks[key] = marks(own, { len, y, h: f.h, line, skin, open, hung, front: key === 'front', party: blind, floor: !last && (key === 'left' || key === 'right') && !f.band && spec.kind !== 'shed', gable: !!line && line.length > 2 && (key !== 'front' || b.roof.kind === 'gz') })
+        if (key === 'back' && wall.pipe) { const at = wall.pipe < 0 ? 0.42 : len - 0.42; if ([...open, ...f.marks.back.holes, ...hung.map((x) => ({ x, w: 1.4 }))].some((o) => abs(o.x - at) < o.w / 2 + 0.45)) wall.pipe = 0; f.marks.back.patches = f.marks.back.patches.filter((q) => q.p.every(([x]) => abs(x - at) > 0.15)) }
+      }
+      y = y1
+    })
+    b.pipe = !plain && b.roof.kind !== 'flat' ? wall.pipe : 0
+    b.smoke = b.roof.kind === 'gx' || b.roof.kind === 'shed' ? { hole: !plain && b.w < 9 && own() < 0.45 ? [(own() - 0.5) * b.w * 0.6, 0.35 + own() * 0.3] : null, grass: Array.from({ length: own() < 0.7 ? 3 + ((own() * 7) | 0) : 0 }, () => [own() - 0.5, own()]) } : null
+  }
+}
+/** Smoke hole and weeds on a roof whose ridge runs along x. */
+function roofLife(g, level, b) {
+  const { x = 0, z = 0, w, d, roof, floors, jut, smoke } = b, H = floors.reduce((a, f) => a + f.h, 0) + 0.05, shed = roof.kind === 'shed', p = roof.pitch ?? (shed ? 0.3 : PITCH), D = d + jut, half = shed ? D : D / 2
+  // Height of the tiles at a depth t behind the front eave, as a share of the whole depth
+  const at = (t) => H + p * (shed || t < 0.5 ? t * D : (1 - t) * D)
+  if (smoke.hole) { const [u, t] = smoke.hole, back = !shed, k = back ? 0.5 + t * 0.5 : t; g.at(x + u, at(k), z + jut - k * D, back ? PI : 0, () => smokeHole(g, level, 0, 0, 0, p)) }
+  if (!level) for (const [u, t] of smoke.grass) { const k = t < 0.5 ? 0.01 + t * 0.06 : t < 0.8 ? (shed ? t : 0.485 + (t - 0.65) * 0.1) : t - 0.3; tuft(g, x + u * w * 0.9, at(k) + 0.045, z + jut - k * D, 0.12 + ((t * 7) % 1) * 0.16) }
 }
 const shade = (t = 0xffffff, k) => [16, 8, 0].reduce((s, b) => s | (round(((t >> b) & 255) * k) << b), 0)
 /** Wall tops under the roof, in each facade's own coordinates. */
@@ -385,8 +435,9 @@ const roofTop = (b) => {
 export function house(spec) {
   const rnd = random(hash(spec.name)), s = {
     paint: spec.paint ?? rnd.pick(rnd.chance(0.4) ? F.PAINT : F.WOOD), wood: spec.wood ?? rnd.pick(F.WOOD), door: spec.door ?? rnd.pick([...F.WOOD, ...F.PAINT.slice(0, 3)]),
-    cloth: spec.cloth ?? rnd.pick([0xb5563f, 0xd8c8a2, 0x6d8296, 0xc79a52, 0xe5ddca, 0x7f8a62]), frame: spec.frame ?? 'timber',
+    cloth: spec.cloth ?? rnd.pick([0xb0705a, 0xd3c6a6, 0x82909a, 0xbfa477, 0xdcd4c2, 0x93967a]), frame: spec.frame ?? 'timber',
   }
+  const own = random(hash(spec.name + ' age')) // for everything the layout does not know of
   const back = [] // doors at the sides and the back that lead out of the plot: the layout puts them in where the ground allows it
   const all = spec.blocks ?? [spec]
   const outer = all.some((b) => b.yaw) || !all.length ? null : [min(...all.map((b) => (b.x ?? 0) - b.w / 2)), max(...all.map((b) => (b.x ?? 0) + b.w / 2)), min(...all.map((b) => (b.z ?? 0) - b.d))]
@@ -418,6 +469,7 @@ export function house(spec) {
     })
     return { ...b, floors, jut }
   })
+  if (spec.kind !== 'part') wear(spec, blocks, back, own)
   const solids = blocks.length ? [] : spec.boxes
   const extents = blocks.length ? blocks.reduce((e, b) => {
     const { x = 0, z = 0 } = b
@@ -427,17 +479,23 @@ export function house(spec) {
   const H = max(...blocks.map(roofTop), ...solids.map((b) => b.h)), eave = max(...solids.map((b) => b.h), ...blocks.map((b) => b.floors.reduce((a, f) => a + f.h, 0)))
   const amp = spec.lean ?? 0.025, ph = [rnd() * 9, rnd() * 9, rnd() * 9, rnd() * 9], sag = spec.sag ?? 0.05 + rnd() * 0.09
   const W = spec.w ?? extents[1] - extents[0]
+  // Nothing stays plumb for two hundred years. Every wing settles in its own way; whatever is added to the house goes with the first of them.
+  const roofs = (blocks.length ? blocks : [{ x: 0, z: 0, w: W, d: spec.d, roof: {}, floors: [{ h: eave }] }]).map((b) => ({ x: b.x ?? 0, z: b.z ?? 0, w: b.w, d: b.d, kind: b.roof.kind, eave: b.floors.reduce((a, f) => a + f.h, 0), top: b.floors.length && blocks.length ? roofTop(b) : H }))
+  const settle = spec.kind === 'part' ? null : settling(own, { amp, ph, sag, W, D: -extents[2], party: (blocks[0]?.party ?? []).some(Boolean), calm: spec.sag === 0 ? 0.4 : 1 })
   const build = (level) => (g) => {
-    for (const b of blocks) block(g, level, b, s)
-    spec.extra?.(g, level, s, { ...ctx })
-    // Nothing stays plumb for two hundred years.
-    const p = g.b.pos
-    for (let i = 0; i < p.length; i += 3) {
-      const [x, y, z] = [p[i], p[i + 1], p[i + 2]], k = clamp(y / 6, 0, 1.5)
-      p[i] += amp * k * sin(y * 0.55 + z * 0.3 + ph[0]) * (blocks[0]?.party ? 0.4 : 1)
-      p[i + 2] += amp * k * sin(x * 0.7 + y * 0.8 + ph[1])
-      if (y > 0.5) p[i + 1] += 0.012 * sin(x * 1.3 + ph[2]) * k + (y > eave * 0.93 ? -sag * (1 - min(1, ((2 * x) / W) ** 2)) * clamp((y - eave * 0.93) / 1.2, 0, 1) + 0.018 * sin(x * 2.1 + z * 1.7 + ph[3]) : 0)
+    if (!settle) { for (const b of blocks) block(g, level, b, s); return void spec.extra?.(g, level, s, { ...ctx }) }
+    const all = g.b
+    const piece = (D, fn) => {
+      const b = (g.b = new all.constructor()), first = all.pos.length / 3
+      fn()
+      if (level < 2) split(relax(b, level ? 6.5 : 2.1), level ? 6.5 : 2.1)
+      bend(b, D)
+      for (const k of ['pos', 'nor', 'uv', 'col', 'mat']) for (const v of b[k]) all[k].push(v)
+      for (const i of b.idx) all.idx.push(first + i)
     }
+    blocks.forEach((b, i) => piece(settle(roofs[i]), () => (block(g, level, b, s), b.smoke && level < 2 && roofLife(g, level, b))))
+    if (spec.extra) piece(settle(roofs[0]), () => spec.extra(g, level, s, { ...ctx }))
+    g.b = all
   }
   const ctx = { rnd, blocks, eave, H }
   const [n0, n1, n2] = spec.fars ?? [24, 105, 420]

@@ -3,7 +3,7 @@ import { PI, DEG, abs, min, max, sin, cos, hypot, clamp, mix, smooth, smin, smax
 import { grown } from './animals-rig.mjs'
 import { quadruped, rows, eye, slit, sideOf } from './animals-quad.mjs'
 import { hex, mix3, scale3 } from './animals-paint.mjs'
-import { lay, curve, beside, brush, plumeTail, hoofed, tones, scaled } from './animals-hair.mjs'
+import { lay, curve, beside, brush, plumeTail, hoofed, ribs, tones, scaled } from './animals-hair.mjs'
 import { F } from '../../kit/figures/materials.js'
 
 // ---- donkey, 1.12 m at the withers. Sections read off a side view: withers, back, croup, dock; chest under the elbows; belly rising to the flank.
@@ -58,7 +58,7 @@ export const donkeySpec = {
     // shoulder blade with its muscles, triceps, point of the hip, breast muscles, upright mane
     { name: 'shoulder', chart: 'trunk', owns: () => false, field: loft(rows([[0.42, 1.0, 0.3, 0.97, 0.03, 0.09], [0.5, 0.92, 0.33, 0.85, 0.042, 0.105], [0.565, 0.8, 0.36, 0.76, 0.046, 0.112], [0.565, 0.72, 0.4, 0.7, 0.04, 0.112]])), k: 0.08, bones: () => ({ scapula: 0.75, chest: 0.25 }) },
     { name: 'breast', chart: 'trunk', owns: () => false, field: egg([0.56, 0.745, 0.055], [0.06, 0.075, 0.055]), k: 0.05, bones: () => ({ chest: 0.7, humerus: 0.3 }) },
-    { name: 'point of hip', chart: 'trunk', owns: () => false, field: egg([-0.2, 1.035, 0.15], [0.055, 0.04, 0.035], 0.4), k: 0.07, bones: () => ({ hips: 1 }) },
+    { name: 'point of hip', chart: 'trunk', owns: () => false, field: egg([-0.2, 1.035, 0.15], [0.055, 0.04, 0.035], 0.4), k: 0.115, bones: () => ({ hips: 1 }) },
     { name: 'mane', chart: 'mane', density: 0.9, field: loft(rows([[0.42, 1.128, 0.45, 1.09, 0.012, 0, 0.2], [0.485, 1.18, 0.515, 1.115, 0.013, 0, 0.2], [0.575, 1.235, 0.605, 1.16, 0.013, 0, 0.2], [0.69, 1.303, 0.725, 1.225, 0.013, 0, 0.2], [0.805, 1.362, 0.83, 1.285, 0.013, 0, 0.2], [0.9, 1.4, 0.91, 1.325, 0.014, 0, 0.2], [0.965, 1.398, 0.95, 1.33, 0.016, 0, 0.2]]), { n: 40, caps: [0.3, 0.6] }), k: 0.01, soft: 0.006, bones: (x, f) => { const q = smooth(0.48, 0.62, f), a = smooth(0.66, 0.78, f), b = smooth(0.8, 0.9, f), c = smooth(0.9, 0.96, f); return { chest: 1 - q, neck1: q * (1 - a), neck2: a * (1 - b), neck3: b * (1 - c), head: c } } },
   ],
 }
@@ -72,11 +72,11 @@ export function donkey({ mule = false } = {}) {
     d = max(d, 0.0005 - y)
     return d
   }
-  const grey = hex(mule ? '#4a3527' : '#7a746d'), dun = hex(mule ? '#5e4029' : '#7d7161'), pale = hex(mule ? '#a88a66' : '#cdc3b2'), dark = hex('#3a312b'), muzzleDark = hex('#4a433e'), skin = hex('#55493f'), hoof = hex('#48413b'), mane = hex('#40362f'), dust = hex('#b09a7c')
+  const grey = hex(mule ? '#463629' : '#7a746d'), dun = hex(mule ? '#58432f' : '#7d7161'), pale = hex(mule ? '#a08a6e' : '#cdc3b2'), dark = hex('#3a312b'), muzzleDark = hex('#4a433e'), skin = hex('#55493f'), hoof = hex('#48413b'), mane = hex('#40362f'), dust = hex('#b09a7c')
   const noseLine = (s) => smooth(0.33, 0.38, s)
   const paint = (x, f, y, label) => {
     const part = label.replace(/[+-]$/, ''), R = Q.regions(x, f, y), n1 = fbm(x * 5, f * 5, y * 5, 3), n2 = fbm(x * 21 + 7, f * 21, y * 21, 2), n3 = noise(x * 90, f * 60, y * 90)
-    let c = scale3(mix3(grey, dun, clamp(0.45 + n1 * 0.9)), 1 + n2 * 0.09 + n3 * 0.03), rough = 0.86, hair = 1, amp = 1, h = 0
+    let c = scale3(mix3(grey, dun, clamp(0.45 + n1 * 0.9)), 1 + n2 * 0.09 + n3 * 0.03), rough = 0.86, hair = 1, amp = 1, h = R.trunk * ribs(f, y, { a: -0.24, b: 0.28, low: 0.62, high: 1.0, step: 0.047, deep: 0.0005 })
     const leg = R.fore + R.hind, body = R.trunk + R.neck + leg, low = smooth(0.62, 0.5, y)
     if (part === 'ear') {
       const l = clamp((y - 1.33) / 0.24)
@@ -98,7 +98,7 @@ export function donkey({ mule = false } = {}) {
     if (mule) c = mix3(c, scale3(dark, 0.7), leg * smooth(0.5, 0.3, y) * 0.75)
     // saddle marks: rubbed hair grown back white
     const rub = smooth(0.055, 0.0, hypot(f - 0.2, (x - 0.12) * 0.8)) * smooth(1.0, 1.03, y)
-    c = mix3(c, pale, clamp(rub * (0.6 + n2 * 1.6)) * 0.4)
+    c = mix3(c, pale, smooth(0.3, 0.9, rub + n2 * 1.3) * rub * 0.22)
     if (leg > 0.3) {
       const ring = smooth(0.25, 0.75, sin(y * 105 + noise(x * 40, y * 12, 3) * 2.2)) * smooth(0.3, 0.42, y) * smooth(0.6, 0.5, y)
       c = mix3(c, dark, ring * 0.15 * (1 - inner) * leg)
@@ -111,7 +111,7 @@ export function donkey({ mule = false } = {}) {
     }
     if (R.head > 0.01) {
       const [s, v] = toHead(f, y), k = R.head, m = noseLine(s + v * 0.35 + n1 * 0.03), e = hypot(s - 0.17, (v + 0.05) * 1.15), side = smooth(0.03, 0.05, x)
-      c = mix3(c, pale, max(m * 0.9 * (mule ? smooth(0.46, 0.43, s) : 1), smooth(0.066, 0.034, e) * side * (mule ? 0.25 : 0.7)) * k)
+      c = mix3(c, pale, max(m * 0.9 * (mule ? smooth(0.46, 0.43, s) : 1), smooth(0.066, 0.034, e) * side * (mule ? 0.16 : 0.36)) * k)
       const lids = smooth(0.036, 0.026, hypot((s - 0.17) * 0.95, (v + 0.047) * 1.45)) * side
       c = mix3(c, skin, lids * 0.92 * k)
       const lip = smooth(0.452, 0.478, s - 0.25 * max(v + 0.07, 0)), nos = smooth(0.034, 0.014, hypot(s - 0.448, (v + 0.04) * 1.3)) * smooth(0.02, 0.035, x), line = 0.8 * smooth(0.004, 0.001, abs(v - mouthD(s))) * smooth(0.36, 0.385, s), bare = clamp(max(lip * 0.75, nos, line)) * k
@@ -141,7 +141,7 @@ export function donkey({ mule = false } = {}) {
     paint, flow, extras, hair: { fine: 0.1, lock: 0.055, relief: 0.13, L: 7 },
     mouthPoint: Q.fromHead(0.488, -0.07).map((v) => v * (mule ? 1.2 : 1)),
     eye: { ...eyeD.ball, kind: 0, frame: Q.fromHead, turn: headD.turn },
-    roles: [mule ? 'mule' : 'donkey'], dyes: { coat: mule ? ['#ffffff', '#fff0dc', '#d8c4b4', '#ffe2c4', '#b8aaa2'] : ['#ffffff', '#f2e6d8', '#e3d8cf', '#d6c8b8', '#b4a294', '#fff4e4', '#cfc8c2'] }, Q,
+    roles: [mule ? 'mule' : 'donkey'], dyes: { coat: mule ? ['#ffffff', '#f4e8da', '#cfc2b8', '#eedcc8', '#b0a6a0'] : ['#ffffff', '#f2e6d8', '#e3d8cf', '#d6c8b8', '#b4a294', '#fff4e4', '#cfc8c2'] }, Q,
   }
 }
 
@@ -187,15 +187,15 @@ export const horseSpec = {
   more: () => [
     { name: 'shoulder', chart: 'trunk', owns: () => false, field: loft(rows([[0.52, 1.3, 0.38, 1.26, 0.035, 0.115], [0.61, 1.18, 0.4, 1.1, 0.05, 0.135], [0.68, 1.02, 0.44, 0.97, 0.055, 0.143], [0.675, 0.91, 0.49, 0.88, 0.048, 0.143]])), k: 0.1, bones: () => ({ scapula: 0.75, chest: 0.25 }) },
     { name: 'breast', chart: 'trunk', owns: () => false, field: egg([0.68, 0.95, 0.075], [0.07, 0.095, 0.068]), k: 0.06, bones: () => ({ chest: 0.7, humerus: 0.3 }) },
-    { name: 'point of hip', chart: 'trunk', owns: () => false, field: egg([-0.28, 1.31, 0.165], [0.075, 0.055, 0.04], 0.4), k: 0.12, bones: () => ({ hips: 1 }) },
+    { name: 'point of hip', chart: 'trunk', owns: () => false, field: egg([-0.28, 1.31, 0.165], [0.075, 0.055, 0.04], 0.4), k: 0.17, bones: () => ({ hips: 1 }) },
   ],
 }
 export function horse({ grey = false } = {}) {
   const Q = quadruped(horseSpec), { toHead } = Q, finish = (x, f, y, d) => max(d, 0.0005 - y)
-  const bay = hex('#552d19'), bay2 = hex('#6f4224'), black = hex('#1a1513'), white = hex('#d6d0c6'), skin = hex('#2c2623'), hoof = hex('#3b342e'), dust = hex('#a08a6c'), light = hex('#c9c6c0'), steel = hex('#77767a')
+  const bay = hex('#4b2f21'), bay2 = hex('#644632'), black = hex('#1a1513'), white = hex('#d6d0c6'), skin = hex('#2c2623'), hoof = hex('#3b342e'), dust = hex('#a08a6c'), light = hex('#c9c6c0'), steel = hex('#77767a')
   const paint = (x, f, y, label) => {
     const part = label.replace(/[+-]$/, ''), R = Q.regions(x, f, y), [n1, n2, n3] = tones(x, f, y, 0.8), leg = R.fore + R.hind, [s, v] = toHead(f, y)
-    let c, rough = 0.6, hair = 1, amp = 1, h = 0
+    let c, rough = 0.68, hair = 1, amp = 1, h = R.trunk * 0.6 * ribs(f, y, { a: -0.3, b: 0.32, low: 0.84, high: 1.3 })
     const points = max(leg * smooth(0.72, 0.48, y + n1 * 0.12), R.tail)
     if (grey) {
       // dapples: pale discs in a darker net, strongest on the barrel and the haunch
@@ -212,7 +212,7 @@ export function horse({ grey = false } = {}) {
       if (f < 0) c = mix3(c, white, smooth(0.27, 0.23, y + n1 * 0.05) * leg)
     }
     const belly = R.trunk * smooth(0.86, 0.76, y + n1 * 0.05)
-    c = mix3(c, grey ? light : hex('#96683e'), belly * 0.4)
+    c = mix3(c, grey ? light : hex('#8a6b4c'), belly * 0.4)
     if (part === 'ear') { if (label.endsWith('+')) { c = mix3(c, grey ? steel : hex('#5a4030'), 0.7); hair = 1.8; amp = 1.3 } return { c: mix3(c, black, smooth(2.03, 2.07, y) * 0.85), rough: 0.75, hair, amp, h } }
     if (part === 'tail') return { c: grey ? mix3(steel, light, 0.5) : black, rough, hair: 2, amp: 1.3, h }
     if (R.head > 0.01) {
@@ -249,7 +249,7 @@ export function horse({ grey = false } = {}) {
     id: grey ? 'horse-grey' : 'horse', rig: 'horse', sk: Q.sk, parts: Q.parts, finish, height: 1.45, cell: 0.0045, box: [[0.34, -0.93, -0.01], [0.34, 1.43, 2.14]], material: grey ? 'horse-grey' : 'horse', soft: 0.024, spread: 0.014,
     importance: (x, f, y) => { const [s, v] = toHead(f, y); return s > -0.03 && f > 0.95 ? (hypot(s - 0.193, v + 0.05) < 0.055 && x > 0.05 ? 50 : s > 0.42 ? 13 : 7) : y < 0.62 ? 3 : 1 },
     paint, flow: lay(Q, { haunch: -0.15, shoulder: 0.4, size: 1.3 }), extras, hair: { fine: 0.075, lock: 0.04, relief: 0.1, L: 6 }, mouthPoint: Q.fromHead(0.578, -0.075), eye: { ...eyeH.ball, kind: 0, frame: Q.fromHead, turn: headH.turn },
-    roles: ['horse'], dyes: { coat: grey ? ['#ffffff', '#e8e4de', '#d5cfc8'] : ['#ffffff', '#e8c8b0', '#b89a8a', '#ffdcb8', '#a08e84'] }, Q,
+    roles: ['horse'], dyes: { coat: grey ? ['#ffffff', '#e8e4de', '#d5cfc8'] : ['#ffffff', '#dccabc', '#b4a298', '#f2dfca', '#988c86'] }, Q,
   }
 }
 /** Net between cells in space, 0 on the net. */

@@ -12,19 +12,15 @@ import {
   positionGeometry, positionWorld, sin, smoothstep, sqrt, step, storage, texture, uint, uniform, uniformArray, vec2, vec3, vec4,
 } from 'three/tsl'
 import { SHADOW_BIAS, bump, lit, motion, noise, restlessOut, u, shared } from '../engine/shading.js'
-import { velocityOut } from '../engine/archmat.js'
+import { noiseMap, velocityOut } from '../engine/archmat.js'
 import { groveMap } from './ground.js'
+import { waving } from './grass.js'
 import { stamp } from './stamp.js'
+import { LEISURE, json, picture, read, streamed } from '../engine/files.js'
 
 const CELL = 64, TILE = 2048, SPAN = 16384, MIN = -8192, DYNAMIC = 64000, BLOCK = 64, OVERLAP = 0.16, CLUMP = 128
 const { PI } = Math
 
-export async function unpack(url) {
-  const r = await fetch(url)
-  if (!r.ok || r.headers.get('content-type')?.includes('html')) throw new Error(url + ' ' + r.status)
-  const raw = await r.arrayBuffer(), b = new Uint8Array(raw)
-  return b[0] === 31 && b[1] === 139 ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw
-}
 /** Names used by m.extra('trees', …) in the monuments. */
 const ALIAS = { laurel: 'bay', plum: 'fruit', apple: 'fruit', pine: 'stonepine', aleppo: 'pine' }
 const hash = (a, b, c = 0) => {
@@ -33,8 +29,8 @@ const hash = (a, b, c = 0) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-/** Array texture from sheets, one sheet per mip level. */
-async function loadSheets(renderer, base, name, info, srgb) {
+/** Array texture from sheets, one sheet per mip level. The first `later` levels come afterwards, with sharpen(); until then they are blown up from the next one. */
+async function loadSheets(renderer, name, info, srgb, later = 0) {
   const { size, cols, layers, levels } = info
   const rt = new THREE.RenderTarget(size, size, { depth: layers, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter })
   const t = rt.texture
@@ -44,33 +40,38 @@ async function loadSheets(renderer, base, name, info, srgb) {
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
   renderer.initRenderTarget(rt)
   const gpu = renderer.backend.get(t).texture, { queue } = renderer.backend.device
-  await Promise.all(Array.from({ length: levels }, async (_, l) => {
-    const r = await fetch(`${base}${name}${l}.webp`), s = size >> l
-    const source = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+  const put = async (l, from = l, rank = 0) => {
+    const s = size >> l, options = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, b = await picture(`tex/plants/${name}${from}.webp`, rank)
+    const source = await createImageBitmap(b, from === l ? options : { ...options, resizeWidth: cols * s, resizeHeight: Math.ceil(layers / cols) * s })
     for (let k = 0; k < layers; k++)
       queue.copyExternalImageToTexture({ source, origin: { x: (k % cols) * s, y: Math.floor(k / cols) * s } }, { texture: gpu, mipLevel: l, origin: { x: 0, y: 0, z: k }, premultipliedAlpha: false }, [s, s])
     source.close()
-  }))
+  }
+  await Promise.all(Array.from({ length: levels }, (_, l) => put(l, Math.max(l, later))))
+  // From coarse to fine; one that fails stays as it is
+  if (later) sharpeners.push(async () => { for (let l = later - 1; l >= 0; l--) await put(l, l, LEISURE + 0.1).catch((e) => console.warn('Later: ' + e.message)) })
   return texture(t)
 }
+const sharpeners = []
+/** The sharp pictures of leaves and distant trees, for the streamed city. */
+export const sharpenPlants = () => sharpeners.splice(0).forEach((f) => f())
 
 export class Plants {
   static async load(world, report = () => {}) {
-    const dir = world.base + 'tex/plants/'
     // Meshes and their index must come from the same build. While the plants are being rebuilt they may not: wait, or do without.
     let head, raw
     for (let tries = 0; ; tries++) {
-      ;[head, raw] = await Promise.all([fetch(dir + 'plants.json', { cache: 'no-cache' }).then((r) => r.json()), unpack(dir + 'plants.bin')]).catch(() => [])
+      ;[head, raw] = await Promise.all([json('tex/plants/plants.json'), read('tex/plants/plants.bin')]).catch(() => [])
       if (raw && head.stamp === stamp(raw)) break
       if (tries === 4) throw new Error('plants.json and plants.bin do not belong together; run node tools/plants/build.mjs')
       await new Promise((ok) => setTimeout(ok, 1500))
     }
     const [twigA, twigN, farA, farN, plots, points, wild] = await Promise.all([
-      loadSheets(world.renderer, dir, 'twig_a', head.twig, true), loadSheets(world.renderer, dir, 'twig_n', head.twig, false),
-      loadSheets(world.renderer, dir, 'far_a', head.far, true), loadSheets(world.renderer, dir, 'far_n', head.far, false),
-      world.query.has('basin') ? null : fetch(world.base + 'data/plots.json').then((r) => r.json()).catch(() => null),
-      world.query.has('basin') ? null : unpack(world.base + 'data/plots.bin').catch(() => null),
-      world.query.has('basin') ? null : unpack(dir + 'wild.bin').catch(() => null),
+      loadSheets(world.renderer, 'twig_a', head.twig, true, streamed() ? 1 : 0), loadSheets(world.renderer, 'twig_n', head.twig, false, streamed() ? 1 : 0),
+      loadSheets(world.renderer, 'far_a', head.far, true, streamed() ? 2 : 0), loadSheets(world.renderer, 'far_n', head.far, false, streamed() ? 2 : 0),
+      world.query.has('basin') ? null : json('data/plots.json').catch(() => null),
+      world.query.has('basin') ? null : read('data/plots.bin').catch(() => null),
+      world.query.has('basin') ? null : read('tex/plants/wild.bin').catch(() => null),
     ])
     report('Plants', 0.6)
     return new Plants(world, { head, raw, maps: { twigA, twigN, farA, farN }, plots, points, wild })
@@ -278,8 +279,16 @@ export class Plants {
   /** Leaves of one tree share a tone, no two trees quite the same one. */
   tone(seed) {
     const a = fract(seed.mul(7.13)), b = fract(seed.mul(17.7)), dry = smoothstep(0.9, 1, fract(seed.mul(29.3)))
-    return mix(vec3(0.84, 0.88, 0.86), vec3(1.16, 1.1, 0.98), a).mul(b.mul(0.26).add(0.87)).mul(mix(vec3(1), vec3(1.25, 1.04, 0.75), dry))
+    return mix(vec3(0.8, 0.82, 0.84), vec3(1.14, 1.04, 0.98), a).mul(b.mul(0.3).add(0.82)).mul(mix(vec3(1), vec3(1.25, 1.04, 0.75), dry))
   }
+
+  /** Colour of leaves out of the picture: a little greyer and more olive than the scans, each leaf (own: noise 0..1, twice) with a tone of its own; light that has already passed through others is greener and warmer. */
+  leaf(rgb, tone, own, shade) {
+    const c = mix(vec3(rgb.dot(vec3(0.3, 0.55, 0.15))), rgb, 0.84).mul(vec3(1.02, 0.95, 0.96))
+    return c.mul(tone).mul(own.x.mul(0.7).add(0.65)).mul(mix(vec3(0.94, 1.02, 0.94), vec3(1.1, 0.99, 0.9), own.y)).mul(mix(vec3(0.94, 1.04, 0.8), vec3(1), shade))
+  }
+  /** Leaves light each other: what the sunny side of a crown sends into its shade. */
+  glow(albedo, shade) { return albedo.mul(u.sunColor).mul(vec3(0.03, 0.036, 0.014)).mul(shade.mul(0.8).add(0.2)) }
 
   nearMaterials() {
     const { twigA, twigN } = this.maps, bark = this.head.firstBark
@@ -323,10 +332,12 @@ export class Plants {
       // The sun reaches a little way into the crown through the leaves instead of stopping at the first one.
       const at2 = p.add(u.sunDir.mul(wood.select(float(0), noise(41).mul(0.75))))
       velocityOut.assign(motion(p, back))
-      restlessOut.assign(0.3)
-      // Light that has already passed through leaves is greener and warmer.
-      const albedo = a.rgb.mul(wood.select(vec3(1), toneV)).mul(mix(vec3(0.92, 1.04, 0.8), vec3(1), shade))
-      return vec4(lit({ albedo, normal: n, geo: wood.select(crown, n), rough: max(b.a, 0.62), gloss: wood.select(float(1), float(0.18)), ao: shade.mul(0.92).add(0.05), sss: vec3(1.7, 1.85, 0.7).mul(thin), at: at2 }), 1)
+      restlessOut.assign(waving(p))
+      // The same few twigs make the whole tree: tone and tilt of the leaves differ from place to place.
+      const own = noiseMap.sample(vec2(p.x.add(p.y.mul(0.37)), p.z.sub(p.y.mul(0.81))).mul(0.83)).toVar()
+      If(wood.not(), () => { n.assign(normalize(n.add(own.rgb.sub(0.5).mul(0.9)))) })
+      const albedo = wood.select(a.rgb, this.leaf(a.rgb, toneV, own.ga, shade)).toVar()
+      return vec4(lit({ albedo, normal: n, geo: wood.select(crown, n), rough: max(b.a, 0.62), gloss: wood.select(float(1), float(0.18)), ao: shade.mul(0.86).add(0.12), sss: vec3(0.92, 1, 0.36).mul(thin), at: at2, emissive: this.glow(albedo, shade) }), 1)
     })()
     const B = shape(), uvS = attribute('twig', 'vec2').mul(32).toVarying('sTwig'), layerS = B.e.x.toVarying('sLayer')
     shadow.positionNode = B.p
@@ -378,8 +389,11 @@ export class Plants {
       const n = normalize(vec3(m.x.mul(W.x).add(m.z.mul(W.y)), m.y, m.z.mul(W.x).sub(m.x.mul(W.y)))).toVar(), p = positionWorld
       velocityOut.assign(motion(p))
       restlessOut.assign(0.08)
-      const shade = b.a.mul(sheltered(float(1), W.w)), albedo = a.rgb.mul(toneV).mul(mix(vec3(0.92, 1.04, 0.8), vec3(1), shade))
-      return vec4(lit({ albedo, normal: n, rough: float(0.68), gloss: float(0.14), ao: shade.mul(0.92).add(0.05), sss: vec3(0.5, 0.55, 0.22), at: p.add(n.mul(W.z.mul(0.45))) }), 1)
+      // Boughs stand out from each other: the picture is too small to show it. The noise belongs to the card, so nothing swims.
+      const own = noiseMap.sample(uvV.mul(W.z).mul(0.115).add(toneV.xy.mul(7))).toVar()
+      n.assign(normalize(n.add(own.rgb.sub(0.5).mul(1.1))))
+      const shade = b.a.mul(sheltered(float(1), W.w)).mul(own.r.mul(0.9).add(0.55)).min(1).toVar(), albedo = this.leaf(a.rgb, toneV, own.ga, shade).toVar()
+      return vec4(lit({ albedo, normal: n, rough: float(0.68), gloss: float(0.14), ao: shade.mul(0.86).add(0.12), sss: vec3(0.62, 0.68, 0.26), at: p.add(n.mul(W.z.mul(0.45))), emissive: this.glow(albedo, shade) }), 1)
     })()
     const B = quad(true), uvS = positionGeometry.xy.mul(0.5).add(0.5).toVarying('gUv'), S = vec4(B.azimuth, B.el, B.box.w, 0).toVarying('gA')
     shadow.positionNode = B.p

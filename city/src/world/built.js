@@ -3,16 +3,17 @@
 import { storage, float, floor, uint, uvec2, step } from 'three/tsl'
 import * as THREE from 'three/webgpu'
 import { MAP } from './ground-kinds.js'
+import { json, streamed } from '../engine/files.js'
 
 const N = MAP.size, PAVED = /forum|augustaion|milion|philadelphion|column-/
 const DIRS = Array.from({ length: 12 }, (_, i) => [Math.cos((i / 12) * 2 * Math.PI), Math.sin((i / 12) * 2 * Math.PI)])
-const get = (url) => fetch(url).then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : null)).catch(() => null)
+const get = (path) => json(path).catch(() => null)
 
 export class Built {
   /** Porticoed streets and palace buildings are listed next to the modules that build them; the built app uses the copy made by tools/plants/scatter.mjs. */
   static async load(world) {
-    const lists = await Promise.all(['forums', 'palace'].map((id) => get(world.base + `monuments/${id}/footprint.json`)))
-    const rows = lists.every(Boolean) ? lists : [await get(world.base + 'tex/plants/built.json')]
+    const lists = import.meta.env.DEV && !streamed() ? await Promise.all(['forums', 'palace'].map((id) => get(`monuments/${id}/footprint.json`))) : [null]
+    const rows = lists.every(Boolean) ? lists : [await get('tex/plants/built.json')]
     return new Built(world, rows.flatMap((r) => r?.occupied ?? []))
   }
   constructor({ sites, physics, ground, heights }, rows) {
@@ -43,7 +44,7 @@ export class Built {
           if (p < 0 || q < 0 || p >= N || q >= N) continue
           const k = q * N + p
           if ((this.bits[k >>> 5] >>> (k & 31)) & 1) continue
-          if (a.y + b.y * u + c.y * v > heights.at(x, z) + 0.12) this.bits[k >>> 5] |= 1 << (k & 31)
+          if (a.y + b.y * u + c.y * v > heights.at(x, z) + 0.03) this.bits[k >>> 5] |= 1 << (k & 31)
         }
     }
   }

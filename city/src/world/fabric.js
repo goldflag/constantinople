@@ -2,20 +2,14 @@
 import * as THREE from 'three/webgpu'
 import { parse } from '../engine/models.js'
 import { archMaterial } from '../engine/archmat.js'
-
-async function unpack(url) {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error(url + ' ' + r.status)
-  const raw = await r.arrayBuffer(), b = new Uint8Array(raw)
-  return b[0] === 31 && b[1] === 139 ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw
-}
+import { json, read } from '../engine/files.js'
 
 export async function addFabric(world, report = () => {}) {
-  const { base, instances, physics } = world
+  const { instances, physics, stream } = world
   const [file, head, raw] = await Promise.all([
-    fetch(base + 'models/houses.bin').then((r) => { if (!r.ok) throw new Error('houses.bin'); return r.arrayBuffer() }).then(parse),
-    fetch(base + 'data/layout.json').then((r) => r.json()),
-    unpack(base + 'data/layout.bin'),
+    read('models/houses.bin').then((b) => parse(b, stream)),
+    json('data/layout.json'),
+    read('data/layout.bin'),
   ])
   report('Houses', 0.5)
   const data = new Float32Array(raw), S = head.stride, models = new Map(file.head.protos.map((p) => [p.name, p]))

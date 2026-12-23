@@ -1,5 +1,5 @@
 // Uses the interface as a visitor does, with real keys and clicks, and prints one line per item: node tools/ui.mjs [--only V6,V8] [--shots dir]
-// Needs the development server on port 5180. Takes about a minute. Items as in the visitor's audit:
+// Needs the development server on port 5180; --port 5181 tests the built city of npm run preview. Takes about a minute. Items as in the visitor's audit:
 // V1 M opens an empty search   V2 no landing on water   V3 notes   V4 basis, about, credits   V5 open houses   V6 map and goals
 // V7 walks   V8 flying   V9 search   V10 place names   V11 viewpoints (tools/stops.mjs --check)   V12 keyboards, sizes, motion, return, links
 import { spawnSync } from 'node:child_process'
@@ -172,7 +172,7 @@ try {
   })
 
   await item('V5', 'open houses', async () => {
-    const want = await run(() => fetch('data/layout.json').then((r) => r.json()).then((l) => l.open.length))
+    const want = await run(() => city.fabric.layout.open.length)
     const have = await run(() => city.ui.book.houses.map((h) => ({ x: h.x, z: h.z, mesh: !!h.mesh, s: [h.stops[0].x, h.stops[0].y, h.stops[0].z] })))
     ok('all of them', have.length === want && have.every((h) => h.mesh), [have.length, want, have.filter((h) => !h.mesh).length])
     ok('viewpoints outside the doors', have.every((h) => Math.hypot(h.x - h.s[0], h.z - h.s[2]) < 4.2), have.find((h) => Math.hypot(h.x - h.s[0], h.z - h.s[2]) >= 4.2))

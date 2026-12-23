@@ -2,13 +2,16 @@
 import * as THREE from 'three/webgpu'
 import {
   Discard, Fn, If, fwidth, abs, attribute, cameraPosition, dFdx, dFdy, float, floor, fract, int, length, max, mix, modelWorldMatrix, normalGeometry, normalize, positionGeometry, positionWorld,
-  property, pow, round, modelViewProjection, sin, smoothstep, texture, uniformArray, uv, vec2, vec3, vec4, dot, vertexColor,
+  property, pow, round, modelViewProjection, sin, smoothstep, sign, cross, min, texture, uniformArray, uv, vec2, vec3, vec4, dot, vertexColor,
 } from 'three/tsl'
 import { materials, layerCount, M } from '../../kit/materials.js'
 import { SHAFT } from '../../kit/shaft.js'
 import { NEAR, STEP } from '../../kit/layer.js'
-import { SHADOW_BIAS, bump, lit, motion, u, restlessOut, shared, skyRadiance, sunAt } from './shading.js'
+import { SHADOW_BIAS, SUN, bump, lit, motion, openArea, openMap, u, restlessOut, shared, skyRadiance, sunAt } from './shading.js'
 import { instance } from './instances.js'
+import { LEISURE, address, known, picture, streamed } from './files.js'
+import { Layers } from './layers.js'
+import { dressSoil } from '../world/soil.js'
 
 export const velocityOut = property('vec2', 'VelocityOut')
 const placeholder = () => {
@@ -22,8 +25,12 @@ export const noiseMap = texture(new THREE.DataTexture(new Uint8Array([128, 128, 
 const sizes = shared(uniformArray(materials.map((m) => m.size), 'float'))
 const metals = shared(uniformArray(materials.map((m) => m.metal), 'float'))
 
-export async function loadTextures(renderer, base, size = 1024, progress = () => {}) {
-  const dir = base + (size === 2048 ? '2k/' : '1k/')
+const two = (id) => String(id).padStart(2, '0')
+/** Sharp pictures for a surface that has come near: sharpen(ids). Only for the streamed city, which begins with pictures of half the size. */
+export let sharpen = () => {}
+export async function loadTextures(renderer, size = 1024, progress = () => {}) {
+  const dir = 'tex/' + (streamed() ? 'half/' : size === 2048 ? '2k/' : '1k/')
+  if (streamed()) size = 1024
   const make = (srgb) => {
     const rt = new THREE.RenderTarget(size, size, { depth: layerCount, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter })
     const t = rt.texture
@@ -35,17 +42,19 @@ export async function loadTextures(renderer, base, size = 1024, progress = () =>
     return t
   }
   const maps = [make(true), make(false)]
-  const { device } = renderer.backend
+  const { device } = renderer.backend, layers = new Layers(renderer)
   let n = 0
   await Promise.all(
     materials.flatMap(({ id, name }) =>
       ['a', 'n'].map(async (kind, k) => {
-        const url = dir + String(id).padStart(2, '0') + '_' + kind + '.webp'
+        const url = dir + two(id) + '_' + kind + '.webp'
         let source
         try {
-          const r = await fetch(url)
-          if (!r.ok || !r.headers.get('content-type')?.includes('image')) throw 0
-          source = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: size, resizeHeight: size })
+          if (streamed() && known(url)) {
+            await layers.put(maps[k], id, await picture(url), k === 1)
+            return progress(++n / (materials.length * 2))
+          }
+          source = await createImageBitmap(await picture(url), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: size, resizeHeight: size })
         } catch {
           if (name !== 'flame') console.warn('Missing texture', url)
           source = await createImageBitmap(new ImageData(new Uint8ClampedArray(size * size * 4).fill(1).map((_, i) => (k ? [128, 128, 255, 128] : [170, 165, 155, 200])[i % 4]), size), { premultiplyAlpha: 'none' })
@@ -56,10 +65,22 @@ export async function loadTextures(renderer, base, size = 1024, progress = () =>
       }),
     ),
   )
-  for (const m of maps) renderer.backend.textureUtils.generateMipmaps(m)
+  if (!streamed()) for (const m of maps) renderer.backend.textureUtils.generateMipmaps(m)
+  else {
+    const asked = new Set()
+    sharpen = (ids) => {
+      for (const id of ids)
+        for (const [k, kind] of ['a', 'n'].entries()) {
+          const file = 'tex/full/' + two(id) + '_' + kind + '.webp'
+          if (asked.has(file) || !known(file)) continue
+          asked.add(file)
+          picture(file, LEISURE).then((b) => layers.put(maps[k], id, b, k === 1)).catch((e) => { asked.delete(file); console.warn('Later: ' + e.message) })
+        }
+    }
+  }
   albedoMap.value = maps[0]
   normalMap.value = maps[1]
-  const noise = await new THREE.TextureLoader().loadAsync(base + 'noise.png').catch(() => null)
+  const noise = await address('tex/noise.png').then((url) => new THREE.TextureLoader().loadAsync(url)).catch(() => null)
   if (noise) {
     noise.wrapS = noise.wrapT = THREE.RepeatWrapping
     noise.colorSpace = THREE.NoColorSpace
@@ -113,44 +134,121 @@ export const sampleVaried = (id, coord, house, shaft = null) => {
   return { rgb: a.rgb, rough: a.a, rg: n.rg, ao: n.b, height: n.a, uv: w }
 }
 
-/** Ordinary houses: plaster falls off in different places on every wall, mud splashes the foot of it, roofs gather lichen. */
-const houseWear = ({ p, id, albedo, rough, n, geo, coord, vert, wash, ao, seed, floor: ground, wall, broad, mid }) => {
-  const dx = dFdx(coord).toVar(), dy = dFdy(coord).toVar(), up = p.y.sub(ground).toVar()
-  const spot = noiseMap.sample(coord.mul(0.071).add(vec2(seed.mul(5.3), seed.mul(3.1)))).level(0)
-  If(id.equal(M.plasterWorn), () => {
-    // Two copies of the scan, one turned upside down, take turns so that no patch comes back every three metres
-    const w2 = vec2(coord.x.mul(-0.83).add(seed.mul(9.7)), coord.y.mul(0.83).add(0.37)).div(sizes.element(M.plasterWorn)), k2 = int(M.plasterWorn)
-    const a2 = albedoMap.sample(w2).depth(k2).grad(dx.mul(vec2(-0.277, 0.277)), dy.mul(vec2(-0.277, 0.277))), m2 = normalMap.sample(w2).depth(k2).grad(dx.mul(vec2(-0.277, 0.277)), dy.mul(vec2(-0.277, 0.277)))
-    const turn = smoothstep(0.47, 0.53, noiseMap.sample(coord.mul(0.105).add(vec2(seed.mul(2.3), seed.mul(7.9)))).level(0).b.add(m2.a.sub(0.5).mul(0.08))).toVar()
-    albedo.assign(mix(albedo, a2.rgb.mul(vert).mul(wash), turn))
-    rough.assign(mix(rough, a2.a, turn))
-    n.assign(normalize(mix(n, bump(geo, p, w2, m2.rg), turn)))
-    ao.assign(mix(ao, m2.b, turn))
-    // Under every other house's plaster the wall is rubble instead of brick
-    If(seed.mul(13.3).fract().greaterThan(0.45), () => {
-      const w3 = coord.div(sizes.element(M.rubble)), k3 = int(M.rubble), s3 = float(3 / 2.5), under = smoothstep(0.5, 0.36, mix(normalMap.sample(coord.div(3)).depth(int(M.plasterWorn)).grad(dx.div(3), dy.div(3)).a, m2.a, turn)).toVar()
-      const a3 = albedoMap.sample(w3).depth(k3).grad(dx.div(3).mul(s3), dy.div(3).mul(s3)), m3 = normalMap.sample(w3).depth(k3).grad(dx.div(3).mul(s3), dy.div(3).mul(s3))
-      albedo.assign(mix(albedo, a3.rgb.mul(vec3(0.95, 0.84, 0.7)), under))
-      n.assign(normalize(mix(n, bump(geo, p, w3, m3.rg), under)))
+// ------------------------------------------------------------------ age
+
+// What decades out of doors do to each material.
+//   soil: how much of the dirt of the air and the road stays on it      growth: lichen, moss and algae
+//   fade: how far sun and rain take its colour                          dry: how much of its shine is gone
+const AGE = {
+  brick: [0.75, 0.6, 0.35, 0.9], ashlar: [0.85, 0.8, 0.3, 0.9], rubble: [0.7, 0.9, 0.25, 0.9], bands: [0.85, 0.75, 0.3, 0.9], limestone: [1, 0.8, 0.3, 0.9],
+  plaster: [1, 0.45, 0.2, 0.9], plasterWorn: [1, 0.45, 0.2, 0.9], fresco: [0.6, 0.1, 0.4, 0.8],
+  marble: [1, 0.6, 0.2, 0.7], proconnesian: [1, 0.6, 0.2, 0.7], carved: [1, 0.6, 0.2, 0.7], capitals: [1, 0.5, 0.2, 0.7], capitals2: [1, 0.5, 0.2, 0.7],
+  verde: [0.45, 0.15, 0.3, 0.5], porphyry: [0.45, 0.1, 0.3, 0.5], giallo: [0.6, 0.2, 0.3, 0.55], rosso: [0.5, 0.15, 0.35, 0.5], blackmarble: [0.5, 0.15, 0.2, 0.5],
+  marblefloor: [0.6, 0.2, 0.1, 0.4], paving: [0.6, 0.3, 0.1, 0.5], opus: [0.6, 0, 0.1, 0.4], opusfloor: [0.6, 0.2, 0.1, 0.6],
+  rooftile: [0.5, 1, 0.4, 0.95], terracotta: [0.6, 0.5, 0.25, 0.9], lead: [0.45, 0.2, 0.2, 0.6],
+  planks: [0.5, 0.3, 1, 1], timber: [0.4, 0.3, 1, 1], reed: [0.4, 0.1, 0.7, 1], cloth: [0.35, 0, 0.3, 1], iron: [0.2, 0, 0, 0.85], bronze: [0.2, 0, 0, 0], wetstone: [0.3, 0.6, 0, 0],
+}
+const age = shared(uniformArray(materials.map((m) => new THREE.Vector4(...(AGE[m.name] ?? [0, 0, 0, 0])))))
+const LUMA = vec3(0.2126, 0.7152, 0.0722), WEATHER = vec3(SUN.x, SUN.y, SUN.z) // rain comes from where the afternoon sun stands, the south-west
+const of = (id, ...names) => names.map((n) => id.equal(M[n])).reduce((a, b) => a.or(b))
+
+/**
+ * Plaster has fallen off in other places on every wall, and brick or rubble shows. The break is drawn here, from noise, because a scan with its
+ * three holes would come back every three metres and at every house. Finish coat, rough coat under it, wall.
+ */
+const breakPlaster = ({ p, id, albedo, rough, n, geo, coord, dye, ao, seed, up, open, face }) => {
+  If(id.equal(M.plasterWorn).and(open.greaterThan(0.5)), () => {
+    const dx = dFdx(coord).toVar(), dy = dFdy(coord).toVar()
+    const look = (at, k) => noiseMap.sample(at.mul(k)).grad(dx.mul(k), dy.mul(k))
+    const own = coord.add(vec2(seed.mul(53), seed.mul(31))).toVar() // the scans; the outline goes by the place in the city, so that it runs on over the pieces of a long wall
+    const field = look(face, 0.075).r.mul(0.56).add(look(face.add(vec2(3.1, 1.7)), 0.27).b.mul(0.28)).add(look(face, 1.1).g.mul(0.13)).add(look(face, 5.3).a.mul(0.03))
+    // Splashed and knocked at the foot, wet below the roof: there it goes first
+    const lost = field.add(smoothstep(1.8, 0, up).mul(0.07)).add(seed.mul(3.7).fract().sub(0.5).mul(0.1)).sub(0.622).toVar()
+    const slope = vec2(dFdx(lost), dFdy(lost)).toVar(), soft = max(length(slope).mul(0.7), 0.0016).toVar()
+    const bare = smoothstep(soft.negate(), soft, lost).toVar(), coat = smoothstep(soft.negate(), soft, lost.add(0.012)).toVar()
+    const layer = (k, at) => {
+      const s = sizes.element(k), w = at.div(s).toVar()
+      return { w, a: albedoMap.sample(w).depth(k).grad(dx.div(s), dy.div(s)), m: normalMap.sample(w).depth(k).grad(dx.div(s), dy.div(s)) }
+    }
+    const over = layer(int(M.plaster), own)
+    const color = over.a.rgb.mul(dye).mul(mix(vec3(1), vec3(0.8, 0.75, 0.68), coat)).toVar(), relief = over.m.toVar(), w = over.w.toVar(), r = over.a.a.toVar()
+    If(bare.greaterThan(0.001), () => {
+      const k = seed.mul(13.3).fract().greaterThan(0.45).select(int(M.rubble), int(M.brick)).toVar(), wall = layer(k, own)
+      const lime = smoothstep(0.05, 0, lost).mul(0.3) // some of it still sticks to the stones
+      const stone = mix(wall.a.rgb.mul(k.equal(M.rubble).select(vec3(0.95, 0.84, 0.7), vec3(0.96, 0.94, 0.9))), vec3(0.42, 0.375, 0.3), lime)
+      color.assign(mix(color, stone, bare))
+      relief.assign(mix(relief, wall.m, bare))
+      r.assign(mix(r, wall.a.a, bare))
+      w.assign(bare.greaterThan(0.5).select(wall.w, w))
     })
-    // The texture shows bare brick everywhere; keep it only in patches and put sound plaster in between.
-    const w = coord.add(vec2(seed.mul(4.1), 0.7)).div(sizes.element(M.plaster)), k = int(M.plaster)
-    const a = albedoMap.sample(w).depth(k).grad(dx.div(3), dy.div(3)), m = normalMap.sample(w).depth(k).grad(dx.div(3), dy.div(3))
-    const bare = spot.r.mul(0.75).add(mid.b.mul(0.35)).add(smoothstep(2.4, 0, up).mul(0.13)).add(seed.mul(3.7).fract().sub(0.5).mul(0.2))
-    const sound = smoothstep(0.66, 0.6, bare).toVar()
-    albedo.assign(mix(albedo, a.rgb.mul(vert).mul(wash), sound))
-    rough.assign(mix(rough, a.a, sound))
-    n.assign(normalize(mix(n, bump(geo, p, w, m.rg), sound)))
-    ao.assign(mix(ao, m.b, sound))
+    albedo.assign(color)
+    rough.assign(r)
+    // The broken edge is as thick as the plaster: 2 cm that catch the light below and throw a shadow from above
+    const q1 = dFdx(p), q2 = dFdy(p), r1 = cross(q2, geo), r2 = cross(geo, q1), det = dot(q1, r1), h = bare.mul(-0.016).add(coat.mul(-0.004)), tilt = r1.mul(dFdx(h)).add(r2.mul(dFdy(h))).mul(sign(det))
+    n.assign(normalize(bump(geo, p, w, relief.rg).mul(abs(det).add(1e-9)).sub(tilt.mul(0.8))))
+    ao.assign(relief.b.mul(smoothstep(0.02, 0, lost).mul(bare).mul(-0.3).add(1)))
   })
-  If(id.equal(M.rubble).or(id.equal(M.ashlar)), () => { albedo.mulAssign(vec3(0.84, 0.74, 0.61)) })
-  If(id.equal(M.rooftile).or(id.equal(M.terracotta)).and(wall.lessThan(0.75)), () => {
-    const age = seed.mul(11.7).fract(), lichen = smoothstep(0.5, 0.72, spot.g.mul(0.6).add(broad.b.mul(0.25)).add(mid.r.mul(0.25)).add(age.mul(0.12)))
-    albedo.assign(mix(albedo, dot(albedo, vec3(0.3, 0.5, 0.2)).mul(vec3(1.3, 1.16, 0.86)), lichen.mul(0.55).add(age.mul(0.16))))
-    albedo.mulAssign(mix(vec3(1.06, 0.98, 0.92), vec3(0.94, 1.02, 1.06), seed.mul(5.9).fract()))
+}
+
+/**
+ * Rain, sun, smoke, road dirt and whatever grows on walls. Everything is fixed in the world, so it never moves, and no two walls share it.
+ * open: 0 in rooms, which stay as clean as they were when their light was baked. up: metres above the ground in front of the wall.
+ */
+const weather = ({ p, id, albedo, rough, metal, geo, hollow, open, up, sky, top, broad, mid, fine, run, reach, tile, paint, seed }) => {
+  const a = age.element(id).toVar(), soil = a.x.mul(open).toVar(), growth = a.y.mul(open).toVar(), light = dot(albedo, LUMA).toVar()
+  const side = smoothstep(0.75, 0.35, geo.y).mul(smoothstep(-0.75, -0.4, geo.y)).toVar(), over = smoothstep(-0.35, -0.8, geo.y), ledge = smoothstep(0.4, 0.8, geo.y).mul(smoothstep(0.7, 1.7, up)).toVar()
+  const north = smoothstep(0.1, -0.7, geo.z), damp = north.mul(0.6).add(sky.oneMinus().mul(0.55)).clamp(0, 1).toVar(), beaten = smoothstep(-0.2, 0.75, dot(geo, WEATHER)).toVar()
+
+  // Clay roofs: every tile has a colour of its own from the kiln and its years, some have been replaced
+  const roof = id.equal(M.terracotta).and(geo.y.greaterThan(0.25)).and(up.greaterThan(1.7))
+  If(roof, () => {
+    const h = fract(sin(dot(tile, vec3(12.9898, 78.233, 37.719)).add(round(seed.mul(997)))).mul(43758.5453)).mul(vec3(1, 7.13, 31.7)).fract().toVar()
+    const clay = mix(mix(vec3(1.66, 0.85, 0.52), vec3(1.42, 0.93, 0.6), smoothstep(0.15, 0.55, h.x)), vec3(1.2, 0.98, 0.76), smoothstep(0.55, 0.95, h.x))
+    light.assign(mix(light, 0.16, 0.5).mul(mix(float(0.68), float(1.3), h.y)).mul(h.z.lessThan(0.08).select(float(0.55), h.z.greaterThan(0.95).select(float(1.4), float(1)))))
+    albedo.assign(clay.mul(light))
+  }).ElseIf(id.equal(M.terracotta), () => {
+    // Pots are the colour of dry earth, not of a new flower pot
+    albedo.assign(mix(albedo, mix(vec3(1.5, 0.9, 0.58), vec3(1.28, 0.96, 0.7), mid.a).mul(light), open.mul(0.62)))
   })
-  const splash = smoothstep(1, 0, up.add(spot.b.sub(0.5).mul(0.9)).add(mid.g.sub(0.5).mul(0.5))).mul(smoothstep(0.5, 0.8, wall))
-  albedo.assign(mix(albedo, albedo.mul(vec3(0.62, 0.52, 0.4)), splash.mul(0.62)))
+  // Wood turns silver grey where the weather reaches it and stays brown in the shelter
+  If(of(id, 'planks', 'timber'), () => {
+    const grey = open.mul(beaten.mul(0.3).add(mid.r.sub(0.5).mul(0.6)).add(0.5).clamp(0.2, 0.8)).mul(paint.g.greaterThan(paint.r).select(float(0.45), float(1))) // green and blue paint holds longer
+    albedo.assign(mix(albedo, vec3(1.21, 0.98, 0.75).mul(light.mul(0.8).add(0.05)), grey))
+  })
+  If(id.equal(M.iron), () => {
+    albedo.assign(mix(albedo, vec3(0.105, 0.072, 0.05).mul(light.mul(2).add(0.7)), open.mul(0.75)))
+    metal.assign(mix(metal, 0.2, open))
+  })
+  // Bright colours (painted plaster, fruit in baskets) are never even: worn, bruised, dusty
+  const strong = max(albedo.r, max(albedo.g, albedo.b)), vivid = smoothstep(0.5, 0.85, strong.sub(min(albedo.r, min(albedo.g, albedo.b))).div(max(strong, 0.01))).mul(open).mul(id.equal(M.plaster).select(float(1), id.equal(M.cloth).select(float(0.3), float(0)))).toVar()
+  albedo.assign(mix(albedo, light.mul(vec3(1.1, 1, 0.85)), vivid.mul(0.2)).mul(fine.r.sub(0.5).mul(vivid).mul(0.9).add(1)))
+  light.assign(dot(albedo, LUMA))
+  // Sun and rain: paler, less colour
+  albedo.assign(mix(albedo, light.mul(vec3(1.13, 1.08, 1)), a.z.mul(open).mul(beaten).mul(smoothstep(1, 4, up)).mul(0.5)))
+  // A film of dust and smoke, thick in some places, thin where rain washes; hollows and joints hold it
+  const film = smoothstep(0.38, 0.66, broad.r.mul(0.4).add(mid.g.mul(0.36)).add(fine.b.mul(0.24)))
+  albedo.mulAssign(mix(vec3(1), vec3(0.76, 0.715, 0.63), film.mul(0.74).add(0.26).mul(soil).mul(beaten.mul(-0.3).add(0.9))))
+  albedo.mulAssign(mix(vec3(1), vec3(0.6, 0.53, 0.43), hollow.mul(soil).mul(0.65)))
+  albedo.mulAssign(mix(vec3(1), vec3(0.72, 0.68, 0.62), over.mul(soil).mul(0.7)))
+  // Runs below the edge of the roof and wherever water finds its way: narrow, of different length, gathered in some places. Dark, where algae live on it, or white with lime
+  const crown = smoothstep(7, 0.5, top).mul(smoothstep(-2.5, -0.5, top)).toVar(), wet = reach.b.add(crown.mul(0.1)).toVar()
+  const dark = smoothstep(0.52, 0.68, run.r.add(crown.mul(0.07)).add(fine.a.sub(0.5).mul(0.06))).mul(smoothstep(0.43, 0.62, wet)), pale = smoothstep(0.62, 0.76, run.g).mul(smoothstep(0.5, 0.66, reach.r))
+  albedo.mulAssign(mix(vec3(1), vec3(0.42, 0.405, 0.365), dark.mul(side).mul(soil).mul(damp.mul(0.25).add(0.5))))
+  albedo.mulAssign(pale.mul(side).mul(soil).mul(0.12).add(1))
+  // The foot of the wall: mud thrown up by rain and wheels, above it damp from the ground with a ragged edge
+  const e = up.add(mid.g.sub(0.5).mul(1.3)).add(fine.r.sub(0.5).mul(0.5)).toVar()
+  const splash = smoothstep(0.75, -0.05, e).mul(side), tide = smoothstep(1.75, 1.2, e.add(broad.g.mul(1.2))).mul(side)
+  albedo.mulAssign(mix(vec3(1), vec3(0.6, 0.51, 0.4), splash.mul(soil).mul(0.72)))
+  albedo.mulAssign(mix(vec3(1), vec3(0.86, 0.83, 0.77), tide.mul(soil).mul(damp.mul(0.5).add(0.5))))
+  // What grows: green at the damp foot, crusts of lichen on ledges, roofs and the shady side
+  const moss = smoothstep(0.55, 0, e.add(fine.g.sub(0.5))).mul(damp).mul(side).mul(growth).mul(0.45)
+  albedo.assign(mix(albedo, light.mul(vec3(0.72, 0.82, 0.42)).add(vec3(0.008, 0.012, 0.002)), moss))
+  albedo.assign(mix(albedo, albedo.mul(vec3(0.62, 0.61, 0.55)), ledge.mul(growth).mul(0.6).mul(roof.or(id.equal(M.rooftile)).select(float(0.25), float(1)))))
+  const crust = smoothstep(0.56, 0.7, fine.g.mul(0.62).add(broad.b.mul(0.22)).add(mid.b.mul(0.2)).add(ledge.mul(0.045)).add(damp.mul(0.03))).mul(max(ledge, side.mul(smoothstep(1.5, 4, up)).mul(0.6))).mul(growth)
+  const lichen = mix(vec3(0.33, 0.335, 0.26), mix(vec3(0.2, 0.2, 0.17), vec3(0.42, 0.29, 0.1), smoothstep(0.55, 0.62, mid.a)), smoothstep(0.45, 0.6, fine.a))
+  albedo.assign(mix(albedo, lichen, crust.mul(0.42)))
+  rough.assign(max(rough, a.w.mul(open).mul(0.88)))
+  return a.w.mul(open).mul(-0.55).add(1)
 }
 
 /**
@@ -199,24 +297,30 @@ export function archMaterial({ instanced = false, probe = null, sky = null, doub
     const albedo = s.rgb.mul(vert).mul(wash).toVar()
     const rough = s.rough.toVar(), metal = metals.element(id).toVar()
     const n = bump(geo, p, s.uv, s.rg).toVar(), ao = s.ao.toVar()
+    const here = probe ? probe.at(p, geo) : null // light of the room, if this is one
     // Hammered sheet is never flat: slow waves break up the glare of the sun
     n.assign(normalize(n.add(noiseMap.sample(vec2(p.x.add(p.z.mul(0.7)), p.y.sub(p.z.mul(0.4))).mul(0.31)).rgb.sub(0.5).mul(metal.mul(0.3)))))
     rough.assign(max(rough, metal.mul(0.34)))
-    // Nothing in a real street is one flat colour: broad stains, rain streaks on walls, dust on ledges.
-    const wall = float(1).sub(abs(geo.y))
-    const broad = noiseMap.sample(vec2(p.x.add(p.y.mul(0.6)), p.z.sub(p.y.mul(0.45))).mul(0.021)), mid = noiseMap.sample(vec2(p.x.sub(p.y.add(p.z).mul(0.5)), p.y.sub(p.z).mul(0.866)).mul(0.13))
-    const along = p.x.mul(geo.z).sub(p.z.mul(geo.x))
-    // Rain streaks: narrow, of different length, gathered in a few places instead of evenly spaced.
-    const run = noiseMap.sample(vec2(along.mul(0.19), p.y.mul(0.021))).r, reach = noiseMap.sample(vec2(along.mul(0.083).add(0.3), p.y.mul(0.047))).b
-    // On columns and domes `along` races round with the normal and would draw a comb of thin lines: no streaks there.
-    const flat = smoothstep(2.4, 1.5, fwidth(along).div(length(fwidth(p)).add(1e-6)))
-    const streak = smoothstep(0.54, 0.7, run).mul(smoothstep(0.48, 0.66, reach)).mul(flat)
-    const dirt = broad.r.sub(0.5).mul(0.5).add(mid.g.sub(0.5).mul(0.35)).add(streak.mul(wall).mul(-0.26))
+    // Nothing in a real street is one flat colour: broad stains, dust, and out of doors all that weather() adds.
+    const q = moving ? positionGeometry : p // stains on a ship go where the ship goes
+    const broad = noiseMap.sample(vec2(q.x.add(q.y.mul(0.6)), q.z.sub(q.y.mul(0.45))).mul(0.021)).toVar(), mid = noiseMap.sample(vec2(q.x.sub(q.y.add(q.z).mul(0.5)), q.y.sub(q.z).mul(0.866)).mul(0.13)).toVar()
+    const dirt = broad.r.sub(0.5).mul(0.5).add(mid.g.sub(0.5).mul(0.35))
     const metalKeep = metal.oneMinus()
     albedo.mulAssign(dirt.mul(metalKeep.mul(0.75).add(0.25)).add(1).clamp(0.55, 1.3))
     albedo.mulAssign(mix(vec3(1), vec3(1.05, 1, 0.9), broad.b.mul(metalKeep)))
     rough.assign(rough.add(dirt.mul(-0.16)).clamp(0.05, 1))
-    if (house) houseWear({ p, id, albedo, rough, n, geo, coord, vert, wash, ao, seed: seedV, floor: inst.origin.y.toVarying('vFloor'), wall, broad, mid })
+    // Metres along the wall. The larger of the two axes it could run along, so that it goes smoothly round columns and domes.
+    const along = abs(geo.x).greaterThan(abs(geo.z).mul(1.03)).select(q.z.add(q.x.mul(0.31)), q.x.add(q.z.mul(0.31))).toVar()
+    const fine = noiseMap.sample(abs(geo.y).greaterThan(0.72).select(q.xz, vec2(along, q.y)).mul(0.83)).toVar()
+    const run = noiseMap.sample(vec2(along.mul(0.19), q.y.mul(0.021))), reach = noiseMap.sample(vec2(along.mul(0.083).add(0.3), q.y.mul(0.047)))
+    // The map of openness knows the ground in front of the wall and how high the building goes behind it.
+    const spot = (d) => openMap.sample(p.xz.add(geo.xz.mul(d)).sub(openArea.xy).div(openArea.z)).level(0), front = spot(2.5).toVar()
+    const up = p.y.sub(front.b).toVar(), open = (here ? here.blend.oneMinus() : float(1)).toVar()
+    breakPlaster({ p, id, albedo, rough, n, geo, coord, dye: vert.mul(wash), ao, seed: seedV, up, open, face: vec2(along.add(broad.a.mul(0.6)), q.y) })
+    if (house) If(id.equal(M.rubble).or(id.equal(M.ashlar)), () => { albedo.mulAssign(vec3(0.9, 0.83, 0.73)) })
+    const gloss = weather({ p, id, albedo, rough, metal, geo, hollow: smoothstep(0.08, 0.5, ao.oneMinus()), open, up, sky: front.r, top: spot(-2.5).a.sub(p.y), broad, mid, fine, run, reach, tile: round(color.rgb.mul(255)), paint: color, seed: seedV })
+    // Earth that belongs to a model (yards, the bank of the moat) has the same hollows, prints and pebbles as the ground round it.
+    if (!moving) If(of(id, 'dirt', 'gravel', 'drygrass', 'soil').and(geo.y.greaterThan(0.75)).and(open.greaterThan(0.5)), () => { dressSoil({ p, albedo, rough, n, ao, mid }) })
     const emissive = vec3(0).toVar()
     If(id.equal(M.goldmosaic).or(id.equal(M.mosaic)), () => {
       // Tesserae are set by hand at slightly different angles, so each catches the light on its own.
@@ -240,7 +344,7 @@ export function archMaterial({ instanced = false, probe = null, sky = null, doub
         const behind = smoothstep(0, 0.25, dot(geo, u.sunDir).negate()).mul(sunAt(p.sub(geo.mul(0.25))))
         const flare = max(dot(away, u.sunDir), 0).pow(10).mul(0.35).add(0.05)
         const light = skyRadiance(vec3(out.x, max(out.y, 0.04), out.z), 6).mul(0.62).add(u.sunColor.mul(behind.mul(flare)))
-        emissive.assign(light.mul(mix(vec3(1), glass, 0.55)).mul(vec3(0.93, 1, 0.94)).mul(pane).mul(probe.at(p, geo).blend))
+        emissive.assign(light.mul(mix(vec3(1), glass, 0.55)).mul(vec3(0.93, 1, 0.94)).mul(pane).mul(here.blend))
       }
     })
     If(id.equal(M.flame), () => {
@@ -250,8 +354,7 @@ export function archMaterial({ instanced = false, probe = null, sky = null, doub
     velocityOut.assign(motion(p, moving ? moving(p) : undefined))
     // What moves by itself is resampled from the history every frame: lean more on the new picture, or it blurs.
     if (moving) restlessOut.assign(smoothstep(0, 0.0012, moving(p).length().div(cameraPosition.sub(p).length())).mul(0.6))
-    const probeHere = probe ? probe : null
-    return vec4(lit({ albedo: albedo.clamp(0, 0.95), normal: n, geo, rough, metal, ao: ao.mul(wearV), emissive, probe: probeHere, sky: sky ? sky(p, n) : null }), 1)
+    return vec4(lit({ albedo: albedo.clamp(0, 0.95), normal: n, geo, rough, metal, ao: ao.mul(wearV), emissive, gloss, probe: here && { at: () => here }, sky: sky ? sky(p, n) : null }), 1)
   })()
   return { material, shadow }
 }

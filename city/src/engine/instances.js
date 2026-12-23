@@ -43,7 +43,7 @@ export class Instances {
     if (used + count > CAPACITY) throw new Error(`Too many instances (${used + count}): raise CAPACITY in instances.js`)
     const box = new THREE.Box3()
     for (const l of lods) {
-      l.geometry.computeBoundingBox()
+      if (!l.geometry.boundingBox) l.geometry.computeBoundingBox()
       box.union(l.geometry.boundingBox)
     }
     const local = box.getBoundingSphere(new THREE.Sphere())
@@ -70,9 +70,12 @@ export class Instances {
     attr.addUpdateRange(first * STRIDE, count * STRIDE)
     attr.needsUpdate = true
     const make = (lod, scene, mat) => {
-      const g = new THREE.InstancedBufferGeometry()
-      g.index = lod.geometry.index
-      for (const [n, a] of Object.entries(lod.geometry.attributes)) g.setAttribute(n, a)
+      const g = new THREE.InstancedBufferGeometry(), fill = ({ index, attributes }) => {
+        g.index = index
+        for (const [n, a] of Object.entries(attributes)) g.setAttribute(n, a)
+      }
+      if (lod.geometry.pending) lod.geometry.then_.push(fill)
+      else fill(lod.geometry)
       const list = new Uint32Array(count), iid = new THREE.InstancedBufferAttribute(list, 1)
       iid.setUsage(THREE.DynamicDrawUsage)
       g.setAttribute('iid', iid)
@@ -83,7 +86,7 @@ export class Instances {
       mesh.matrixAutoUpdate = false
       mesh.visible = false
       scene.add(mesh)
-      return { mesh, g, list, iid, n: 0, from: 0, tris: lod.geometry.index.count / 3 }
+      return { mesh, g, list, iid, n: 0, from: 0, tris: lod.geometry.tris ?? lod.geometry.index.count / 3 }
     }
     const group = {
       name, first, bound, far,
@@ -103,25 +106,31 @@ export class Instances {
         return { ids: Uint32Array.from(ids), center: sphere.center.clone(), radius: sphere.radius + r, box, square }
       }),
       main: lods.map((l) => make(l, this.scene, material)),
-      shadow: shadow === false ? null : make(lods[Math.min(Array.isArray(shadow) ? shadow[0] : shadow, lods.length - 1)], this.shadowScene, shadowMaterial),
-      shades: null, // shadow: [LOD index or false for each shadow level]
-      fine: shadow === false ? null : shadow > 0 ? null : null,
+      show: null, // what is drawn for each level of detail: the level itself, or another while it is still on its way
+      casters: [], // the same for shadows, made when they are first needed
+      // Level of detail for each shadow level, false for none
+      shade: (Array.isArray(shadow) ? shadow : [shadow]).map((k) => (k === false ? false : Math.min(k, lods.length - 1))),
+      cast: (k) => (group.casters[k] ??= make(lods[k], this.shadowScene, shadowMaterial)),
     }
-    if (Array.isArray(shadow)) {
-      const made = new Map([[Math.min(shadow[0], lods.length - 1), group.shadow]])
-      group.shades = shadow.map((i) => {
-        if (i === false) return null
-        const k = Math.min(i, lods.length - 1)
-        if (!made.has(k)) made.set(k, make(lods[k], this.shadowScene, shadowMaterial))
-        return made.get(k)
-      })
+    // The nearest coarser level that is there, or else a finer one
+    const stand = (k) => {
+      let i = k
+      while (i < lods.length && lods[i].geometry.pending) i++
+      if (i === lods.length) for (i = k; i >= 0 && lods[i].geometry.pending; ) i--
+      return i
     }
+    const choose = () => {
+      group.show = lods.map((_, k) => group.main[stand(k)] ?? null)
+      group.stand = lods.map((_, k) => stand(k))
+    }
+    choose()
+    for (const l of lods)
+      if (l.geometry.pending) {
+        l.geometry.then_.push(choose)
+        for (const c of group.cells) l.geometry.pending.places.push({ box: c.box, far: Math.min(l.far, far) })
+      }
     this.groups.push(group)
     return group
-  }
-  remove(group) {
-    for (const l of [...group.main, group.shadow, ...(group.shades ?? [])]) l?.mesh.removeFromParent()
-    this.groups.splice(this.groups.indexOf(group), 1)
   }
   finish(l) {
     l.g.instanceCount = l.n
@@ -139,7 +148,7 @@ export class Instances {
     for (const q of this.squares.values()) q.seen = frustum.intersectsBox(q.box) && !occlusion?.box(q.box)
     for (const g of this.groups) {
       for (const l of g.main) (l.n = 0), (l.from = 1e9)
-      const { bound, first, reach, main } = g, last = reach.length - 1
+      const { bound, first, reach, main, show } = g, last = reach.length - 1
       for (const c of g.cells) {
         if (!c.square.seen) continue
         const away = c.center.distanceTo(camera.position), from = (away - c.radius) / detail, to = (away + c.radius) / detail
@@ -150,7 +159,8 @@ export class Instances {
           let i = 0
           while (i < last && from >= reach[i]) i++
           if (i > 0 && to < reach[i]) {
-            const l = main[i]
+            const l = show[i]
+            if (!l) continue
             for (const k of c.ids) {
               if (l.list[l.n] !== first + k) {
                 l.list[l.n] = first + k
@@ -172,7 +182,7 @@ export class Instances {
           if (d > g.far) continue
           let i = 0
           while (i < last && d >= reach[i]) i++
-          if (d >= reach[i]) continue
+          if (d >= reach[i] || !show[i]) continue
           if (i === 0) {
             sphere.center.set(bound[o], bound[o + 1], bound[o + 2])
             sphere.radius = r
@@ -182,7 +192,7 @@ export class Instances {
             occlusion.hiddenInstances++
             continue
           }
-          const l = main[i]
+          const l = show[i]
           if (l.list[l.n] !== first + k) {
             l.list[l.n] = first + k
             if (l.from > l.n) l.from = l.n
@@ -200,9 +210,10 @@ export class Instances {
   shadows(level, camera, eye, radius) {
     frustum.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth)
     for (const g of this.groups) {
-      if (g.shades) for (const o of g.shades) if (o) o.mesh.visible = false
-      const l = g.shades ? g.shades[Math.min(level, g.shades.length - 1)] : g.shadow
-      if (!l) continue
+      for (const o of g.casters) if (o) o.mesh.visible = false
+      const want = g.shade[Math.min(level, g.shade.length - 1)], k = want === false ? -1 : g.stand[want]
+      if (k < 0) continue
+      const l = g.cast(k)
       l.n = l.from = 0
       for (const c of g.cells) {
         // Skip things too small to matter at this level's resolution, and those past their drawing distance.

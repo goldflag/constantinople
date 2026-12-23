@@ -8,7 +8,7 @@
 import { writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import sharp from 'sharp'
-import { BIT, bounds, clamp, hash2, hypot, inside, json, lerp, max, min, noise, path, round, smooth } from './lib.mjs'
+import { BIT, bounds, clamp, hash2, hypot, inside, json, lerp, max, min, noise, path, round, smooth, target } from './lib.mjs'
 import { G, KINDS, MAP } from '../../src/world/ground-kinds.js'
 
 /** Everything that is neither street nor plot: earth in the built-up quarters, grass where it thins out, beach by the sea. */
@@ -65,7 +65,7 @@ export async function writeGround(region, f, height, info) {
     out[k * 2 + 1] = clamp(sd[k] + 128, 0, 255)
   }
   const packed = gzipSync(out, { level: 6 })
-  writeFileSync(path('public/data/ground.bin'), packed)
+  writeFileSync(target('ground.bin'), packed)
   // Average colours
   const tex = json('public/tex/index.json').layers, albedo = Object.fromEntries(tex.map((l) => [l.name, l.albedo]))
   const color = KINDS.map((k) => k.far ?? [0, 1, 2].map((c) => lerp(albedo[k.layers[0]][c], albedo[k.layers[1]][c], k.mix * 0.8) * k.tint[c]))
@@ -73,7 +73,7 @@ export async function writeGround(region, f, height, info) {
   const save = async (n, name, fn) => {
     const px = Buffer.alloc(n * n * 3)
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) fn(i, j).forEach((v, c) => (px[(j * n + i) * 3 + c] = srgb(v)))
-    await sharp(px, { raw: { width: n, height: n, channels: 3 } }).webp({ quality: 88 }).toFile(path('public/data/' + name).pathname)
+    await sharp(px, { raw: { width: n, height: n, channels: 3 } }).webp({ quality: 88 }).toFile(target(name).pathname)
   }
   const city = (i, j) => {
     const c = [0, 0, 0]

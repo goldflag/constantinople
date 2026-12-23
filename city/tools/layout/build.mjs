@@ -1,4 +1,4 @@
-// node tools/layout/build.mjs [--map file.png x0 z0 x1 z1 scale]   --draft: only the figures and the map, no files
+// node tools/layout/build.mjs [--map file.png x0 z0 x1 z1 scale]   --draft: only the figures and the map, no files   --out <folder>: write there and not into public/data
 // Builds the ordinary city from data/geo.json, data/sites.json, monuments/forums/footprint.json and the height map.
 // Deterministic. Writes public/data/{layout,plots}.{json,bin}, ground.bin, ground-city.webp, ground-wide.webp.
 import { writeFileSync } from 'node:fs'
@@ -6,11 +6,12 @@ import { catalog } from '../../monuments/fabric/catalog.js'
 import { open } from '../../monuments/fabric/rooms.js'
 import { list as props } from '../../monuments/fabric/props.js'
 import { G, MAP } from '../../src/world/ground-kinds.js'
-import { BIT, Region, atan2, bounds, clamp, hash2, hypot, inside, lengthOf, max, overlap, path, round, segment, smooth, walkLine } from './lib.mjs'
+import { BIT, Region, atan2, bounds, clamp, hash2, hypot, inside, lengthOf, max, overlap, round, segment, smooth, target, walkLine } from './lib.mjs'
 import { field, lanes, paintStreets } from './lanes.mjs'
 import { Builder, backs, houses, infill, openHouses } from './houses.mjs'
 import { Dressing } from './yards.mjs'
 import { Estates } from './estates.mjs'
+import { lived } from './lived.mjs'
 import { loadWorld, obstacles } from './world.mjs'
 import { cityPlots, fields, plant } from './plots.mjs'
 import { alongWalls, base, distances, writeGround } from './ground.mjs'
@@ -23,7 +24,9 @@ let t1 = t0
 const draft = process.argv.includes('--draft')
 const say = (what, more = '') => (console.log(what.padEnd(12), String(round(performance.now() - t1)).padStart(6) + ' ms', more), (t1 = performance.now()))
 const world = loadWorld(), { geo, height, info } = world
-const protos = [...catalog(), ...open()].map((h) => h.info)
+const models = [...catalog(), ...open()], protos = models.map((h) => h.info)
+// Where the openings of the simple houses are, for what is put against their walls
+const openings = new Map(models.filter((h) => h.spec?.blocks?.length === 1).map((h) => [h.info.name, h.spec.blocks[0].floors.map((f) => f.open)]))
 const table = [
   ...protos.map((p) => ({ name: p.name, kind: p.kind, h: p.h, open: p.open, solids: p.open ? [] : p.boxes.map((b) => [b.x, b.z, b.w / 2, b.d / 2, b.h]) })),
   ...props.map((p) => ({ name: p.name, kind: 'prop', h: p.solid?.[2] ?? 0, solids: p.solid ? [[0, p.solid[3], p.solid[0], p.solid[1], p.solid[2]]] : p.name.startsWith('p-wall') ? [[0, 0, p.name.endsWith('-long') ? 4.5 : 1.5, 0.2, 2]] : p.name === 'p-wattle' ? [[0, 0, 1.5, 0.06, 1.1]] : [] })),
@@ -105,6 +108,8 @@ function quarter(region, { convents = 0, seed = 5, hamlets = true, map = false, 
   estates.release() // first, or their trees would count as standing on blocked ground
   const tidied = d.tidy()
   if (map) say('plots', plots.length + ' plots, ' + d.trees.length + ' trees, ' + tidied)
+  const things = lived(d, openings, { quays, seed })
+  if (map) say('lived in', things)
   return { b, d, f, net, plots, doors, estates: estates.list }
 }
 
@@ -164,7 +169,7 @@ if (!draft) {
   // Doors that stand open: yaw = the model's; the player's yaw for the way in is -yaw
   head.open = main.doors.map((o) => ({ name: o.name, room: o.room, x: round(o.x * 100) / 100, y: round(o.y * 100) / 100, z: round(o.z * 100) / 100, yaw: round(o.yaw * 1000) / 1000 }))
   head.squares = main.net.squares.map((q) => [round(q.x), round(q.z), round(q.r)])
-  writeFileSync(path('public/data/layout.json'), JSON.stringify(head))
+  writeFileSync(target('layout.json'), JSON.stringify(head))
   const p2 = writePlots({ trees: all.flatMap((a) => a.d.trees), areas: all.flatMap((a) => a.d.areas), hedges: all.flatMap((a) => a.d.hedges) })
   say('files', `${items.length} instances, layout ${(bytes / 1e6).toFixed(2)} MB, plots ${(p2 / 1e6).toFixed(2)} MB`)
   distances(region)

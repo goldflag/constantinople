@@ -5,12 +5,12 @@ import { M } from '../../kit/materials.js'
 import { bump, lit, motion, shared } from './shading.js'
 import { noiseMap, sampleLayer, velocityOut } from './archmat.js'
 import { sink } from '../world/horizon.js'
+import { json, read } from './files.js'
 
 const QUADS = 32, LEAF = 64
 
-export async function loadHeights(base) {
-  const info = await fetch(base + 'height.json').then((r) => r.json())
-  const h = new Float32Array(await fetch(base + 'height.bin').then((r) => r.arrayBuffer()))
+export async function loadHeights() {
+  const [info, h] = await Promise.all([json('data/height.json'), read('data/height.bin').then((b) => new Float32Array(b))])
   const { size, cell, x0, z0 } = info
   const at = (x, z) => {
     const a = Math.min(Math.max((x - x0) / cell, 0), size - 1.001), b = Math.min(Math.max((z - z0) / cell, 0), size - 1.001)

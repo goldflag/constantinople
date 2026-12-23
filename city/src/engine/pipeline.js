@@ -7,7 +7,7 @@ import {
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { taau } from './taau.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
-import { aerial, ambientOut, noise, normalOut, restlessOut, shadeOut, sunAt, u, underRoof } from './shading.js'
+import { aerial, ambientOut, noise, normalOut, restlessOut, cloudShade, openSky, shadeOut, sunBelow, u, underRoof } from './shading.js'
 import { velocityOut } from './archmat.js'
 
 export async function createRenderer(canvas) {
@@ -35,7 +35,7 @@ export class Pipeline {
     this.dust = uniform(0) // sunlight scattered per metre of air, raised indoors
     this.saturation = uniform(1.12)
     this.inside = smoothstep(0.0002, 0.002, this.dust) // rooms are printed softer and lighter than the street
-    this.black = mix(float(0.055), float(0.014), this.inside) // what the film shows as black
+    this.black = mix(float(0.045), float(0.014), this.inside) // what the film shows as black
     const view = (this.view = pass(scene, camera, { samples: 0, type: THREE.HalfFloatType }))
     view.setMRT(mrt({ output, normal: normalOut, ambient: vec4(ambientOut, restlessOut.lessThan(0).select(restlessOut.min(shadeOut.negate()), max(restlessOut, shadeOut))), velocity: velocityOut }))
     view.getTexture('normal').type = THREE.UnsignedByteType
@@ -75,7 +75,7 @@ export class Pipeline {
       Loop({ start: 0, end: n }, ({ i }) => {
         // Only the air of rooms is dusty, not the sunny street beyond the door.
         const at = old.eye.add(dir.mul(reach.mul(float(i).add(j).div(n)))).toVar()
-        sum.addAssign(sunAt(at).mul(underRoof(at)))
+        sum.addAssign(sunBelow(at).mul(underRoof(at)))
       })
       sum.assign(sum.div(n).mul(reach))
       const w = lookup(old.vpBefore, old.eye.add(dir.mul(reach.mul(0.6)))), h = old.before.sample(w).toVar()
@@ -105,7 +105,7 @@ export class Pipeline {
             sum.addAssign(d.r.mul(k))
             weight.addAssign(k)
           }
-          const forward = dot(dir, u.sunDir).mul(0.5).add(0.5).pow(3).mul(1.6).add(0.35)
+          const forward = cloudShade(eye).mul(dot(dir, u.sunDir).mul(0.5).add(0.5).pow(3).mul(1.6).add(0.35))
           col.addAssign(u.sunColor.mul(sum.div(weight).mul(forward).mul(this.dust)))
         })
       })
@@ -118,6 +118,30 @@ export class Pipeline {
     if (PEOPLE) taa.figureNode = ambient // figures write their restlessness with a minus
     const image = taa.getTextureNode()
     this.bloom = bloom(image, 0.055, 0.6, 0)
+    // How bright the picture is around each spot (log2), an eighth of its size. The blur stops at strong edges, so that no halo runs round a roof
+    // against the sky. The print lifts what is dark on the whole and holds back what is bright, and leaves the detail in both alone.
+    const luma = vec3(0.2126, 0.7152, 0.0722), stops = (q) => log2(max(dot(q, luma), 0.0005)), small = { type: THREE.HalfFloatType, depthBuffer: false }
+    const first = rtt(Fn(() => {
+      const px = vec2(2).div(vec2(textureSize(image, 0))), c = uv()
+      return vec4(vec3([[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([x, y]) => stops(image.sample(c.add(px.mul(vec2(x, y)))).rgb)).reduce((a, b) => a.add(b)).div(5)), 1)
+    })(), 16, 16, small)
+    const spread = (from, x, y) => rtt(Fn(() => {
+      const px = vec2(x, y).div(vec2(textureSize(from, 0))).toVar(), c = uv(), mid = from.sample(c).r.toVar(), sum = mid.toVar(), all = float(1).toVar()
+      Loop({ start: 1, end: 8 }, ({ i }) => {
+        for (const side of [-1, 1]) {
+          const v = from.sample(c.add(px.mul(float(i).mul(2 * side)))).r.toVar(), d = v.sub(mid).div(1.5), w = exp(d.mul(d).add(float(i).mul(float(i)).div(34)).negate())
+          sum.addAssign(v.mul(w))
+          all.addAssign(w)
+        }
+      })
+      return vec4(vec3(sum.div(all)), 1)
+    })(), 16, 16, small)
+    const across = spread(first, 1, 0), around = spread(across, 0, 1)
+    this.surroundings = [first, across, around]
+    // How much of the large differences the print evens out, in the dark; of the bright ones a third. A square has sun and shade side by side and needs it; in a lane
+    // all lies in the same shade, and lifting its dark wood and corners would only make it flat.
+    this.even = uniform(0.19)
+    const wide = mix(mix(float(0.1), float(1), smoothstep(0.72, 0.95, openSky(eye))), float(1), this.inside)
     // Exposure follows the average brightness of the frame like a camera left on automatic.
     const state = instancedArray(new Float32Array([1]), 'float')
     const dt = (this.dt = uniform(0.016)), jump = (this.jump = uniform(0)) // > 0 for a moment after a leap to another place: nobody's eyes have to get used to it
@@ -151,7 +175,11 @@ export class Pipeline {
       const lobe = clamp(max(room.r, max(room.g, room.b)), -0.1875, 0).mul(0.6)
       const sharp = max(near.reduce((a, b) => a.add(b)).mul(lobe).add(mid).div(lobe.mul(4).add(1)), 0).toVar()
       const crisp = sharp.div(max(max(sharp.r, max(sharp.g, sharp.b)).oneMinus(), 0.002)).div(e)
-      const hdr = crisp.mul(0.965).add(this.bloom.rgb)
+      const own = stops(crisp).toVar(), tx = vec2(0.5).div(vec2(textureSize(around, 0))), near4 = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => around.sample(c.add(tx.mul(vec2(x, y)))).r)
+      const fits = near4.map((v) => exp(v.sub(own).div(1.5).pow(2).negate()).add(0.001)), field = near4.map((v, i) => v.mul(fits[i])).reduce((a, b) => a.add(b)).div(fits.reduce((a, b) => a.add(b)))
+      const under = float(-2.5).sub(field.add(log2(e))).toVar()
+      const dodge = exp2(under.mul(under.greaterThan(0).select(this.even, this.even.mul(0.35))).mul(this.inside.mul(-0.5).add(1)).mul(wide).clamp(-0.6, 0.9))
+      const hdr = crisp.mul(0.965).add(this.bloom.rgb).mul(dodge)
       const r = length(c.sub(0.5).mul(vec2(1, 0.8)))
       const lens = pow(smoothstep(1.25, 0.25, r), 0.55)
       let x = agxToneMapping(hdr.mul(lens), e)
@@ -185,6 +213,7 @@ export class Pipeline {
     const d = this.renderer.getDrawingBufferSize(new THREE.Vector2())
     this.view.setResolutionScale(s)
     this.composite.setSize(Math.floor(d.x * s), Math.floor(d.y * s))
+    for (const t of this.surroundings) t.setSize(Math.ceil(d.x / 8), Math.ceil(d.y / 8))
     for (const t of this.beams.targets) t.setSize(Math.ceil((d.x * s) / 4), Math.ceil((d.y * s) / 4))
     this.beams.fresh = true
   }

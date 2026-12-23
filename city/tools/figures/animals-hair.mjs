@@ -56,6 +56,8 @@ export function hoofed(q, x, f, y, top, base, light) {
   const k = smooth(top + 0.004, top - 0.003, y), c = scale3(mix3(base, light, 0.4 + 0.5 * noise(f * 60, y * 9, x * 60)), 1 + 0.08 * sin(y * 700))
   return { ...q, c: mix3(q.c, c, k), amp: q.amp * (1 - k), rough: mix(q.rough, 0.55, k), hair: mix(q.hair, 0.3, k), h: q.h - 0.0015 * k + 0.0002 * k * sin(y * 700) }
 }
+/** Ribs under a thin coat, as relief in metres: they lean back towards the belly. a, b: first and last f; low, high: where they fade out; step: from rib to rib. */
+export const ribs = (f, y, { a, b, low, high, step = 0.058, deep = 0.0007 }) => deep * (sin(((f + (y - low) * 0.32) / step) * TAU) + 0.4 * noise(f * 14, y * 6, 3)) * smooth(a, a + 0.12, f) * smooth(b, b - 0.12, f) * smooth(low, low + 0.12, y) * smooth(high, high - 0.12, y)
 export const tones = (x, f, y, k = 1) => [fbm(x * 5 * k, f * 5 * k, y * 5 * k, 3), fbm(x * 21 * k + 7, f * 21 * k, y * 21 * k, 2), noise(x * 90 * k, f * 60 * k, y * 90 * k)]
 /** Multiplies the lengths of a spec: rows (first six numbers), joints, ends, feet, head and ear. */
 export function scaled(o, k) {

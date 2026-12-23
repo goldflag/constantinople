@@ -68,6 +68,12 @@ UVs are in **metres**. The shader divides them by the material's `size` (metres 
 shader leaves their texture alone. Anything that reads ids from a model file must mask them with `& 63`.
 `M.plasterWorn` shows brick, or rubble in some houses, where the plaster has come off. That happens in the shader; do not cut patches.
 
+**Age.** Out of doors `weather()` in `src/engine/archmat.js` adds what decades do: mud and damp at the foot of walls, runs below roof edges, dust in hollows, lichen on
+ledges and the shady side, silver-grey wood, tiles of different ages. How much each material takes is in the table `AGE`. Everything hangs on world positions and on the
+map of openness (height of the ground in front of a wall, of the roof behind it), so models need nothing for it: do not paint dirt with tints. Rooms with baked light stay clean.
+The scans themselves were made older by `tools/textures/age.mjs` (`aged` in `index.json`), which works on finished pictures and must get the ones from before (`--from`).
+Mean colours of materials that also stand in rooms may not change by more than 5 %, or the baked light no longer fits.
+
 ## Model format
 
 `Model` parts have a distance range `[near, far)` measured from the camera to the part's bounding box, so a builder supplies
@@ -138,6 +144,13 @@ Tools (all finish in seconds):
    `paved()` in `world.mjs` lists open paved ground (round Hagia Sophia, the great crossing, under the wharf). The layout reads the stops of
    all models and leaves 7 m in front of each one free, so build the models first. `flights()` lays steps along the contours wherever paved ground
    is steep; a model with steps of its own keeps them away with `m.extra('flights', [polygon, …])` (see `hagia-sophia/steps.js`). `alongWalls()` paints the road behind the land walls.
+5. `lived.mjs`, last: lean-tos, buttresses, vines, scaffolds, stools, bricks … against the walls (`monuments/fabric/lanes.js`). It has random
+   numbers of its own. Put new things there and not into the steps before it, and every house, lane and tree stays where it is.
+
+How houses age is in `monuments/fabric/age.js`: they lean, belly and sag (`settling`, `bend`), and walls carry scaffold holes, beam ends, walled-up
+windows and repairs (`marks`). It draws from a generator of its own (`own` in `house.js`): `rnd` decides on doors, and one more call to it would move the
+city. Side and back walls only give way inwards below 2.4 m, because the layout hangs doors on them. Dirt is up to `weather()` in `archmat.js`.
+To try something out: `node tools/layout/build.mjs --out <folder>` leaves `public/data` alone.
 
 Every run prints the share of houses, streets, gardens and bare ground for each built-up district. **Bare** is ground more than
 9 m from the next house or street that is no garden: it has to stay at 0–2 %. `--draft` prints the figures and draws a `--map` without
@@ -160,6 +173,13 @@ calls `garden` or `ploughed`. Afterwards run `node tools/layout/walk.mjs 300 5`:
   `node tools/plants/build.mjs` (needs the scans of `fetch.mjs`). `plants.json` carries the stamp of its `plants.bin`.
   `build.mjs --woods` rewrites only the tree lists of the clumps. Nothing wild grows on earth, lane, gravel, cobble or paving.
 
+## Soil and litter (`src/world/soil.js`, `litter.js`; `?no=litter` leaves the litter out)
+
+- `soil.js` makes the relief of open earth when the page loads: lumps, trodden prints, clods, footpaths and cart tracks. It is shading only; ground and walking height stay as they
+  are, so feet and houses need no change. `dressSoil` gives earth that belongs to a model (yards, the bank of the moat) the same relief in `archmat.js`.
+- `litter.js` lays small things in squares of 4 m round the eye, always the same ones at the same place, up to 33 m: straw by hay and stalls, sherds by jars, leaves of the tree
+  overhead, weeds at the foot of walls. Nothing lies under a roof. Pieces inside a low step or box are hidden by it and do no harm.
+
 ## People and animals (`src/world/crowd*.js`; `?no=life` or `?people=0` leaves them out, with `?only=…` add `&people=1`)
 
 - **Files.** `kit/figure.js` describes the format: rigs (bones and clips), meshes (bodies, clothes, things carried) and dye slots, by which every person gets
@@ -172,6 +192,12 @@ calls `garden` or `ploughed`. Afterwards run `node tools/layout/walk.mjs 300 5`:
   round the visitor give way, wait, stop for a chat and turn their heads. `crowd-cast.js` chooses body, clothes and colours from a seed.
   `crowd-draw.js` draws them all with one call per layer: clips lie in a storage buffer, the vertex shader poses each figure.
   When somebody looks at the visitor, the shader turns every vertex of the bones `head` and `jaw`; a new bone in the face has to be added there.
+- **Cloth.** The textures of wool and linen hold the thread only. Folds come from two shared layers, `drape` (what hangs) and `crumple` (what rests on the body);
+  `material()` in `crowd-draw.js` weighs them by the place on the body and adds woven bands, fading and street dust. Patterns and wear of a person lie in the
+  highest byte of the dyes, belly, stoop and shoulders in `form` (`crowd-cast.js`). u jumps at the armpits: what must not show a seam goes by the rest pose.
+- **Faces.** `crowd-faces.js` corrects the finished heads once at load (the files stay as they are): long noses are shortened, and `zone.x` gets the distance of hair
+  from its edge and of skin from the cloth over it, by which `material()` thins out beards and darkens the neck under a collar. The highest byte of the skin dye says how much
+  of the old skin is mixed in (same layout, `aged` in the material table), that of the hair dye how many hairs are grey.
 - A model keeps people off a place with a collider. A floor that is drawn but has no collider carries nobody.
 
 ## Interior light
@@ -188,12 +214,40 @@ changed, otherwise interiors are lit as if they stood in the open. Notes:
   with windows. Windowless rooms (cisterns, crypts, vaulted substructures) need 5-8 times the power per lamp, and light openings help.
 - Any gap between a vault and its wall shows as a bright sliver of sky. Look for them in the dark corners.
 
+## Loading in stages (`tools/stream.mjs`, `src/engine/files.js`, `stream.js`)
+
+While developing, everything is read from `public/` as the tools wrote it. The built page, and `?stream` on the development server, reads `stream/` instead:
+
+- `node tools/stream.mjs` (part of `npm run build`, 20 s for everything, 1 s when nothing changed) packs every source and names the result after its content.
+  Positions become multiples of half a millimetre, every number is stored as the difference from the one before and split into byte planes (`unpack.js`),
+  then deflated: 635 MB with gzip become 334. `--check` unpacks all of it again and compares.
+- **Stages.** Meshes drawn beyond 320 m, all colliders and placements, the terrain, half-size surfaces and what is in sight of the first stop come before one can go in
+  (`boot` in the list, about 70 MB). Then, by rank: packs in sight, people, packs that will soon be in sight, sharp surfaces.
+- **Packs** hold meshes of one model with like drawing distance and place, about 1.3 MB unpacked. `Stream.look` fetches one shortly before its first mesh comes into range.
+- **Stand-ins.** A mesh that is still on its way has `geometry.pending`; its bounds and triangle count are known. The coarser level stands in: for repeated pieces the next level,
+  for parts the one that begins where this one ends and fills the same space. So give every outer part a version for beyond 320 m.
+- **Room light** (`.light`) comes with the first pack of a model's interior; until then its materials count as standing in the open. The shaders are the same before and after.
+- New files need no list: whatever is in `public/data`, `models`, `tex` is packed. Read them with `read`, `json`, `picture` or `address` from `files.js`, never with `fetch`.
+- `node tools/stages.mjs same` compares the built city with the whole one at 40 stops; `node tools/stages.mjs slow --mbit 50` shows what a visitor with such a line waits for.
+
 ## Air, exposure, print (`src/engine/shading.js`, `pipeline.js`)
 
 - `aerial()` is the haze of clear air: thinner with height, red light passes farther than blue. Its colour is the mean of the lowest 8° of
-  the sky, so land, sea and sky meet without a line. `clearHorizon()` removes the violet cloud belt of the sky photograph.
+  the sky, so land, sea and sky meet without a line.
+- The clear sky is computed at the start from the scattering of sunlight in air and haze (`kit/air.js`), and its light follows from it. The photographed sky
+  (`tex/sky.hdr`) now only serves `tools/bake`.
+- **Clouds** (`src/world/clouds.js`) are painted a few tiles per frame into a round picture of the sky, one whole sky at the start and after a leap. The sky, water and
+  polished stone look it up (`cloudsAt`, `skyRadiance`). Their shadow is a map of its own (`cloudShade`) that multiplies the sun in `sunAt`; the kept shadow maps of the
+  buildings know nothing of it. `?no=clouds` leaves them out. One cannot fly above them: the sky is painted as seen from 950 m at most.
+  In `body()` an edge is crisp only on the rising heads (`top`) and torn elsewhere, and small clouds stay thin; noise never adds anything outside the outline, or crumbs float in the air.
+  After a change of the map look for a new `START`: the square in front of Hagia Sophia should lie in the sun for the first ten minutes.
+- **Light from sunlit walls and paving** is measured once at the start (`bounce.js`, from the height map of `openness.js`) and added in `lit()` where no baked light is.
+  It weakens towards the ground of a lane and under sills and beams, and a wall that looks across a lane sees less sky than its paving.
+- The print lifts what is dark on the whole and holds back a little what is bright (`even` in `pipeline.js`); detail in both stays as it is. More than about 0.25 looks painted.
+  Squares and views from above get all of it, lanes a tenth: there everything lies in the same shade and lifting it only makes it flat.
 - The exposure follows the picture like an eye, and jumps after a leap to another place.
 - Rooms (where `dust` > 0) are printed softer and lighter than the street: `inside` in `pipeline.js`. Judge colours in both.
+- While the camera moves, `taau.js` reads the last picture with a sharp filter on figures and unbroken surfaces, with a soft one where depth jumps (leaves, railings).
 - The picture is sharpened after upscaling. If edges get halos, lower the factor on `lobe`.
 
 ## TSL notes (three 0.188)
