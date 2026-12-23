@@ -738,11 +738,11 @@
    "dyes": {
     "coat": [
      "#ffffff",
-     "#fff2dc",
+     "#f6ecdc",
      "#ffffff",
-     "#e6ddd0",
-     "#e2bd94",
-     "#b98058"
+     "#ddd6cc",
+     "#d8c2a8",
+     "#a58a70"
     ]
    },
    "skin": "ox",
@@ -753,11 +753,11 @@
    "lods": [
     {
      "far": 7,
-     "tris": 8800
+     "tris": 8798
     },
     {
      "far": 22,
-     "tris": 2448
+     "tris": 2450
     },
     {
      "far": 70,
@@ -783,11 +783,11 @@
     "coat": [
      "#ffffff",
      "#ffffff",
-     "#f0dcc4",
-     "#e8e2d8",
-     "#c99a72",
-     "#8a5e42",
-     "#4a3c34"
+     "#ece0d0",
+     "#e4e0d8",
+     "#bca48c",
+     "#7e6554",
+     "#4a403a"
     ]
    },
    "skin": "goat",
@@ -802,11 +802,11 @@
     },
     {
      "far": 70,
-     "tris": 590
+     "tris": 588
     },
     {
      "far": 350,
-     "tris": 114
+     "tris": 116
     }
    ]
   },
@@ -823,11 +823,11 @@
    "dyes": {
     "coat": [
      "#ffffff",
-     "#fff6e4",
-     "#efe2cc",
-     "#e6ddd2",
-     "#8a6a52",
-     "#5a463a"
+     "#fbf5ea",
+     "#ebe4d8",
+     "#e0dad2",
+     "#82705f",
+     "#574a42"
     ]
    },
    "skin": "sheep",
@@ -838,11 +838,11 @@
     },
     {
      "far": 22,
-     "tris": 2448
+     "tris": 2450
     },
     {
      "far": 70,
-     "tris": 588
+     "tris": 590
     },
     {
      "far": 350,
@@ -903,10 +903,10 @@
    "dyes": {
     "coat": [
      "#ffffff",
-     "#f4e4cc",
-     "#fff0d8",
-     "#dcc4a8",
-     "#c8ac92"
+     "#f2e8da",
+     "#faf0e2",
+     "#d8c8b4",
+     "#c0ae9c"
     ]
    },
    "skin": "camel",
@@ -966,7 +966,7 @@
     },
     {
      "far": 350,
-     "tris": 114
+     "tris": 116
     }
    ]
   },
@@ -983,17 +983,17 @@
    "dyes": {
     "coat": [
      "#ffffff",
-     "#fff0dc",
-     "#d8c4b4",
-     "#ffe2c4",
-     "#b8aaa2"
+     "#f4e8da",
+     "#cfc2b8",
+     "#eedcc8",
+     "#b0a6a0"
     ]
    },
    "skin": "mule",
    "lods": [
     {
      "far": 7,
-     "tris": 8798
+     "tris": 8800
     },
     {
      "far": 22,
@@ -1022,21 +1022,21 @@
    "dyes": {
     "coat": [
      "#ffffff",
-     "#e8c8b0",
-     "#b89a8a",
-     "#ffdcb8",
-     "#a08e84"
+     "#dccabc",
+     "#b4a298",
+     "#f2dfca",
+     "#988c86"
     ]
    },
    "skin": "horse",
    "lods": [
     {
      "far": 7,
-     "tris": 8800
+     "tris": 8798
     },
     {
      "far": 22,
-     "tris": 2450
+     "tris": 2448
     },
     {
      "far": 70,
@@ -1069,11 +1069,11 @@
    "lods": [
     {
      "far": 7,
-     "tris": 8800
+     "tris": 8798
     },
     {
      "far": 22,
-     "tris": 2450
+     "tris": 2448
     },
     {
      "far": 70,
@@ -1098,11 +1098,11 @@
    "dyes": {
     "coat": [
      "#ffffff",
-     "#e8d2b8",
-     "#fff2dc",
-     "#cbb098",
-     "#a58e7a",
-     "#e2dad2"
+     "#e2d4c4",
+     "#faf0e2",
+     "#c2b2a2",
+     "#9e9085",
+     "#e0dad4"
     ]
    },
    "skin": "dog",
