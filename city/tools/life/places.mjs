@@ -2,7 +2,7 @@
 // roaming animals. Every place is tested against the colliders and becomes an obstacle for the routes. Output: [{ kind, x, y, z, yaw, h, group }].
 import * as THREE from 'three'
 import { random, stand } from '../../src/world/crowd-kinds.js'
-import { perched } from './world.mjs'
+import { openGround, perched, viewpoints } from './world.mjs'
 const { hypot, cos, sin, atan2, PI, abs, min, max, floor, ceil } = Math
 
 export const world = (o, u, v) => { const c = cos(o.yaw), s = sin(o.yaw); return [o.x + u * c + v * s, o.z - u * s + v * c] }
@@ -278,6 +278,37 @@ export function places(city, nav, surface, { lanes, churches, dense, wharf }) {
   // Hagia Sophia: the doorkeepers at the doors from the narthex; the baths of Zeuxippos
   crowd(-41, -26, 33, 2.6, 2, ['priest', M], [-52, -32])
   for (const [x, z] of [[-118, 142.6], [-129.7, 134.9]]) crowd(x, z, city.physics.floor(x, z, 34), 6, 4, [T, 'idle', T, 'sweeper'], null)
+  settle()
+
+  // ---------------------------------------------------------------- open paved ground round the great buildings
+  for (const { poly, area, share } of openGround(city)) {
+    const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]), n = (area * share) / 420
+    for (let t = 0, k = 0; t < 900 && k < n; t++) {
+      const x = rnd.range(min(...xs), max(...xs)), z = rnd.range(min(...zs), max(...zs))
+      if (!inside(x, z, poly)) continue
+      const y = city.physics.floor(x, z, city.height(x, z) + 0.8), r = rnd()
+      if (!(abs(y - city.height(x, z)) < 0.8)) continue
+      if (r < 0.52 ? talkers(x, z, y) : put(r < 0.68 ? V : r < 0.82 ? 'idle' : r < 0.9 ? 'ground' : r < 0.94 ? 'sweeper' : r < 0.97 ? 'dog' : 'donkey', x, z, y, rnd() * 6.283, { room: r > 0.97 ? 1.7 : 1.2, ...(r > 0.97 ? { solid: 0.85, gap: 0.6 } : {}) })) k++
+      if (r > 0.86 && r < 0.9) play(x + 3, z + 2)
+    }
+  }
+  settle()
+  // Famous places that nothing above has filled: [model, viewpoint, reach, how many, kinds]
+  const sights = viewpoints(city), G = 'guard', O = 'official', W = 'soldier'
+  for (const [id, title, r, n, kinds] of [
+    ['hagia-sophia', /^South gallery/, 9, 6, [V, V, D, O, T]], ['hagia-sophia', /^West gallery/, 9, 4, [T, V, G]], ['hagia-sophia', /^North gallery/, 9, 5, [V, D, T]], ['hagia-sophia', /^Marble door/, 6, 3, ['priest', V, M]],
+    ['hagia-irene', /gallery/, 7, 3, [V, D, M]], ['holy-apostles', /gallery/, 7, 4, [V, D, M]], ['holy-apostles', /^Mausoleum of Con/, 7, 4, [D, V, 'priest']], ['sergius-bacchus', /gallery/, 6, 3, [M, V]], ['stoudios', /gallery/, 6, 2, [M]],
+    ['hippodrome', /^Obelisk of Theo/, 15, 8, [V, T, V, 'idle', 'ground']], ['hippodrome', /^The Serpent/, 12, 6, [V, T, V, 'idle']], ['hippodrome', /Constantine VII/, 15, 7, [V, T, 'horse', 'idle', 'ground']], ['hippodrome', /sphendone/, 15, 5, [T, 'idle', 'horse', V]],
+    ['hippodrome', /^In the seats/, 9, 6, ['idle', T, 'idle']], ['hippodrome', /^Under the seats/, 8, 4, ['idle', 'ground', 'sweeper', 'cat']],
+    ['golden-gate', /^Golden Gate/, 14, 9, [W, T, 'idle', T, V, 'donkey']], ['golden-gate', /pylon/, 5, 2, [W]], ['land-walls', /^Gate of Rhegion/, 13, 6, [W, T, 'idle', 'donkey', 'ground']], ['land-walls', /^Fifth Military/, 12, 4, [W, W, T]],
+    ['land-walls', /^Gate of (Charisius|Xylokerkos|Pege|St Romanus)/, 13, 5, [W, T, 'idle', 'donkey', 'ground']], ['land-walls', /^Walls of Blach/, 12, 3, [W, 'idle', 'goat']], ['land-walls', /^On the inner wall/, 14, 3, [W]],
+    ['sea-walls', /Marmara/, 12, 4, ['sailor', 'idle', T]], ['sea-walls', /Eugenius/, 12, 6, [T, 'sailor', 'idle', 'ground']], ['sea-walls', /Hodegetria/, 12, 7, [V, D, 'beggar', T, 'sailor']], ['marble-tower', /./, 8, 2, [W, 'sailor']],
+    ['column-goths', /./, 14, 6, [V, T, 'idle', 'goat']], ['column-marcian', /./, 11, 5, [T, V, 'idle']], ['constantinian-wall', /^Remains/, 12, 5, ['goat', 'goat', 'idle', T]], ['constantinian-wall', /^Old/, 12, 4, [T, 'idle', W]],
+    ['boukoleon', /quay/, 12, 6, [G, 'sailor', O, 'sailor']], ['boukoleon', /balcony/, 7, 2, [O, G]], ['chrysotriklinos', /^Garden/, 9, 3, [O, 'sweeper', O]], ['chrysotriklinos', /^The terrace/, 12, 4, [G, O, T]], ['pharos-church', /./, 6, 3, ['priest', O, D]],
+    ['palace-grounds', /./, 11, 4, [O, G, 'sweeper', O]], ['tzykanisterion', /./, 20, 7, ['horse', O, O, G, 'horse']], ['mangana', /./, 9, 3, [O, M, W]], ['great-palace', /guards/, 9, 4, [G, O]], ['magnaura', /^The Magnaura/, 10, 4, [O, G]],
+    ['patriarchate', /^Library/, 5, 2, ['reader', 'priest']], ['sampson', /./, 9, 4, ['idle', 'ground', M, 'priest']], ['kastellion', /./, 12, 4, [W, 'sailor']], ['philoxenos-cistern', /yard/, 8, 4, ['fetcher', T, 'fetcher']], ['open-cisterns', /./, 14, 4, ['idle', T, 'ground', 'goat']],
+    ['harbours', /Neorion|Kontoskalion|Theodosius/, 13, 5, ['sailor', T, 'sailor', 'ground', 'cat']], ['aqueduct-valens', /^Aqueduct/, 13, 5, [T, 'idle', 'play', 'donkey']],
+  ]) for (const s of sights) if (s.id === id && title.test(s.title)) crowd(s.x, s.z, s.y + 0.1, r, n, kinds, null)
   settle()
   return { list: out, skipped, guards, stops: stops.length }
 }

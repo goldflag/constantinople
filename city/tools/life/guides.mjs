@@ -2,6 +2,7 @@
 // → [{ kind, n, y, guide: [[x, z, y?]…], r (half width kept free), alt: narrower guides to try when the first one fails }]
 import { random } from '../../src/world/crowd-kinds.js'
 import { inside, world } from './places.mjs'
+import { openGround, viewpoints } from './world.mjs'
 const { hypot, floor, min, max, abs, round, sin, cos, ceil } = Math
 
 const length = (p) => { let s = 0; for (let i = 1; i < p.length; i++) s += hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s }
@@ -207,6 +208,25 @@ export function guides(city, { lanes, crossings, dense, churches, wharf }) {
   }
   // Patrols on the land walls and the guard at the Golden Gate
   tour('patrol', 2, 13.6, [[-4840, 1736], [-4848, 1722], [-4838, 1712], [-4832, 1728]])
+  const sights = viewpoints(city)
+  for (const s of sights) if (s.id === 'land-walls' && /^On the inner wall/.test(s.title)) {
+    const g = city.geo.walls.land.gates.reduce((a, b) => (hypot(b.x - s.x, b.z - s.z) < hypot(a.x - s.x, a.z - s.z) ? b : a)), tx = cos(g.yaw), tz = -sin(g.yaw)
+    for (const e of [-1, 1]) { const line = (o) => Array.from({ length: 9 }, (_, i) => [s.x + tx * e * i * 4 + tz * o, s.z + tz * e * i * 4 - tx * o]); add('patrol', 2, thereAndBack(line(0), 0.35), s.y + 0.2, { reach: 3, miss: 3, margin: 6, alt: [thereAndBack(line(1), 0.3), thereAndBack(line(-1), 0.3), thereAndBack(line(0).slice(0, 5), 0)] }) }
+  }
+
+  // ---------------------------------------------------------------- open paved ground round the great buildings
+  for (const { poly, area, share } of openGround(city)) {
+    const n = max(1, round((area * share) / 620))
+    ramble(poly, null, n, 6, 'street', max(3, min(8, round((area * share) / n / 80))))
+    if (area > 5000) ramble(poly, null, 3, 7, 'traffic', 2, { r: 0.75 }), ramble(poly, null, 2, 6, 'kids', 2), ramble(poly, null, 1, 7, 'patrol', 2)
+  }
+  // The arena of the Hippodrome on a day without races: strollers round the spina, horses being led and ridden
+  const hippo = S('hippodrome')
+  if (hippo) for (const [kind, n, mid, u, v, r] of [ // middle of the loop across the arena, half width, half length; the spina reaches 115 m each way
+    ['street', 9, 0, 12, 134, 0.3], ['street', 8, 0, 23, 150, 0.3], ['traffic', 6, 0, 29, 160, 0.75], ['kids', 3, 20, 6, 28, 0.3], ['street', 6, 18, 8, 55, 0.3], ['street', 6, -18, 8, 60, 0.3], ['patrol', 2, -30, 4, 90, 0.3]]) {
+    const ring = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * 6.283; return world(hippo, mid + u * max(-1, min(1, cos(a) * 1.6)), v * sin(a)) })
+    tour(kind, n, hippo.y + 0.2, ring, { r })
+  }
   return out
 }
 

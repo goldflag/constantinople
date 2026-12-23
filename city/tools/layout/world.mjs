@@ -108,7 +108,7 @@ const frame = (sites, id) => {
  * Zeuxippos baths, the Chalke and the west front of the atrium of Hagia Sophia. Corners in the Milion's own frame
  * (+Z towards the Mese, −X towards Hagia Sophia), read off the footprints in data/sites.json.
  */
-function paved(sites) {
+export function paved(sites) {
   const at = frame(sites, 'milion'), h = frame(sites, 'hippodrome')
   if (!at || !h) return []
   const rings = [[

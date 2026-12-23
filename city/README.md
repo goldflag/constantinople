@@ -36,7 +36,7 @@ Then open the address it prints in a browser with WebGPU (a current Chrome works
 - The land around to the horizon: the Princes' Islands, the hills of Asia, the mountains in the south.
 - About 52,000 houses along lanes and round courts, with yards, gardens and fields, and walled great houses and convents among them. Some taverns, bakeries, workshops and houses are open.
 
-About 17,000 people and 2,500 animals live in the streets, squares, harbours and churches: porters, sellers, monks, soldiers, children,
+About 18,000 people and 2,500 animals live in the streets, squares, harbours and churches: porters, sellers, monks, soldiers, children,
 donkeys with their loads, oxcarts, goats, dogs, cats and pigeons. `?no=life` in the address leaves them out.
 
 ## What is certain and what is not

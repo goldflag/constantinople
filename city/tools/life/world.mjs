@@ -6,9 +6,14 @@ import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { Physics } from '../../src/engine/physics.js'
 import { M } from '../../kit/materials.js'
+import { paved } from '../layout/world.mjs'
 
 const root = new URL('../../', import.meta.url)
 export const path = (p) => new URL(p, root)
+/** The open paved ground round the great buildings (the crossing at the Milion, the surroundings of Hagia Sophia …): { poly, area, share }, share 1 = as lively as a forum. */
+export const openGround = (city) => paved(city.sites).filter((p) => !p.covered).map((poly, i) => ({ poly, share: i ? 0.6 : 1, area: Math.abs(poly.reduce((s, [x, z], k) => { const [a, b] = poly[(k + 1) % poly.length]; return s + (x * b - a * z) / 2 }, 0)) }))
+/** Where the visitor is taken: { id, title, x, y, z, yaw } */
+export const viewpoints = (city) => city.drawn.flatMap(({ id, file, world }) => (file.head.stops ?? []).map((s) => { const v = new THREE.Vector3(s.x, s.y, s.z).applyMatrix4(world); return { id, title: s.title, x: v.x, y: v.y, z: v.z } }))
 export const json = (p, other) => (other !== undefined && !existsSync(path(p)) ? other : JSON.parse(readFileSync(path(p))))
 const open = (p) => {
   const file = readFileSync(path(p)), buffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.length), n = new DataView(buffer).getUint32(0, true)
