@@ -45,6 +45,8 @@
     {"id":40,"name":"flame","size":1,"sources":[],"albedo":[0.8,0.8,0.8],"roughness":1,"relief":0},
     {"id":41,"name":"fresco","size":3,"sources":["plastered_wall_03","Plaster007","red_plaster_weathered"],"albedo":[0.5165,0.469,0.3821],"roughness":0.756,"relief":0.0139},
     {"id":42,"name":"opusfloor","size":4,"sources":["pebble_cemented_floor","Marble021"],"albedo":[0.354,0.3082,0.2515],"roughness":0.693,"relief":0.0122},
-    {"id":43,"name":"silver","size":1,"sources":["Metal007"],"albedo":[0.8223,0.8142,0.796],"roughness":0.245,"relief":0.0016}
+    {"id":43,"name":"silver","size":1,"sources":["Metal007"],"albedo":[0.8223,0.8142,0.796],"roughness":0.245,"relief":0.0016},
+    {"id":44,"name":"capitals","size":0.37,"sources":["tools/carve"],"albedo":[0.5861,0.5581,0.5033],"roughness":0.5898,"relief":0.01},
+    {"id":45,"name":"capitals2","size":0.37,"sources":["tools/carve"],"albedo":[0.5814,0.5547,0.5037],"roughness":0.5909,"relief":0.01}
   ]
 }

@@ -1,0 +1,1954 @@
+{
+ "rigs": [
+  "child",
+  "human"
+ ],
+ "meshes": [
+  {
+   "id": "amphora-shoulder",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "porter",
+    "water-carrier",
+    "sailor",
+    "man-poor"
+   ],
+   "clips": [
+    "walk-carry-shoulder",
+    "stand-2"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    736,
+    402,
+    230,
+    109
+   ]
+  },
+  {
+   "id": "axe-long",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "guard-varangian"
+   ],
+   "clips": [
+    "guard",
+    "walk-staff"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    106,
+    76,
+    68,
+    68
+   ]
+  },
+  {
+   "id": "basket-arm",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "woman",
+    "woman-poor",
+    "old-woman",
+    "man"
+   ],
+   "clips": [
+    "stand-2",
+    "listen",
+    "talk"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    1100,
+    474,
+    404,
+    106
+   ]
+  },
+  {
+   "id": "basket-head",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "woman-poor",
+    "porter",
+    "farmer",
+    "seller"
+   ],
+   "clips": [
+    "walk-carry-head",
+    "stand",
+    "stand-2",
+    "listen"
+   ],
+   "dyes": {
+    "second": [
+     "#d6c9ac",
+     "#8c7454",
+     "#a4553c",
+     "#4f6478",
+     "#c0a052",
+     "#7c8790",
+     "#5b4a38"
+    ]
+   },
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    1612,
+    676,
+    482,
+    110
+   ]
+  },
+  {
+   "id": "beggar",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "beggar",
+    "old-man"
+   ],
+   "height": 1.7,
+   "radius": 0.35,
+   "scale": [
+    0.92,
+    1
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#eaddd0",
+     "#dbccbd",
+     "#c8b8a8",
+     "#b4a496"
+    ],
+    "hair": [
+     "#c9c2b6",
+     "#e4ded2",
+     "#aaa196",
+     "#f0ebe0"
+    ],
+    "main": [
+     "#a3947a",
+     "#84705a",
+     "#6f5e4a",
+     "#8d8472",
+     "#5e5244",
+     "#97815f"
+    ],
+    "second": [
+     "#a3947a",
+     "#84705a",
+     "#6f5e4a",
+     "#8d8472",
+     "#5e5244",
+     "#97815f"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8794,
+    2445,
+    582,
+    109
+   ]
+  },
+  {
+   "id": "book-open",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "monk",
+    "priest",
+    "official",
+    "nun"
+   ],
+   "clips": [
+    "read"
+   ],
+   "dyes": {
+    "leather": [
+     "#5a2f22",
+     "#3b2a1f",
+     "#6b4a30",
+     "#7a2620"
+    ]
+   },
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    48,
+    24,
+    16,
+    16
+   ]
+  },
+  {
+   "id": "book",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "monk",
+    "priest",
+    "official"
+   ],
+   "clips": [
+    "stand",
+    "walk"
+   ],
+   "dyes": {
+    "leather": [
+     "#5a2f22",
+     "#3b2a1f",
+     "#6b4a30",
+     "#7a2620"
+    ]
+   },
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    48,
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "id": "broom",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "woman-poor",
+    "man-poor",
+    "monk"
+   ],
+   "clips": [
+    "sweep"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    504,
+    196,
+    102,
+    102
+   ]
+  },
+  {
+   "id": "bucket",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "woman",
+    "woman-poor",
+    "water-carrier"
+   ],
+   "clips": [
+    "draw-water"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    396,
+    224,
+    138,
+    108
+   ]
+  },
+  {
+   "id": "bundle-head",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "woman-poor",
+    "woman",
+    "porter"
+   ],
+   "clips": [
+    "walk-carry-head",
+    "stand",
+    "stand-2",
+    "listen"
+   ],
+   "dyes": {
+    "second": [
+     "#d6c9ac",
+     "#8c7454",
+     "#a4553c",
+     "#4f6478",
+     "#c0a052",
+     "#7c8790",
+     "#5b4a38"
+    ]
+   },
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    748,
+    232,
+    48,
+    30
+   ]
+  },
+  {
+   "id": "child-boy",
+   "rig": "child",
+   "kind": "person",
+   "roles": [
+    "child-boy"
+   ],
+   "height": 1.2,
+   "radius": 0.28,
+   "scale": [
+    0.86,
+    1.14
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037",
+     "#b28a55"
+    ],
+    "main": [
+     "#b9a88a",
+     "#8c7454",
+     "#6d5338",
+     "#a4553c",
+     "#8a3b2c",
+     "#c0a052",
+     "#71804e",
+     "#4f6478",
+     "#7c8790",
+     "#9b8a6d",
+     "#5b4a38",
+     "#d3c6ab"
+    ],
+    "second": [
+     "#e8dfca",
+     "#d6c9ac",
+     "#c9bda2",
+     "#efe8d8",
+     "#a4553c",
+     "#8a3b2c",
+     "#c0a052"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8793,
+    2444,
+    585,
+    108
+   ]
+  },
+  {
+   "id": "child-girl",
+   "rig": "child",
+   "kind": "person",
+   "roles": [
+    "child-girl"
+   ],
+   "height": 1.2,
+   "radius": 0.28,
+   "scale": [
+    0.84,
+    1.12
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037",
+     "#b28a55"
+    ],
+    "main": [
+     "#b9a88a",
+     "#8c7454",
+     "#6d5338",
+     "#a4553c",
+     "#8a3b2c",
+     "#c0a052",
+     "#71804e",
+     "#4f6478",
+     "#7c8790",
+     "#9b8a6d",
+     "#5b4a38",
+     "#d3c6ab",
+     "#8a2f2a"
+    ],
+    "second": [
+     "#e8dfca",
+     "#d6c9ac",
+     "#c9bda2",
+     "#efe8d8",
+     "#a4553c",
+     "#8a3b2c",
+     "#c0a052"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8796,
+    2444,
+    585,
+    105
+   ]
+  },
+  {
+   "id": "craftsman",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "craftsman",
+    "seller",
+    "man-poor"
+   ],
+   "height": 1.7,
+   "radius": 0.35,
+   "scale": [
+    0.95,
+    1.05
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#eaddd0",
+     "#dbccbd",
+     "#c8b8a8",
+     "#b4a496"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037"
+    ],
+    "main": [
+     "#a3947a",
+     "#84705a",
+     "#6f5e4a",
+     "#8d8472",
+     "#5e5244",
+     "#97815f",
+     "#b9a88a",
+     "#8c7454",
+     "#6d5338",
+     "#a4553c"
+    ],
+    "second": [
+     "#a3947a",
+     "#84705a",
+     "#6f5e4a",
+     "#8d8472",
+     "#5e5244",
+     "#97815f"
+    ],
+    "cloak": [
+     "#5b4a38",
+     "#8a3b2c",
+     "#4f6478",
+     "#8d8472"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8793,
+    2442,
+    580,
+    98
+   ]
+  },
+  {
+   "id": "crate-front",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "porter",
+    "craftsman",
+    "sailor",
+    "seller"
+   ],
+   "clips": [
+    "walk-carry-front"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    1164,
+    564,
+    564,
+    110
+   ]
+  },
+  {
+   "id": "farmer",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "farmer",
+    "sailor",
+    "man-poor",
+    "man"
+   ],
+   "height": 1.7,
+   "radius": 0.35,
+   "scale": [
+    0.95,
+    1.05
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd",
+     "#c8b8a8",
+     "#b4a496"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037",
+     "#b28a55"
+    ],
+    "main": [
+     "#a3947a",
+     "#84705a",
+     "#6f5e4a",
+     "#8d8472",
+     "#5e5244",
+     "#97815f",
+     "#8c7454",
+     "#6d5338"
+    ],
+    "second": [
+     "#a3947a",
+     "#84705a",
+     "#6f5e4a",
+     "#8d8472",
+     "#5e5244",
+     "#97815f"
+    ],
+    "cloak": [
+     "#5b4a38",
+     "#6d5338",
+     "#8a3b2c",
+     "#8d8472"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8794,
+    2440,
+    582,
+    103
+   ]
+  },
+  {
+   "id": "firewood-back",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "farmer",
+    "man-poor",
+    "porter"
+   ],
+   "clips": [
+    "walk-carry-back"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    1672,
+    620,
+    262,
+    105
+   ]
+  },
+  {
+   "id": "hammer",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "craftsman"
+   ],
+   "clips": [
+    "hammer"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    44,
+    28,
+    24,
+    24
+   ]
+  },
+  {
+   "id": "jug-hand",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "woman",
+    "woman-poor",
+    "water-carrier"
+   ],
+   "clips": [
+    "stand",
+    "walk",
+    "walk-brisk",
+    "walk-old"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    510,
+    280,
+    170,
+    109
+   ]
+  },
+  {
+   "id": "man-rich",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "man-rich",
+    "official"
+   ],
+   "height": 1.7,
+   "radius": 0.42,
+   "scale": [
+    0.95,
+    1.05
+   ],
+   "clips": [
+    "walk",
+    "walk-old",
+    "walk-brisk",
+    "walk-staff",
+    "stand",
+    "stand-2",
+    "talk",
+    "listen",
+    "cross-self",
+    "look-up",
+    "guard",
+    "sit-bench",
+    "ride"
+   ],
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037",
+     "#aaa196"
+    ],
+    "main": [
+     "#8a2f2a",
+     "#2f4a66",
+     "#5d6b34",
+     "#b08a34",
+     "#7a4038",
+     "#355a50",
+     "#a34a2c",
+     "#ded3bc"
+    ],
+    "cloak": [
+     "#5a2a28",
+     "#26384e",
+     "#3f4a2a",
+     "#4a3a2c",
+     "#7c2f24"
+    ],
+    "leather": [
+     "#7a2620",
+     "#3b2a1f",
+     "#b08a34"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8795,
+    2448,
+    584,
+    67
+   ]
+  },
+  {
+   "id": "man-stout",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "man",
+    "seller",
+    "craftsman"
+   ],
+   "height": 1.7,
+   "radius": 0.4,
+   "scale": [
+    0.94,
+    1.02
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd",
+     "#c8b8a8",
+     "#b4a496"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037",
+     "#aaa196"
+    ],
+    "main": [
+     "#b9a88a",
+     "#8c7454",
+     "#6d5338",
+     "#a4553c",
+     "#8a3b2c",
+     "#c0a052",
+     "#71804e",
+     "#4f6478",
+     "#7c8790",
+     "#9b8a6d",
+     "#5b4a38",
+     "#d3c6ab",
+     "#8a2f2a",
+     "#2f4a66",
+     "#5d6b34",
+     "#b08a34"
+    ],
+    "second": [
+     "#cdbf9f",
+     "#5b4a38",
+     "#7c8790",
+     "#8c7454"
+    ],
+    "cloak": [
+     "#8a3b2c",
+     "#c0a052",
+     "#4f6478",
+     "#3b2f26"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8794,
+    2443,
+    585,
+    105
+   ]
+  },
+  {
+   "id": "man",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "man",
+    "seller",
+    "craftsman"
+   ],
+   "height": 1.7,
+   "radius": 0.35,
+   "scale": [
+    0.95,
+    1.05
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd",
+     "#c8b8a8",
+     "#b4a496"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037"
+    ],
+    "main": [
+     "#b9a88a",
+     "#8c7454",
+     "#6d5338",
+     "#a4553c",
+     "#8a3b2c",
+     "#c0a052",
+     "#71804e",
+     "#4f6478",
+     "#7c8790",
+     "#9b8a6d",
+     "#5b4a38",
+     "#d3c6ab"
+    ],
+    "second": [
+     "#cdbf9f",
+     "#8c7454",
+     "#a4553c",
+     "#5b4a38",
+     "#4f6478"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8792,
+    2449,
+    583,
+    93
+   ]
+  },
+  {
+   "id": "monk-young",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "monk"
+   ],
+   "height": 1.7,
+   "radius": 0.4,
+   "scale": [
+    0.95,
+    1.05
+   ],
+   "clips": [
+    "walk",
+    "walk-old",
+    "walk-brisk",
+    "walk-staff",
+    "stand",
+    "stand-2",
+    "talk",
+    "listen",
+    "cross-self",
+    "look-up",
+    "guard",
+    "sit-bench",
+    "ride"
+   ],
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037",
+     "#b28a55"
+    ],
+    "main": [
+     "#2c2825",
+     "#221f1e",
+     "#37302a",
+     "#2a2a2c"
+    ],
+    "cloak": [
+     "#2c2825",
+     "#221f1e",
+     "#37302a",
+     "#2a2a2c",
+     "#3d3129"
+    ],
+    "leather": [
+     "#3a2a1e",
+     "#4c3524"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8792,
+    2442,
+    583,
+    64
+   ]
+  },
+  {
+   "id": "monk",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "monk"
+   ],
+   "height": 1.7,
+   "radius": 0.38,
+   "scale": [
+    0.94,
+    1.03
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#c9c2b6",
+     "#e4ded2",
+     "#aaa196",
+     "#f0ebe0",
+     "#5a4433"
+    ],
+    "main": [
+     "#2c2825",
+     "#221f1e",
+     "#37302a",
+     "#2a2a2c"
+    ],
+    "leather": [
+     "#3a2a1e",
+     "#4c3524"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8798,
+    2447,
+    586,
+    109
+   ]
+  },
+  {
+   "id": "nun",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "nun"
+   ],
+   "height": 1.7,
+   "radius": 0.4,
+   "scale": [
+    0.9,
+    0.96
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037"
+    ],
+    "main": [
+     "#2c2825",
+     "#221f1e",
+     "#37302a",
+     "#2a2a2c"
+    ],
+    "cloak": [
+     "#2c2825",
+     "#221f1e",
+     "#37302a",
+     "#2a2a2c"
+    ],
+    "leather": [
+     "#2a211a"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8796,
+    2443,
+    586,
+    71
+   ]
+  },
+  {
+   "id": "official",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "official",
+    "man-rich"
+   ],
+   "height": 1.7,
+   "radius": 0.4,
+   "scale": [
+    0.95,
+    1.05
+   ],
+   "clips": [
+    "walk",
+    "walk-old",
+    "walk-brisk",
+    "walk-staff",
+    "stand",
+    "stand-2",
+    "talk",
+    "listen",
+    "cross-self",
+    "look-up",
+    "guard",
+    "sit-bench",
+    "ride"
+   ],
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037"
+    ],
+    "main": [
+     "#efe8d8",
+     "#ded3bc",
+     "#c9b27a"
+    ],
+    "cloak": [
+     "#7c2f24",
+     "#2f4a66",
+     "#355a50",
+     "#4a3a2c"
+    ],
+    "coat": [
+     "#8a2f2a",
+     "#efe8d8",
+     "#b08a34"
+    ],
+    "leather": [
+     "#3b2a1f",
+     "#7a2620"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8790,
+    2438,
+    586,
+    71
+   ]
+  },
+  {
+   "id": "old-man",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "old-man",
+    "man"
+   ],
+   "height": 1.7,
+   "radius": 0.35,
+   "scale": [
+    0.93,
+    1
+   ],
+   "clips": [
+    "walk",
+    "walk-old",
+    "walk-brisk",
+    "walk-staff",
+    "stand",
+    "stand-2",
+    "talk",
+    "listen",
+    "cross-self",
+    "look-up",
+    "guard",
+    "sit-bench",
+    "ride"
+   ],
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#c9c2b6",
+     "#e4ded2",
+     "#aaa196",
+     "#f0ebe0"
+    ],
+    "main": [
+     "#b9a88a",
+     "#8c7454",
+     "#6d5338",
+     "#a4553c",
+     "#8a3b2c",
+     "#c0a052",
+     "#71804e",
+     "#4f6478",
+     "#7c8790",
+     "#9b8a6d",
+     "#5b4a38",
+     "#d3c6ab"
+    ],
+    "second": [
+     "#e8dfca",
+     "#d6c9ac",
+     "#c9bda2",
+     "#efe8d8",
+     "#8a3b2c",
+     "#c0a052"
+    ],
+    "cloak": [
+     "#5b4a38",
+     "#6d5338",
+     "#4f6478",
+     "#8a3b2c",
+     "#71804e"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8796,
+    2445,
+    584,
+    71
+   ]
+  },
+  {
+   "id": "old-woman",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "old-woman",
+    "woman-poor"
+   ],
+   "height": 1.7,
+   "radius": 0.4,
+   "scale": [
+    0.86,
+    0.92
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#c9c2b6",
+     "#e4ded2",
+     "#aaa196",
+     "#f0ebe0"
+    ],
+    "main": [
+     "#a3947a",
+     "#84705a",
+     "#6f5e4a",
+     "#8d8472",
+     "#5e5244",
+     "#97815f",
+     "#8a3b2c",
+     "#c0a052",
+     "#71804e",
+     "#4f6478"
+    ],
+    "cloak": [
+     "#3a3230",
+     "#4a4038",
+     "#5a4a3c",
+     "#3e4a58",
+     "#6a2f33"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8795,
+    2438,
+    586,
+    70
+   ]
+  },
+  {
+   "id": "porter",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "porter",
+    "water-carrier",
+    "man-poor",
+    "sailor"
+   ],
+   "height": 1.7,
+   "radius": 0.35,
+   "scale": [
+    0.94,
+    1.03
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#dbccbd",
+     "#c8b8a8",
+     "#b4a496",
+     "#988b7f",
+     "#a99a8c",
+     "#7f7369"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037"
+    ],
+    "main": [
+     "#a3947a",
+     "#84705a",
+     "#6f5e4a",
+     "#8d8472",
+     "#5e5244",
+     "#97815f"
+    ],
+    "second": [
+     "#a3947a",
+     "#84705a",
+     "#6f5e4a",
+     "#8d8472",
+     "#5e5244",
+     "#97815f",
+     "#8a3b2c"
+    ],
+    "cloak": [
+     "#e8dfca",
+     "#d6c9ac",
+     "#c9bda2",
+     "#efe8d8",
+     "#8a3b2c"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8793,
+    2443,
+    584,
+    108
+   ]
+  },
+  {
+   "id": "priest-prayer",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "priest"
+   ],
+   "height": 1.7,
+   "radius": 0.42,
+   "scale": [
+    0.95,
+    1.05
+   ],
+   "clips": [
+    "stand",
+    "pray",
+    "kneel"
+   ],
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#c9c2b6",
+     "#e4ded2",
+     "#aaa196",
+     "#f0ebe0",
+     "#5a4433",
+     "#463528"
+    ],
+    "main": [
+     "#efe8d8",
+     "#ded3bc"
+    ],
+    "second": [
+     "#8a2f2a",
+     "#2f4a66",
+     "#b08a34"
+    ],
+    "cloak": [
+     "#7c2f24",
+     "#d3c6ab",
+     "#2f4a66",
+     "#8c6a34",
+     "#4a5a34"
+    ],
+    "leather": [
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8795,
+    2446,
+    585,
+    72
+   ]
+  },
+  {
+   "id": "priest",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "priest"
+   ],
+   "height": 1.7,
+   "radius": 0.42,
+   "scale": [
+    0.95,
+    1.05
+   ],
+   "clips": [
+    "walk",
+    "walk-old",
+    "walk-brisk",
+    "stand",
+    "stand-2",
+    "listen",
+    "look-up",
+    "sit-bench",
+    "ride"
+   ],
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#c9c2b6",
+     "#e4ded2",
+     "#aaa196",
+     "#f0ebe0",
+     "#5a4433",
+     "#463528"
+    ],
+    "main": [
+     "#efe8d8",
+     "#ded3bc"
+    ],
+    "second": [
+     "#8a2f2a",
+     "#2f4a66",
+     "#b08a34"
+    ],
+    "cloak": [
+     "#7c2f24",
+     "#d3c6ab",
+     "#2f4a66",
+     "#8c6a34",
+     "#4a5a34"
+    ],
+    "leather": [
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8794,
+    2449,
+    588,
+    71
+   ]
+  },
+  {
+   "id": "sack-back",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "porter",
+    "sailor",
+    "man-poor",
+    "farmer"
+   ],
+   "clips": [
+    "walk-carry-back"
+   ],
+   "dyes": {
+    "second": [
+     "#c9bda2",
+     "#a3947a",
+     "#8c7a5e"
+    ]
+   },
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    928,
+    312,
+    144,
+    110
+   ]
+  },
+  {
+   "id": "soldier",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "soldier"
+   ],
+   "height": 1.7,
+   "radius": 0.42,
+   "scale": [
+    0.98,
+    1.06
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd",
+     "#c8b8a8",
+     "#b4a496"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037"
+    ],
+    "main": [
+     "#a08c68",
+     "#8a3b2c",
+     "#6d5338",
+     "#c9b27a"
+    ],
+    "second": [
+     "#5b4a38",
+     "#8a3b2c",
+     "#7c8790"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8790,
+    2440,
+    579,
+    99
+   ]
+  },
+  {
+   "id": "spear-shield",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "soldier",
+    "guard-varangian"
+   ],
+   "clips": [
+    "guard",
+    "walk-staff"
+   ],
+   "dyes": {
+    "coat": [
+     "#8a2f2a",
+     "#2f4a66",
+     "#b08a34",
+     "#355a50",
+     "#ded3bc"
+    ]
+   },
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    822,
+    326,
+    178,
+    109
+   ]
+  },
+  {
+   "id": "staff",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "old-man",
+    "monk",
+    "beggar",
+    "farmer",
+    "priest"
+   ],
+   "clips": [
+    "walk-staff",
+    "guard"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    170,
+    70,
+    60,
+    60
+   ]
+  },
+  {
+   "id": "varangian",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "guard-varangian"
+   ],
+   "height": 1.7,
+   "radius": 0.45,
+   "scale": [
+    1.04,
+    1.1
+   ],
+   "clips": [
+    "walk",
+    "walk-old",
+    "walk-brisk",
+    "walk-staff",
+    "stand",
+    "stand-2",
+    "talk",
+    "listen",
+    "cross-self",
+    "look-up",
+    "guard",
+    "sit-bench",
+    "ride"
+   ],
+   "dyes": {
+    "skin": [
+     "#ffffff",
+     "#fff8f2",
+     "#f9f1ea"
+    ],
+    "hair": [
+     "#cfa973",
+     "#b28a55",
+     "#dfc08d",
+     "#a5713f"
+    ],
+    "main": [
+     "#8a2f2a",
+     "#7c2a24",
+     "#a34a2c"
+    ],
+    "second": [
+     "#5b4a38",
+     "#2f4a66",
+     "#8c7454"
+    ],
+    "cloak": [
+     "#7c2f24",
+     "#26384e",
+     "#5b4a38"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8755,
+    2440,
+    588,
+    101
+   ]
+  },
+  {
+   "id": "water-yoke",
+   "rig": "human",
+   "kind": "prop",
+   "roles": [
+    "water-carrier",
+    "porter",
+    "farmer"
+   ],
+   "clips": [
+    "walk-carry-shoulder",
+    "stand-2"
+   ],
+   "dyes": {},
+   "height": 1.7,
+   "radius": 0.5,
+   "owner": "people",
+   "tris": [
+    736,
+    408,
+    228,
+    108
+   ]
+  },
+  {
+   "id": "woman-rich",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "woman-rich"
+   ],
+   "height": 1.7,
+   "radius": 0.42,
+   "scale": [
+    0.91,
+    0.97
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037"
+    ],
+    "main": [
+     "#8a2f2a",
+     "#2f4a66",
+     "#5d6b34",
+     "#b08a34",
+     "#7a4038",
+     "#355a50",
+     "#a34a2c",
+     "#ded3bc"
+    ],
+    "cloak": [
+     "#efe8d8",
+     "#c9b27a",
+     "#8a2f2a",
+     "#2f4a66",
+     "#e8dfca"
+    ],
+    "leather": [
+     "#7a2620",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8795,
+    2443,
+    584,
+    71
+   ]
+  },
+  {
+   "id": "woman-young",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "woman",
+    "woman-poor"
+   ],
+   "height": 1.7,
+   "radius": 0.38,
+   "scale": [
+    0.89,
+    0.95
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037"
+    ],
+    "main": [
+     "#b9a88a",
+     "#8c7454",
+     "#6d5338",
+     "#a4553c",
+     "#8a3b2c",
+     "#c0a052",
+     "#71804e",
+     "#4f6478",
+     "#7c8790",
+     "#9b8a6d",
+     "#5b4a38",
+     "#d3c6ab",
+     "#8a2f2a",
+     "#5d6b34"
+    ],
+    "second": [
+     "#c0a052",
+     "#8a3b2c",
+     "#d6c9ac",
+     "#4f6478"
+    ],
+    "cloak": [
+     "#e8dfca",
+     "#d6c9ac",
+     "#c9bda2",
+     "#efe8d8",
+     "#c0a052",
+     "#a4553c",
+     "#7c8790"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8796,
+    2443,
+    586,
+    108
+   ]
+  },
+  {
+   "id": "woman",
+   "rig": "human",
+   "kind": "person",
+   "roles": [
+    "woman",
+    "woman-poor"
+   ],
+   "height": 1.7,
+   "radius": 0.38,
+   "scale": [
+    0.9,
+    0.96
+   ],
+   "clips": null,
+   "dyes": {
+    "skin": [
+     "#fffaf4",
+     "#f6ece2",
+     "#eaddd0",
+     "#dbccbd",
+     "#c8b8a8",
+     "#b4a496"
+    ],
+    "hair": [
+     "#5a4433",
+     "#463528",
+     "#6e533d",
+     "#3b2e25",
+     "#86684b",
+     "#524037"
+    ],
+    "main": [
+     "#b9a88a",
+     "#8c7454",
+     "#6d5338",
+     "#a4553c",
+     "#8a3b2c",
+     "#c0a052",
+     "#71804e",
+     "#4f6478",
+     "#7c8790",
+     "#9b8a6d",
+     "#5b4a38",
+     "#d3c6ab"
+    ],
+    "cloak": [
+     "#7a3b30",
+     "#5a4a3c",
+     "#3e4a58",
+     "#8c7454",
+     "#6a2f33",
+     "#a08c68",
+     "#4d5138",
+     "#cfc3a8"
+    ],
+    "leather": [
+     "#6b4a30",
+     "#4c3524",
+     "#8a6643",
+     "#3b2a1f"
+    ]
+   },
+   "owner": "people",
+   "tris": [
+    8794,
+    2445,
+    591,
+    69
+   ]
+  }
+ ]
+}

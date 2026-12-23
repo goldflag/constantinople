@@ -1,0 +1,1841 @@
+{
+ "rigs": [
+  "cart",
+  "handcart",
+  "goose",
+  "pigeon",
+  "cat",
+  "ox",
+  "goat",
+  "sheep",
+  "pig",
+  "camel",
+  "mule",
+  "horse",
+  "equid",
+  "dog",
+  "hen"
+ ],
+ "clips": {
+  "cart": [
+   {
+    "name": "roll",
+    "fps": 30,
+    "loop": true,
+    "speed": 0.87965,
+    "frames": 120
+   },
+   {
+    "name": "stand",
+    "fps": 2,
+    "loop": true,
+    "speed": 0,
+    "frames": 2
+   }
+  ],
+  "handcart": [
+   {
+    "name": "roll",
+    "fps": 30,
+    "loop": true,
+    "speed": 1.0472,
+    "frames": 72
+   },
+   {
+    "name": "stand",
+    "fps": 2,
+    "loop": true,
+    "speed": 0,
+    "frames": 2
+   }
+  ],
+  "goose": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 0.43478,
+    "frames": 28,
+    "marks": {
+     "step": [
+      0,
+      0.46
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 20,
+    "loop": true,
+    "speed": 0,
+    "frames": 180
+   },
+   {
+    "name": "peck",
+    "fps": 20,
+    "loop": true,
+    "speed": 0,
+    "frames": 160
+   }
+  ],
+  "pigeon": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 0.2619,
+    "frames": 13,
+    "marks": {
+     "step": [
+      0,
+      0.21
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 20,
+    "loop": true,
+    "speed": 0,
+    "frames": 140
+   },
+   {
+    "name": "peck",
+    "fps": 20,
+    "loop": true,
+    "speed": 0,
+    "frames": 100
+   },
+   {
+    "name": "fly",
+    "fps": 60,
+    "loop": true,
+    "speed": 0,
+    "frames": 18
+   }
+  ],
+  "cat": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 0.56452,
+    "frames": 19,
+    "marks": {
+     "step": [
+      0,
+      0.124,
+      0.31,
+      0.434
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 105
+   },
+   {
+    "name": "sit",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   },
+   {
+    "name": "lie",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 150
+   }
+  ],
+  "ox": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 0.88732,
+    "frames": 43,
+    "marks": {
+     "step": [
+      0,
+      0.312,
+      0.71,
+      1.022
+     ]
+    }
+   },
+   {
+    "name": "pull",
+    "fps": 30,
+    "loop": true,
+    "speed": 0.74667,
+    "frames": 45,
+    "marks": {
+     "step": [
+      0,
+      0.33,
+      0.75,
+      1.08
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 150
+   },
+   {
+    "name": "graze",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 150
+   },
+   {
+    "name": "lie",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 150
+   }
+  ],
+  "goat": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 0.83721,
+    "frames": 26,
+    "marks": {
+     "step": [
+      0,
+      0.189,
+      0.43,
+      0.619
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 120
+   },
+   {
+    "name": "graze",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 120
+   },
+   {
+    "name": "lie",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   }
+  ],
+  "sheep": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 0.78571,
+    "frames": 25,
+    "marks": {
+     "step": [
+      0,
+      0.185,
+      0.42,
+      0.605
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 120
+   },
+   {
+    "name": "graze",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 120
+   },
+   {
+    "name": "lie",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   }
+  ],
+  "pig": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 0.83333,
+    "frames": 22,
+    "marks": {
+     "step": [
+      0,
+      0.158,
+      0.36,
+      0.518
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 120
+   },
+   {
+    "name": "graze",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 105
+   },
+   {
+    "name": "sniff",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 90
+   },
+   {
+    "name": "lie",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   }
+  ],
+  "camel": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 1.11429,
+    "frames": 53,
+    "marks": {
+     "step": [
+      0,
+      0.245,
+      0.875,
+      1.12
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 150
+   },
+   {
+    "name": "lie",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 165
+   }
+  ],
+  "mule": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 1.09545,
+    "frames": 36,
+    "marks": {
+     "step": [
+      0,
+      0.277,
+      0.602,
+      0.88
+     ]
+    }
+   },
+   {
+    "name": "trot",
+    "fps": 30,
+    "loop": true,
+    "speed": 2.56193,
+    "frames": 20,
+    "marks": {
+     "step": [
+      0,
+      0,
+      0.34,
+      0.34
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   },
+   {
+    "name": "stand-2",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 165
+   },
+   {
+    "name": "graze",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   }
+  ],
+  "horse": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 1.42857,
+    "frames": 34,
+    "marks": {
+     "step": [
+      0,
+      0.258,
+      0.56,
+      0.818
+     ]
+    }
+   },
+   {
+    "name": "trot",
+    "fps": 30,
+    "loop": true,
+    "speed": 3.33333,
+    "frames": 20,
+    "marks": {
+     "step": [
+      0,
+      0,
+      0.33,
+      0.33
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   },
+   {
+    "name": "stand-2",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 165
+   },
+   {
+    "name": "graze",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   }
+  ],
+  "equid": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 1,
+    "frames": 33,
+    "marks": {
+     "step": [
+      0,
+      0.253,
+      0.55,
+      0.803
+     ]
+    }
+   },
+   {
+    "name": "trot",
+    "fps": 30,
+    "loop": true,
+    "speed": 2.33871,
+    "frames": 19,
+    "marks": {
+     "step": [
+      0,
+      0,
+      0.31,
+      0.31
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   },
+   {
+    "name": "stand-2",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 165
+   },
+   {
+    "name": "graze",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   }
+  ],
+  "dog": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 1,
+    "frames": 21,
+    "marks": {
+     "step": [
+      0,
+      0.14,
+      0.35,
+      0.49
+     ]
+    }
+   },
+   {
+    "name": "trot",
+    "fps": 30,
+    "loop": true,
+    "speed": 2.15909,
+    "frames": 13,
+    "marks": {
+     "step": [
+      0,
+      0,
+      0.22,
+      0.22
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 105
+   },
+   {
+    "name": "sit",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 120
+   },
+   {
+    "name": "lie",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 135
+   },
+   {
+    "name": "sniff",
+    "fps": 15,
+    "loop": true,
+    "speed": 0,
+    "frames": 90
+   }
+  ],
+  "hen": [
+   {
+    "name": "walk",
+    "fps": 30,
+    "loop": true,
+    "speed": 0.3375,
+    "frames": 24,
+    "marks": {
+     "step": [
+      0,
+      0.4
+     ]
+    }
+   },
+   {
+    "name": "stand",
+    "fps": 20,
+    "loop": true,
+    "speed": 0,
+    "frames": 160
+   },
+   {
+    "name": "peck",
+    "fps": 20,
+    "loop": true,
+    "speed": 0,
+    "frames": 140
+   }
+  ]
+ },
+ "meshes": [
+  {
+   "id": "cat",
+   "rig": "cat",
+   "kind": "animal",
+   "roles": [
+    "cat"
+   ],
+   "height": 0.25,
+   "radius": 0.382,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#fff4e6",
+     "#f2e4d2",
+     "#e0b890",
+     "#a89a8e",
+     "#5e5450"
+    ]
+   },
+   "skin": "cat",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8798
+    },
+    {
+     "far": 22,
+     "tris": 2450
+    },
+    {
+     "far": 70,
+     "tris": 590
+    },
+    {
+     "far": 350,
+     "tris": 116
+    }
+   ]
+  },
+  {
+   "id": "goose",
+   "rig": "goose",
+   "kind": "animal",
+   "roles": [
+    "goose"
+   ],
+   "height": 0.73,
+   "radius": 0.355,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#fff6ea",
+     "#e6dccf",
+     "#f4f0ea"
+    ]
+   },
+   "skin": "goose",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 6998
+    },
+    {
+     "far": 22,
+     "tris": 2098
+    },
+    {
+     "far": 70,
+     "tris": 478
+    },
+    {
+     "far": 350,
+     "tris": 108
+    }
+   ]
+  },
+  {
+   "id": "pigeon",
+   "rig": "pigeon",
+   "kind": "animal",
+   "roles": [
+    "pigeon"
+   ],
+   "height": 0.22,
+   "radius": 0.371,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#ffffff",
+     "#e8e4e0",
+     "#c9b4a4",
+     "#a8a6a8",
+     "#fffaf2"
+    ]
+   },
+   "skin": "pigeon",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 5198
+    },
+    {
+     "far": 22,
+     "tris": 1700
+    },
+    {
+     "far": 70,
+     "tris": 418
+    },
+    {
+     "far": 350,
+     "tris": 94
+    }
+   ]
+  },
+  {
+   "id": "ox",
+   "rig": "ox",
+   "kind": "animal",
+   "roles": [
+    "ox"
+   ],
+   "height": 1.28,
+   "radius": 1.321,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#fff2dc",
+     "#ffffff",
+     "#e6ddd0",
+     "#e2bd94",
+     "#b98058"
+    ]
+   },
+   "skin": "ox",
+   "scale": [
+    0.98,
+    1.02
+   ],
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8800
+    },
+    {
+     "far": 22,
+     "tris": 2448
+    },
+    {
+     "far": 70,
+     "tris": 590
+    },
+    {
+     "far": 350,
+     "tris": 116
+    }
+   ]
+  },
+  {
+   "id": "goat",
+   "rig": "goat",
+   "kind": "animal",
+   "roles": [
+    "goat"
+   ],
+   "height": 0.68,
+   "radius": 0.64,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#ffffff",
+     "#f0dcc4",
+     "#e8e2d8",
+     "#c99a72",
+     "#8a5e42",
+     "#4a3c34"
+    ]
+   },
+   "skin": "goat",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8798
+    },
+    {
+     "far": 22,
+     "tris": 2450
+    },
+    {
+     "far": 70,
+     "tris": 590
+    },
+    {
+     "far": 350,
+     "tris": 114
+    }
+   ]
+  },
+  {
+   "id": "sheep",
+   "rig": "sheep",
+   "kind": "animal",
+   "roles": [
+    "sheep"
+   ],
+   "height": 0.7,
+   "radius": 0.653,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#fff6e4",
+     "#efe2cc",
+     "#e6ddd2",
+     "#8a6a52",
+     "#5a463a"
+    ]
+   },
+   "skin": "sheep",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8798
+    },
+    {
+     "far": 22,
+     "tris": 2448
+    },
+    {
+     "far": 70,
+     "tris": 588
+    },
+    {
+     "far": 350,
+     "tris": 116
+    }
+   ]
+  },
+  {
+   "id": "pig",
+   "rig": "pig",
+   "kind": "animal",
+   "roles": [
+    "pig"
+   ],
+   "height": 0.66,
+   "radius": 0.721,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#fff0e6",
+     "#e8c4a4",
+     "#f4dcc8",
+     "#c9b6aa",
+     "#a39088"
+    ]
+   },
+   "skin": "pig",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8800
+    },
+    {
+     "far": 22,
+     "tris": 2450
+    },
+    {
+     "far": 70,
+     "tris": 590
+    },
+    {
+     "far": 350,
+     "tris": 114
+    }
+   ]
+  },
+  {
+   "id": "camel",
+   "rig": "camel",
+   "kind": "animal",
+   "roles": [
+    "camel"
+   ],
+   "height": 1.95,
+   "radius": 1.776,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#f4e4cc",
+     "#fff0d8",
+     "#dcc4a8",
+     "#c8ac92"
+    ]
+   },
+   "skin": "camel",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8800
+    },
+    {
+     "far": 22,
+     "tris": 2450
+    },
+    {
+     "far": 70,
+     "tris": 590
+    },
+    {
+     "far": 350,
+     "tris": 116
+    }
+   ]
+  },
+  {
+   "id": "donkey",
+   "rig": "equid",
+   "kind": "animal",
+   "roles": [
+    "donkey"
+   ],
+   "height": 1.12,
+   "radius": 1.234,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#f2e6d8",
+     "#e3d8cf",
+     "#d6c8b8",
+     "#b4a294",
+     "#fff4e4",
+     "#cfc8c2"
+    ]
+   },
+   "skin": "donkey",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8800
+    },
+    {
+     "far": 22,
+     "tris": 2448
+    },
+    {
+     "far": 70,
+     "tris": 588
+    },
+    {
+     "far": 350,
+     "tris": 114
+    }
+   ]
+  },
+  {
+   "id": "mule",
+   "rig": "mule",
+   "kind": "animal",
+   "roles": [
+    "mule"
+   ],
+   "height": 1.34,
+   "radius": 1.481,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#fff0dc",
+     "#d8c4b4",
+     "#ffe2c4",
+     "#b8aaa2"
+    ]
+   },
+   "skin": "mule",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8798
+    },
+    {
+     "far": 22,
+     "tris": 2448
+    },
+    {
+     "far": 70,
+     "tris": 590
+    },
+    {
+     "far": 350,
+     "tris": 114
+    }
+   ]
+  },
+  {
+   "id": "horse",
+   "rig": "horse",
+   "kind": "animal",
+   "roles": [
+    "horse"
+   ],
+   "height": 1.45,
+   "radius": 1.334,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#e8c8b0",
+     "#b89a8a",
+     "#ffdcb8",
+     "#a08e84"
+    ]
+   },
+   "skin": "horse",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8800
+    },
+    {
+     "far": 22,
+     "tris": 2450
+    },
+    {
+     "far": 70,
+     "tris": 590
+    },
+    {
+     "far": 350,
+     "tris": 114
+    }
+   ]
+  },
+  {
+   "id": "horse-grey",
+   "rig": "horse",
+   "kind": "animal",
+   "roles": [
+    "horse"
+   ],
+   "height": 1.45,
+   "radius": 1.334,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#e8e4de",
+     "#d5cfc8"
+    ]
+   },
+   "skin": "horse-grey",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8800
+    },
+    {
+     "far": 22,
+     "tris": 2450
+    },
+    {
+     "far": 70,
+     "tris": 590
+    },
+    {
+     "far": 350,
+     "tris": 114
+    }
+   ]
+  },
+  {
+   "id": "dog",
+   "rig": "dog",
+   "kind": "animal",
+   "roles": [
+    "dog"
+   ],
+   "height": 0.52,
+   "radius": 0.582,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#e8d2b8",
+     "#fff2dc",
+     "#cbb098",
+     "#a58e7a",
+     "#e2dad2"
+    ]
+   },
+   "skin": "dog",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8798
+    },
+    {
+     "far": 22,
+     "tris": 2450
+    },
+    {
+     "far": 70,
+     "tris": 588
+    },
+    {
+     "far": 350,
+     "tris": 114
+    }
+   ]
+  },
+  {
+   "id": "dog-pied",
+   "rig": "dog",
+   "kind": "animal",
+   "roles": [
+    "dog"
+   ],
+   "height": 0.52,
+   "radius": 0.582,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#f3e9dc"
+    ]
+   },
+   "skin": "dog-pied",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8798
+    },
+    {
+     "far": 22,
+     "tris": 2450
+    },
+    {
+     "far": 70,
+     "tris": 588
+    },
+    {
+     "far": 350,
+     "tris": 114
+    }
+   ]
+  },
+  {
+   "id": "hen",
+   "rig": "hen",
+   "kind": "animal",
+   "roles": [
+    "hen"
+   ],
+   "height": 0.4,
+   "radius": 0.202,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff",
+     "#e8d6c0",
+     "#cfa984",
+     "#fff2df",
+     "#9a8068",
+     "#d8d4cc"
+    ]
+   },
+   "skin": "hen",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 6998
+    },
+    {
+     "far": 22,
+     "tris": 2098
+    },
+    {
+     "far": 70,
+     "tris": 478
+    },
+    {
+     "far": 350,
+     "tris": 100
+    }
+   ]
+  },
+  {
+   "id": "cock",
+   "rig": "hen",
+   "kind": "animal",
+   "roles": [
+    "cock"
+   ],
+   "height": 0.45,
+   "radius": 0.263,
+   "clips": null,
+   "dyes": {
+    "coat": [
+     "#ffffff"
+    ]
+   },
+   "skin": "cock",
+   "lods": [
+    {
+     "far": 7,
+     "tris": 7000
+    },
+    {
+     "far": 22,
+     "tris": 2100
+    },
+    {
+     "far": 70,
+     "tris": 480
+    },
+    {
+     "far": 350,
+     "tris": 100
+    }
+   ]
+  },
+  {
+   "id": "donkey-panniers",
+   "rig": "equid",
+   "kind": "load",
+   "roles": [
+    "donkey"
+   ],
+   "height": 1.12,
+   "radius": 1.154,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 3708
+    },
+    {
+     "far": 22,
+     "tris": 1256
+    },
+    {
+     "far": 70,
+     "tris": 176
+    },
+    {
+     "far": 350,
+     "tris": 40
+    }
+   ]
+  },
+  {
+   "id": "mule-panniers",
+   "rig": "mule",
+   "kind": "load",
+   "roles": [
+    "mule"
+   ],
+   "height": 1.12,
+   "radius": 1.385,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 3708
+    },
+    {
+     "far": 22,
+     "tris": 1256
+    },
+    {
+     "far": 70,
+     "tris": 176
+    },
+    {
+     "far": 350,
+     "tris": 40
+    }
+   ]
+  },
+  {
+   "id": "donkey-firewood",
+   "rig": "equid",
+   "kind": "load",
+   "roles": [
+    "donkey"
+   ],
+   "height": 1.12,
+   "radius": 1.154,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 6308
+    },
+    {
+     "far": 22,
+     "tris": 1768
+    },
+    {
+     "far": 70,
+     "tris": 212
+    },
+    {
+     "far": 350,
+     "tris": 64
+    }
+   ]
+  },
+  {
+   "id": "mule-firewood",
+   "rig": "mule",
+   "kind": "load",
+   "roles": [
+    "mule"
+   ],
+   "height": 1.12,
+   "radius": 1.385,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 6308
+    },
+    {
+     "far": 22,
+     "tris": 1768
+    },
+    {
+     "far": 70,
+     "tris": 212
+    },
+    {
+     "far": 350,
+     "tris": 64
+    }
+   ]
+  },
+  {
+   "id": "donkey-amphorae",
+   "rig": "equid",
+   "kind": "load",
+   "roles": [
+    "donkey"
+   ],
+   "height": 1.12,
+   "radius": 1.154,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 7836
+    },
+    {
+     "far": 22,
+     "tris": 1944
+    },
+    {
+     "far": 70,
+     "tris": 248
+    },
+    {
+     "far": 350,
+     "tris": 80
+    }
+   ]
+  },
+  {
+   "id": "mule-amphorae",
+   "rig": "mule",
+   "kind": "load",
+   "roles": [
+    "mule"
+   ],
+   "height": 1.12,
+   "radius": 1.385,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 7836
+    },
+    {
+     "far": 22,
+     "tris": 1944
+    },
+    {
+     "far": 70,
+     "tris": 248
+    },
+    {
+     "far": 350,
+     "tris": 80
+    }
+   ]
+  },
+  {
+   "id": "donkey-sacks",
+   "rig": "equid",
+   "kind": "load",
+   "roles": [
+    "donkey"
+   ],
+   "height": 1.12,
+   "radius": 1.154,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 5224
+    },
+    {
+     "far": 22,
+     "tris": 1880
+    },
+    {
+     "far": 70,
+     "tris": 254
+    },
+    {
+     "far": 350,
+     "tris": 46
+    }
+   ]
+  },
+  {
+   "id": "mule-sacks",
+   "rig": "mule",
+   "kind": "load",
+   "roles": [
+    "mule"
+   ],
+   "height": 1.12,
+   "radius": 1.385,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 5224
+    },
+    {
+     "far": 22,
+     "tris": 1880
+    },
+    {
+     "far": 70,
+     "tris": 254
+    },
+    {
+     "far": 350,
+     "tris": 46
+    }
+   ]
+  },
+  {
+   "id": "donkey-hay",
+   "rig": "equid",
+   "kind": "load",
+   "roles": [
+    "donkey"
+   ],
+   "height": 1.12,
+   "radius": 1.154,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 4168
+    },
+    {
+     "far": 22,
+     "tris": 1364
+    },
+    {
+     "far": 70,
+     "tris": 176
+    },
+    {
+     "far": 350,
+     "tris": 32
+    }
+   ]
+  },
+  {
+   "id": "mule-hay",
+   "rig": "mule",
+   "kind": "load",
+   "roles": [
+    "mule"
+   ],
+   "height": 1.12,
+   "radius": 1.385,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 4168
+    },
+    {
+     "far": 22,
+     "tris": 1364
+    },
+    {
+     "far": 70,
+     "tris": 176
+    },
+    {
+     "far": 350,
+     "tris": 32
+    }
+   ]
+  },
+  {
+   "id": "donkey-riding-saddle",
+   "rig": "equid",
+   "kind": "load",
+   "roles": [
+    "donkey"
+   ],
+   "height": 1.12,
+   "radius": 1.156,
+   "clips": null,
+   "dyes": {
+    "main": [
+     "#8c3a2c",
+     "#3f5a72",
+     "#b08a48",
+     "#5f6f4a",
+     "#7a3f4c",
+     "#a86a3a"
+    ],
+    "leather": [
+     "#ffffff",
+     "#c9a888",
+     "#8f7460",
+     "#e8c8a0"
+    ]
+   },
+   "lods": [
+    {
+     "far": 7,
+     "tris": 2888
+    },
+    {
+     "far": 22,
+     "tris": 916
+    },
+    {
+     "far": 70,
+     "tris": 80
+    },
+    {
+     "far": 350,
+     "tris": 24
+    }
+   ]
+  },
+  {
+   "id": "mule-riding-saddle",
+   "rig": "mule",
+   "kind": "load",
+   "roles": [
+    "mule"
+   ],
+   "height": 1.12,
+   "radius": 1.388,
+   "clips": null,
+   "dyes": {
+    "main": [
+     "#8c3a2c",
+     "#3f5a72",
+     "#b08a48",
+     "#5f6f4a",
+     "#7a3f4c",
+     "#a86a3a"
+    ],
+    "leather": [
+     "#ffffff",
+     "#c9a888",
+     "#8f7460",
+     "#e8c8a0"
+    ]
+   },
+   "lods": [
+    {
+     "far": 7,
+     "tris": 2888
+    },
+    {
+     "far": 22,
+     "tris": 916
+    },
+    {
+     "far": 70,
+     "tris": 80
+    },
+    {
+     "far": 350,
+     "tris": 24
+    }
+   ]
+  },
+  {
+   "id": "horse-riding-saddle",
+   "rig": "horse",
+   "kind": "load",
+   "roles": [
+    "horse"
+   ],
+   "height": 1.45,
+   "radius": 1.256,
+   "clips": null,
+   "dyes": {
+    "main": [
+     "#8c3a2c",
+     "#3f5a72",
+     "#b08a48",
+     "#5f6f4a",
+     "#7a3f4c",
+     "#a86a3a"
+    ],
+    "leather": [
+     "#ffffff",
+     "#c9a888",
+     "#8f7460",
+     "#e8c8a0"
+    ]
+   },
+   "lods": [
+    {
+     "far": 7,
+     "tris": 4064
+    },
+    {
+     "far": 22,
+     "tris": 1230
+    },
+    {
+     "far": 70,
+     "tris": 72
+    },
+    {
+     "far": 350,
+     "tris": 24
+    }
+   ]
+  },
+  {
+   "id": "camel-bales",
+   "rig": "camel",
+   "kind": "load",
+   "roles": [
+    "camel"
+   ],
+   "height": 1.95,
+   "radius": 1.593,
+   "clips": null,
+   "dyes": {},
+   "lods": [
+    {
+     "far": 7,
+     "tris": 6044
+    },
+    {
+     "far": 22,
+     "tris": 2040
+    },
+    {
+     "far": 70,
+     "tris": 288
+    },
+    {
+     "far": 350,
+     "tris": 64
+    }
+   ]
+  },
+  {
+   "id": "cart",
+   "rig": "cart",
+   "kind": "cart",
+   "roles": [
+    "cart"
+   ],
+   "height": 1.4,
+   "radius": 3.841,
+   "clips": null,
+   "dyes": {},
+   "scale": [
+    1,
+    1
+   ],
+   "lods": [
+    {
+     "far": 7,
+     "tris": 8954
+    },
+    {
+     "far": 22,
+     "tris": 2144
+    },
+    {
+     "far": 70,
+     "tris": 480
+    },
+    {
+     "far": 350,
+     "tris": 120
+    }
+   ]
+  },
+  {
+   "id": "cart-solid",
+   "rig": "cart",
+   "kind": "cart",
+   "roles": [
+    "cart"
+   ],
+   "height": 1.4,
+   "radius": 3.841,
+   "clips": null,
+   "dyes": {},
+   "scale": [
+    1,
+    1
+   ],
+   "lods": [
+    {
+     "far": 7,
+     "tris": 6226
+    },
+    {
+     "far": 22,
+     "tris": 1760
+    },
+    {
+     "far": 70,
+     "tris": 568
+    },
+    {
+     "far": 350,
+     "tris": 108
+    }
+   ]
+  },
+  {
+   "id": "cart-jars",
+   "rig": "cart",
+   "kind": "cart",
+   "roles": [
+    "cart"
+   ],
+   "height": 1.4,
+   "radius": 3.841,
+   "clips": null,
+   "dyes": {},
+   "scale": [
+    1,
+    1
+   ],
+   "lods": [
+    {
+     "far": 7,
+     "tris": 6442
+    },
+    {
+     "far": 22,
+     "tris": 2386
+    },
+    {
+     "far": 70,
+     "tris": 592
+    },
+    {
+     "far": 350,
+     "tris": 108
+    }
+   ]
+  },
+  {
+   "id": "handcart",
+   "rig": "handcart",
+   "kind": "vehicle",
+   "roles": [
+    "handcart"
+   ],
+   "height": 1,
+   "radius": 1.259,
+   "clips": null,
+   "dyes": {},
+   "scale": [
+    1,
+    1
+   ],
+   "lods": [
+    {
+     "far": 7,
+     "tris": 4404
+    },
+    {
+     "far": 22,
+     "tris": 1240
+    },
+    {
+     "far": 70,
+     "tris": 396
+    },
+    {
+     "far": 350,
+     "tris": 96
+    }
+   ]
+  }
+ ]
+}
